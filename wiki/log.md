@@ -1164,3 +1164,9 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 - **Da sapere**: il professionista di prova `prof-vincoli@test.it` su `hexis_test` ha una password usa e getta non salvata da nessuna parte; per riprovare se ne genera una nuova.
 - **Prossimo**: Google Calendar, l'ultima richiesta di Edoardo.
 
+
+## [2026-11-29] handoff | Accesso da remoto con Cloudflare e favicon
+
+- **Accesso da remoto**: il frontend chiamava `http://localhost:8080`, che dal telefono non è il computer di Andrea. Aggiunti in `frontend-professionisti/` il proxy `/api` di Vite verso 8080 (prefisso tolto, header `Origin` rimosso per il CORS), `allowedHosts: ['.trycloudflare.com']`, `.env.remoto` con `VITE_API_BASE_URL=/api` e lo script `npm run dev:remoto`. Provato con un Vite di prova su 5175 (login via `/api` arriva al backend, 401 e non blocco CORS) e da Andrea dal remoto. Istruzioni in [stato](stato.md#come-far-girare-il-backend-su-questa-macchina). Committato da Andrea (`92a5e05`).
+- **Favicon**: Andrea ha ridisegnato `favicon.svg` (riquadro pieno). Provata una variante chiaro/scuro con `prefers-color-scheme`, poi scartata da Andrea: si torna al quadrato verde scuro `#183C3A` con i colori originali, ritoccato da Andrea (`rx="0.2"`, `scale(0.98)`). In modifica, non committata. Le PNG di `public/icone/` sono già state aggiornate da Andrea.
+- **Prossimo**: Google Calendar, l'ultima richiesta di Edoardo.
