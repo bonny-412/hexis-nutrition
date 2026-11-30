@@ -1170,3 +1170,18 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 - **Accesso da remoto**: il frontend chiamava `http://localhost:8080`, che dal telefono non è il computer di Andrea. Aggiunti in `frontend-professionisti/` il proxy `/api` di Vite verso 8080 (prefisso tolto, header `Origin` rimosso per il CORS), `allowedHosts: ['.trycloudflare.com']`, `.env.remoto` con `VITE_API_BASE_URL=/api` e lo script `npm run dev:remoto`. Provato con un Vite di prova su 5175 (login via `/api` arriva al backend, 401 e non blocco CORS) e da Andrea dal remoto. Istruzioni in [stato](stato.md#come-far-girare-il-backend-su-questa-macchina). Committato da Andrea (`92a5e05`).
 - **Favicon**: Andrea ha ridisegnato `favicon.svg` (riquadro pieno). Provata una variante chiaro/scuro con `prefers-color-scheme`, poi scartata da Andrea: si torna al quadrato verde scuro `#183C3A` con i colori originali, ritoccato da Andrea (`rx="0.2"`, `scale(0.98)`). In modifica, non committata. Le PNG di `public/icone/` sono già state aggiornate da Andrea.
 - **Prossimo**: Google Calendar, l'ultima richiesta di Edoardo.
+
+## [2026-11-30] handoff | Icone PNG con più margine
+
+- **Problema**: nelle PNG di `frontend-professionisti/public/icone/` il disegno occupava circa l'80% del lato; nella `icon-maskable-512` la punta della foglia e gli angoli della H finivano fuori dal cerchio sicuro (80% centrale) e venivano tagliati dai launcher con maschera rotonda.
+- **Fatto**: rigenerate tutte e quattro da `favicon.svg` con Chrome headless, disegno centrato sul suo riquadro. `icon-512`/`icon-192` al 66% dell'altezza, `apple-touch-icon` al 64%, `icon-maskable-512` al 55% (angoli del disegno al 38% del lato dal centro). `icon-512` e `icon-192` ora sono a quadrato pieno: con gli angoli arrotondati trasparenti, la anteprima del link su WhatsApp (niente `og:image`, quindi usa l’icona) mostrava un quadrato bianco dietro, segnalato da Andrea. `favicon.svg` invariata.
+- **Stato**: in modifica, non committate. Non provate su un telefono vero.
+- **Prossimo**: Google Calendar, l'ultima richiesta di Edoardo.
+
+## [2026-11-30] handoff | Google Calendar: due strade, si aspetta Edoardo
+
+- **Brainstorming iniziato**, nessun codice. Andrea conferma che l'obiettivo è l'agenda Hexis **sempre allineata** su Google Calendar, solo da Hexis verso Google.
+- **Strade**: A. feed iCal in abbonamento (5–8 h, nessuna verifica di Google, ma Google aggiorna ogni 8–24 ore); B. collegamento OAuth con l'API Calendar (quasi immediato, 20–30 h, verifica di Google con dominio e informativa). Proposta di Claude: A, con B aggiungibile dopo. Entrambe richiedono Hexis online.
+- **Meta tag** di `index.html` e manifest controllati: a posto. Gli Open Graph (`og:image` vuole un indirizzo completo) si aggiungono quando c'è il dominio.
+- **Stato**: in modifica e non committate le quattro PNG di `public/icone/` (voce di oggi più sopra) e le pagine della wiki.
+- **Prossimo**: Andrea sente Edoardo (ritardo di qualche ora accettabile? nome o iniziali del paziente nel titolo?), poi si sceglie A o B e si riprende il brainstorming. Dettagli in [stato](stato.md#prossimo-passo-consigliato) e [domande-aperte](domande-aperte.md#richieste-di-edoardo-da-discutere-2026-11-27).
