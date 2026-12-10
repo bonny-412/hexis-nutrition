@@ -5,7 +5,7 @@ spring:
     scheduling:
       # Più di un thread: un job lento (es. invio push) non deve fermare gli altri job pianificati.
       pool:
-        size: 2
+        size: 3
   datasource:
     url: jdbc:postgresql://localhost:5432/hexis
     username: hexis
@@ -42,5 +42,12 @@ app:
   jwt:
     secret: ${JWT_SECRET}
     expiration-minutes: 480
+  google:
+    # Google Calendar: senza GOOGLE_CLIENT_ID la funzione è spenta (niente sezione in Impostazioni, job inattivi).
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    redirect-uri: ${GOOGLE_REDIRECT_URI:http://localhost:8080/google-calendar/ritorno}
+    # Chiave AES a 256 bit (32 byte in Base64) con cui si cifrano i refresh token: `openssl rand -base64 32`.
+    token-key: ${GOOGLE_TOKEN_KEY:}
   frontend-professionisti:
     url: ${FRONTEND_PROFESSIONISTI_URL:http://localhost:5173}

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { RouterLink, useRoute } from 'vue-router'
-import { LayoutGrid, Calendar, Users, MessageSquare, Apple, Lock, PanelLeftOpen, PanelLeftClose, Utensils, Moon, LogOut, ChevronDown } from '@lucide/vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { LayoutGrid, Calendar, Users, MessageSquare, Apple, Lock, PanelLeftOpen, PanelLeftClose, Utensils, Moon, LogOut, ChevronDown, Settings } from '@lucide/vue'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -23,6 +23,7 @@ const props = withDefaults(defineProps<{ class?: string; conProfilo?: boolean }>
 const auth = useAuthStore()
 const tema = useThemeStore()
 const esci = useEsci()
+const router = useRouter()
 
 const isCollapsed = defineModel<boolean>('compressed', { default: false })
 
@@ -151,6 +152,10 @@ const route = useRoute()
               Tema scuro
             </DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
+            <DropdownMenuItem class="cursor-pointer" data-test="sidebar-impostazioni" @click="router.push({ name: 'impostazioni' })">
+              <Settings :size="14" />
+              Impostazioni
+            </DropdownMenuItem>
             <DropdownMenuItem class="cursor-pointer" variant="destructive" data-test="sidebar-esci" @click="esci">
               <LogOut :size="14" />
               Esci dall'account

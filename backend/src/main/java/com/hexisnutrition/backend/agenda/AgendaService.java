@@ -1,5 +1,6 @@
 package com.hexisnutrition.backend.agenda;
 
+import com.hexisnutrition.backend.googlecalendar.GoogleCalendarAllineamento;
 import com.hexisnutrition.backend.notifiche.NotificheService;
 import com.hexisnutrition.backend.pazienti.Paziente;
 import com.hexisnutrition.backend.pazienti.PazienteArchiviatoException;
@@ -32,15 +33,18 @@ public class AgendaService {
     private final PazienteService pazienteService;
 
     private final NotificheService notificheService;
+    private final GoogleCalendarAllineamento googleAllineamento;
 
     public AgendaService(AppuntamentoRepository appuntamentoRepository,
                          PazienteRepository pazienteRepository,
                          PazienteService pazienteService,
-                         NotificheService notificheService) {
+                         NotificheService notificheService,
+                         GoogleCalendarAllineamento googleAllineamento) {
         this.appuntamentoRepository = appuntamentoRepository;
         this.pazienteRepository = pazienteRepository;
         this.pazienteService = pazienteService;
         this.notificheService = notificheService;
+        this.googleAllineamento = googleAllineamento;
     }
 
     @Transactional(readOnly = true)
@@ -82,12 +86,22 @@ public class AgendaService {
         if (confermaSovrapposizione) {
             return;
         }
+        List<Appuntamento> conflitti = trovaConflitti(professionistaId, app);
+        if (!conflitti.isEmpty()) {
+            throw new SovrapposizioneException(rispondi(conflitti));
+        }
+    }
+
+    /**
+     * Gli appuntamenti con cui {@code app} si sovrappone: per un blocco le visite programmate che copre; per una
+     * visita le visite programmate/concluse e i blocchi; per un promemoria nessuno. Ordinati per data e ora.
+     */
+    private List<Appuntamento> trovaConflitti(UUID professionistaId, Appuntamento app) {
         if (app.getTipo() == TipoAppuntamento.BLOCCO) {
-            verificaBloccoControVisite(professionistaId, app);
-            return;
+            return conflittiDelBlocco(professionistaId, app);
         }
         if (!app.getTipo().isVisita()) {
-            return;
+            return List.of();
         }
         LocalTime inizio = app.getOraInizio();
         LocalTime fine = inizio.plusMinutes(app.getDurataMinuti());
@@ -108,14 +122,12 @@ public class AgendaService {
                 .forEach(conflitti::add);
         conflitti.sort(Comparator.comparing(Appuntamento::getData)
                 .thenComparing(a -> a.getOraInizio() == null ? AgendaTempo.INIZIO_GRIGLIA : a.getOraInizio()));
-        if (!conflitti.isEmpty()) {
-            throw new SovrapposizioneException(rispondi(conflitti));
-        }
+        return conflitti;
     }
 
     /** Un blocco che copre visite programmate: le restituisce come conflitti, ordinate per data e ora. */
-    private void verificaBloccoControVisite(UUID professionistaId, Appuntamento blocco) {
-        List<Appuntamento> conflitti = appuntamentoRepository
+    private List<Appuntamento> conflittiDelBlocco(UUID professionistaId, Appuntamento blocco) {
+        return appuntamentoRepository
                 .elencoNelPeriodo(professionistaId, blocco.getData(), blocco.getDataFine()).stream()
                 .filter(a -> !a.getId().equals(blocco.getId()))
                 .filter(a -> a.getTipo().isVisita() && a.getStato() == StatoAppuntamento.PROGRAMMATA)
@@ -125,9 +137,6 @@ public class AgendaService {
                         .orElse(false))
                 .sorted(Comparator.comparing(Appuntamento::getData).thenComparing(Appuntamento::getOraInizio))
                 .toList();
-        if (!conflitti.isEmpty()) {
-            throw new SovrapposizioneException(rispondi(conflitti));
-        }
     }
 
     @Transactional
@@ -138,6 +147,7 @@ public class AgendaService {
         verificaSovrapposizione(professionistaId, app, confermaSovrapposizione);
         Appuntamento salvato = appuntamentoRepository.save(app);
         notificheService.riallinea(salvato);
+        googleAllineamento.segna(professionistaId, salvato.getId());
         return AppuntamentoResponse.da(salvato, paziente);
     }
 
@@ -171,22 +181,130 @@ public class AgendaService {
         verificaSovrapposizione(professionistaId, app, confermaSovrapposizione || intervalloInvariato);
         Appuntamento salvato = appuntamentoRepository.save(app);
         notificheService.riallinea(salvato);
+        googleAllineamento.segna(professionistaId, salvato.getId());
         return AppuntamentoResponse.da(salvato, paziente);
     }
 
     @Transactional
     public void annulla(UUID professionistaId, UUID id) {
+        bloccaAgenda(professionistaId);
         Appuntamento app = trova(professionistaId, id);
         if (!app.getTipo().isVisita() || app.getStato() != StatoAppuntamento.PROGRAMMATA) {
             throw new AppuntamentoNonValidoException("Si possono annullare solo le visite programmate");
         }
+        annullaVisita(app);
+        googleAllineamento.segna(professionistaId, app.getId());
+    }
+
+    private void annullaVisita(Appuntamento app) {
         app.annulla();
         appuntamentoRepository.save(app);
         notificheService.riallinea(app);
     }
 
+    /**
+     * Cancellazione fatta su Google: visita programmata → annullata; promemoria e blocco → eliminati; altri casi
+     * nessun effetto. Non segna l'appuntamento da allineare (la modifica viene da Google).
+     */
+    @Transactional
+    public void cancellaDaGoogle(UUID professionistaId, UUID appuntamentoId) {
+        bloccaAgenda(professionistaId);
+        Appuntamento app = appuntamentoRepository.findById(appuntamentoId)
+                .filter(a -> a.getProfessionistaId().equals(professionistaId))
+                .orElse(null);
+        if (app == null) {
+            return;
+        }
+        if (app.getTipo().isVisita()) {
+            if (app.getStato() == StatoAppuntamento.PROGRAMMATA) {
+                annullaVisita(app);
+            }
+        } else {
+            appuntamentoRepository.delete(app);
+        }
+    }
+
+    /**
+     * Sposta o ridimensiona un appuntamento secondo un evento modificato su Google, con le validazioni dell'agenda
+     * tranne il rifiuto per sovrapposizione (che viene solo segnalata). Se rifiuta non modifica nulla. Non segna
+     * l'appuntamento da allineare: lo decide chi chiama.
+     */
+    @Transactional
+    public EsitoModificaDaGoogle applicaOrarioDaGoogle(UUID professionistaId, UUID appuntamentoId, OrarioDaGoogle o) {
+        bloccaAgenda(professionistaId);
+        Appuntamento app = appuntamentoRepository.findById(appuntamentoId)
+                .filter(a -> a.getProfessionistaId().equals(professionistaId))
+                .orElse(null);
+        if (app == null) {
+            return new EsitoModificaDaGoogle.Ignorata();
+        }
+        switch (app.getTipo()) {
+            case VISITA_STUDIO, VIDEOCONSULTO -> {
+                if (app.getStato() == StatoAppuntamento.ANNULLATA) {
+                    return new EsitoModificaDaGoogle.Ignorata();
+                }
+                if (app.getStato() == StatoAppuntamento.CONCLUSA) {
+                    return new EsitoModificaDaGoogle.Rifiutata("la visita è già conclusa", false);
+                }
+                if (o.giornataIntera() || o.oraInizio() == null || o.oraFine() == null) {
+                    return new EsitoModificaDaGoogle.Rifiutata("una visita non può essere a giornata intera", true);
+                }
+                if (!o.data().equals(o.dataFine())) {
+                    return new EsitoModificaDaGoogle.Rifiutata("una visita non può durare più giorni", true);
+                }
+                long durata = ChronoUnit.MINUTES.between(o.oraInizio(), o.oraFine());
+                if (durata < 5 || durata > 480) {
+                    return new EsitoModificaDaGoogle.Rifiutata("la durata di una visita va da 5 a 480 minuti", true);
+                }
+                if (!dentroFascia(o.oraInizio(), (int) durata)) {
+                    return new EsitoModificaDaGoogle.Rifiutata(MOTIVO_FASCIA, true);
+                }
+                app.setData(o.data());
+                app.setOraInizio(o.oraInizio());
+                app.setDurataMinuti((int) durata);
+            }
+            case PROMEMORIA -> {
+                if (o.giornataIntera() || o.oraInizio() == null) {
+                    if (!o.data().equals(o.dataFine())) {
+                        return new EsitoModificaDaGoogle.Rifiutata("un promemoria non può durare più giorni", true);
+                    }
+                    app.setData(o.data());
+                    app.setOraInizio(null);
+                    app.setNotifica(false);
+                } else {
+                    LocalTime ora = o.oraInizio();
+                    if (ora.isBefore(AgendaTempo.INIZIO_GRIGLIA) || !ora.isBefore(AgendaTempo.FINE_GRIGLIA)) {
+                        return new EsitoModificaDaGoogle.Rifiutata(MOTIVO_FASCIA, true);
+                    }
+                    if (app.getOraInizio() == null) {
+                        // Da senza orario a con orario: la notifica torna al default dei nuovi promemoria.
+                        app.setNotifica(true);
+                    }
+                    app.setData(o.data());
+                    app.setOraInizio(ora);
+                }
+            }
+            case BLOCCO -> {
+                String errore = erroreBlocco(o.data(), o.dataFine(), o.giornataIntera(), o.oraInizio(), o.oraFine());
+                if (errore != null) {
+                    return new EsitoModificaDaGoogle.Rifiutata(
+                            Character.toLowerCase(errore.charAt(0)) + errore.substring(1), true);
+                }
+                app.setData(o.data());
+                app.setDataFine(o.dataFine());
+                app.setGiornataIntera(o.giornataIntera());
+                app.setOraInizio(o.giornataIntera() ? null : o.oraInizio());
+                app.setOraFine(o.giornataIntera() ? null : o.oraFine());
+            }
+        }
+        appuntamentoRepository.save(app);
+        notificheService.riallinea(app);
+        return new EsitoModificaDaGoogle.Applicata(!trovaConflitti(professionistaId, app).isEmpty());
+    }
+
     @Transactional
     public AppuntamentoResponse impostaFatto(UUID professionistaId, UUID id, boolean fatto) {
+        bloccaAgenda(professionistaId);
         Appuntamento app = trova(professionistaId, id);
         if (app.getTipo() != TipoAppuntamento.PROMEMORIA) {
             throw new AppuntamentoNonValidoException("Solo i promemoria si possono segnare come fatti");
@@ -199,10 +317,12 @@ public class AgendaService {
 
     @Transactional
     public void elimina(UUID professionistaId, UUID id) {
+        bloccaAgenda(professionistaId);
         Appuntamento app = trova(professionistaId, id);
         if (app.getTipo().isVisita()) {
             throw new AppuntamentoNonValidoException("Le visite si annullano, non si eliminano");
         }
+        googleAllineamento.segna(professionistaId, app.getId());
         appuntamentoRepository.delete(app);
     }
 
@@ -248,27 +368,10 @@ public class AgendaService {
                 if (r.dataFine() == null) {
                     throw new AppuntamentoNonValidoException("La data di fine è obbligatoria");
                 }
-                if (r.dataFine().isBefore(r.data())) {
-                    throw new AppuntamentoNonValidoException("La fine deve seguire l'inizio");
-                }
-                if (ChronoUnit.DAYS.between(r.data(), r.dataFine()) > GIORNI_MASSIMI) {
-                    throw new AppuntamentoNonValidoException("Un blocco può durare al massimo 62 giorni");
-                }
                 boolean giornataIntera = Boolean.TRUE.equals(r.giornataIntera());
-                if (!giornataIntera) {
-                    if (r.oraInizio() == null || r.oraFine() == null) {
-                        throw new AppuntamentoNonValidoException("Ora di inizio e di fine sono obbligatorie");
-                    }
-                    if (r.oraInizio().isBefore(AgendaTempo.INIZIO_GRIGLIA)
-                            || !r.oraInizio().isBefore(AgendaTempo.FINE_GRIGLIA)
-                            || !r.oraFine().isAfter(AgendaTempo.INIZIO_GRIGLIA)
-                            || r.oraFine().isAfter(AgendaTempo.FINE_GRIGLIA)) {
-                        throw new AppuntamentoNonValidoException("L'orario deve essere compreso tra le 07:00 e le 20:00");
-                    }
-                    if (!LocalDateTime.of(r.data(), r.oraInizio())
-                            .isBefore(LocalDateTime.of(r.dataFine(), r.oraFine()))) {
-                        throw new AppuntamentoNonValidoException("La fine deve seguire l'inizio");
-                    }
+                String errore = erroreBlocco(r.data(), r.dataFine(), giornataIntera, r.oraInizio(), r.oraFine());
+                if (errore != null) {
+                    throw new AppuntamentoNonValidoException(errore);
                 }
                 app.setStato(null);
                 app.setPazienteId(null);
@@ -327,6 +430,43 @@ public class AgendaService {
         app.setDataFine(null);
         app.setOraFine(null);
         app.setGiornataIntera(false);
+    }
+
+    private static final String MOTIVO_FASCIA = "fuori dall'orario 07:00–20:00";
+
+    /** Validazioni di un blocco (stesso ordine e testi di sempre); {@code null} se è valido. */
+    private static String erroreBlocco(LocalDate data, LocalDate dataFine, boolean giornataIntera,
+                                       LocalTime oraInizio, LocalTime oraFine) {
+        if (dataFine.isBefore(data)) {
+            return "La fine deve seguire l'inizio";
+        }
+        if (ChronoUnit.DAYS.between(data, dataFine) > GIORNI_MASSIMI) {
+            return "Un blocco può durare al massimo 62 giorni";
+        }
+        if (!giornataIntera) {
+            if (oraInizio == null || oraFine == null) {
+                return "Ora di inizio e di fine sono obbligatorie";
+            }
+            if (oraInizio.isBefore(AgendaTempo.INIZIO_GRIGLIA)
+                    || !oraInizio.isBefore(AgendaTempo.FINE_GRIGLIA)
+                    || !oraFine.isAfter(AgendaTempo.INIZIO_GRIGLIA)
+                    || oraFine.isAfter(AgendaTempo.FINE_GRIGLIA)) {
+                return "L'orario deve essere compreso tra le 07:00 e le 20:00";
+            }
+            if (!LocalDateTime.of(data, oraInizio).isBefore(LocalDateTime.of(dataFine, oraFine))) {
+                return "La fine deve seguire l'inizio";
+            }
+        }
+        return null;
+    }
+
+    private static boolean dentroFascia(LocalTime inizio, int durataMinuti) {
+        try {
+            verificaFascia(inizio, durataMinuti);
+            return true;
+        } catch (AppuntamentoNonValidoException e) {
+            return false;
+        }
     }
 
     private static void verificaFascia(LocalTime inizio, int durataMinuti) {

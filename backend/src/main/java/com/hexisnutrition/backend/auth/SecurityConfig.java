@@ -64,6 +64,8 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/password-dimenticata", "/auth/reset-password").permitAll()
                         .requestMatchers(HttpMethod.POST, "/inviti/*/attiva").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/google-calendar/ritorno").permitAll()
+                        .requestMatchers("/google-calendar/**").hasRole("PROFESSIONISTA")
                         .requestMatchers("/pazienti/**").hasRole("PROFESSIONISTA")
                         .requestMatchers("/alimenti/**").hasRole("PROFESSIONISTA")
                         .requestMatchers("/agenda/**").hasRole("PROFESSIONISTA")

@@ -5,7 +5,8 @@ import { useNotificheStore } from '@/stores/notifiche'
 import { sincronizzaPush } from '@/utils/push'
 import { useEsci } from '@/composables/useEsci'
 import { onMounted, onUnmounted } from 'vue'
-import { Menu, Bell, ChevronDown, LogOut, Moon } from '@lucide/vue'
+import { useRouter } from 'vue-router'
+import { Menu, Bell, ChevronDown, LogOut, Moon, Settings } from '@lucide/vue'
 import CommandPalette from './CommandPalette.vue'
 import NotificheLista from './notifiche/NotificheLista.vue'
 import { Button } from '@/components/ui/button'
@@ -34,6 +35,7 @@ onMounted(() => {
 onUnmounted(() => notifiche.fermaPolling())
 
 const onLogout = useEsci()
+const router = useRouter()
 </script>
 
 <template>
@@ -121,6 +123,10 @@ const onLogout = useEsci()
             Tema scuro
           </DropdownMenuCheckboxItem>
           <DropdownMenuSeparator />
+          <DropdownMenuItem data-test="impostazioni" class="cursor-pointer" @click="router.push({ name: 'impostazioni' })">
+            <Settings :size="14" />
+            Impostazioni
+          </DropdownMenuItem>
           <DropdownMenuItem data-test="logout" class="cursor-pointer" variant="destructive" @click="onLogout">
             <LogOut :size="14" />
             Esci dall'account

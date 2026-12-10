@@ -1,0 +1,247 @@
+package com.hexisnutrition.backend.googlecalendar;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.api.client.http.HttpTransport;
+import com.google.api.client.http.LowLevelHttpRequest;
+import com.google.api.client.http.LowLevelHttpResponse;
+import com.google.api.client.testing.http.MockHttpTransport;
+import com.google.api.client.testing.http.MockLowLevelHttpRequest;
+import com.google.api.client.testing.http.MockLowLevelHttpResponse;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Il client vero ({@link GoogleCalendarClientImpl}) contro un trasporto HTTP finto: le traduzioni fra gli errori di
+ * Google e le eccezioni di Hexis, il 409 dell'insert, i fusi orari. Non usa Spring né il database.
+ */
+class GoogleCalendarClientImplTest {
+
+    record Richiesta(String metodo, String url, String corpo) {
+    }
+
+    /** Trasporto che registra le richieste e risponde con lo script (il token OAuth è sempre concesso). */
+    static class TrasportoFinto extends MockHttpTransport {
+        final List<Richiesta> richieste = new ArrayList<>();
+        Function<Richiesta, MockLowLevelHttpResponse> script = r -> risposta(500, "{}");
+
+        @Override
+        public LowLevelHttpRequest buildRequest(String metodo, String url) {
+            return new MockLowLevelHttpRequest(url) {
+                @Override
+                public LowLevelHttpResponse execute() throws IOException {
+                    Richiesta r = new Richiesta(metodo, url, getStreamingContent() == null ? "" : getContentAsString());
+                    if (url.contains("/token")) {
+                        return risposta(200, "{\"access_token\":\"at\",\"expires_in\":3600,\"token_type\":\"Bearer\"}");
+                    }
+                    richieste.add(r);
+                    return script.apply(r);
+                }
+            };
+        }
+
+        List<Richiesta> verso(String metodo) {
+            return richieste.stream().filter(r -> r.metodo().equals(metodo)).toList();
+        }
+    }
+
+    static MockLowLevelHttpResponse risposta(int stato, String json) {
+        return new MockLowLevelHttpResponse().setStatusCode(stato).setContentType("application/json").setContent(json);
+    }
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private TrasportoFinto trasporto;
+    private GoogleCalendarClientImpl client;
+
+    @BeforeEach
+    void preparazione() throws Exception {
+        trasporto = new TrasportoFinto();
+        client = new GoogleCalendarClientImpl(new GoogleCalendarProperties("cid", "secret", "http://localhost/ritorno", "k"));
+        Field campo = GoogleCalendarClientImpl.class.getDeclaredField("transport");
+        campo.setAccessible(true);
+        campo.set(client, (HttpTransport) trasporto);
+    }
+
+    private static String eventoJson(String id, String etag, String estremi) {
+        return "{\"id\":\"" + id + "\",\"etag\":\"" + etag.replace("\"", "\\\"") + "\",\"status\":\"confirmed\","
+                + "\"updated\":\"2027-07-01T10:00:00.000Z\",\"summary\":\"Visita\"," + estremi + ","
+                + "\"extendedProperties\":{\"private\":{\"hexisAppuntamentoId\":\"app-1\"}}}";
+    }
+
+    private static final String ESTREMI_ORARIO = "\"start\":{\"dateTime\":\"2027-07-15T10:00:00+02:00\",\"timeZone\":\"Europe/Rome\"},"
+            + "\"end\":{\"dateTime\":\"2027-07-15T11:00:00+02:00\",\"timeZone\":\"Europe/Rome\"}";
+
+    private EventoGoogle visita(LocalDateTime inizio) {
+        return new EventoGoogle(null, null, null, false, "app-1", "Visita – Mario Bianchi", "descrizione",
+                inizio, inizio.plusHours(1), null, null, 45);
+    }
+
+    // --- Insert e 409 ---
+
+    @Test
+    void ilConflitto409SuUnInsertDiventaUnUpdateSuLoStessoId() {
+        trasporto.script = r -> {
+            if (r.metodo().equals("POST")) {
+                return risposta(409, "{\"error\":{\"code\":409,\"message\":\"The requested identifier already exists.\"}}");
+            }
+            if (r.metodo().equals("PUT") && r.url().endsWith("/events/idfisso")) {
+                return risposta(200, eventoJson("idfisso", "\"etag-update\"", ESTREMI_ORARIO));
+            }
+            return risposta(500, "{}");
+        };
+
+        EventoGoogle risultato = client.inserisci("rt", "idfisso", visita(LocalDateTime.of(2027, 7, 15, 10, 0)));
+
+        assertThat(risultato.id()).isEqualTo("idfisso");
+        assertThat(risultato.etag()).isEqualTo("\"etag-update\"");
+        assertThat(trasporto.verso("POST")).hasSize(1);
+        assertThat(trasporto.verso("PUT")).hasSize(1);
+    }
+
+    @Test
+    void lInsertMandaOrariConFusoDiRomaIdSceltoStatusConfirmedEPromemoria() throws Exception {
+        trasporto.script = r -> risposta(200, eventoJson("idfisso", "\"e1\"", ESTREMI_ORARIO));
+
+        client.inserisci("rt", "idfisso", visita(LocalDateTime.of(2027, 7, 15, 10, 0)));          // estate: +02:00
+        client.inserisci("rt", "idfisso2", visita(LocalDateTime.of(2027, 1, 15, 10, 0)));         // inverno: +01:00
+
+        JsonNode estate = JSON.readTree(trasporto.verso("POST").get(0).corpo());
+        assertThat(estate.get("id").asText()).isEqualTo("idfisso");
+        assertThat(estate.get("status").asText()).isEqualTo("confirmed");
+        assertThat(estate.at("/start/dateTime").asText()).startsWith("2027-07-15T10:00:00").endsWith("+02:00");
+        assertThat(estate.at("/start/timeZone").asText()).isEqualTo("Europe/Rome");
+        assertThat(estate.at("/end/dateTime").asText()).startsWith("2027-07-15T11:00:00").endsWith("+02:00");
+        assertThat(estate.at("/extendedProperties/private/hexisAppuntamentoId").asText()).isEqualTo("app-1");
+        assertThat(estate.at("/reminders/useDefault").asBoolean(true)).isFalse();
+        assertThat(estate.at("/reminders/overrides/0/minutes").asInt()).isEqualTo(45);
+        assertThat(estate.at("/reminders/overrides/0/method").asText()).isEqualTo("popup");
+        JsonNode inverno = JSON.readTree(trasporto.verso("POST").get(1).corpo());
+        assertThat(inverno.at("/start/dateTime").asText()).startsWith("2027-01-15T10:00:00").endsWith("+01:00");
+    }
+
+    @Test
+    void unEventoAGiornataInteraSiMandaConLeDateEdEsclusivaAllaFine() throws Exception {
+        trasporto.script = r -> risposta(200, eventoJson("id1", "\"e1\"",
+                "\"start\":{\"date\":\"2027-07-15\"},\"end\":{\"date\":\"2027-07-18\"}"));
+        EventoGoogle blocco = new EventoGoogle(null, null, null, false, "app-2", "Bloccato", "", null, null,
+                LocalDate.of(2027, 7, 15), LocalDate.of(2027, 7, 18), null);
+
+        EventoGoogle ricevuto = client.inserisci("rt", "id1", blocco);
+
+        JsonNode corpo = JSON.readTree(trasporto.verso("POST").get(0).corpo());
+        assertThat(corpo.at("/start/date").asText()).isEqualTo("2027-07-15");
+        assertThat(corpo.at("/end/date").asText()).isEqualTo("2027-07-18");
+        assertThat(corpo.at("/start/dateTime").isMissingNode()).isTrue();
+        assertThat(corpo.at("/reminders/overrides").isMissingNode()).isTrue();
+        assertThat(ricevuto.giornoInizio()).isEqualTo(LocalDate.of(2027, 7, 15));
+        assertThat(ricevuto.giornoFineEsclusivo()).isEqualTo(LocalDate.of(2027, 7, 18));
+        assertThat(ricevuto.inizio()).isNull();
+    }
+
+    // --- Lettura ---
+
+    @Test
+    void laLetturaConvertePerRomaLeOreUtcIGiorniIntereELeCancellazioni() {
+        String pagina = "{\"nextSyncToken\":\"sync-1\",\"items\":["
+                + eventoJson("a", "\"ea\"", "\"start\":{\"dateTime\":\"2027-07-15T08:00:00Z\"},"
+                + "\"end\":{\"dateTime\":\"2027-07-15T09:30:00Z\"}") + ","
+                + eventoJson("b", "\"eb\"", "\"start\":{\"date\":\"2027-07-15\"},\"end\":{\"date\":\"2027-07-17\"}") + ","
+                + "{\"id\":\"c\",\"etag\":\"\\\"ec\\\"\",\"status\":\"cancelled\"}]}";
+        trasporto.script = r -> risposta(200, pagina);
+
+        ModificheGoogle modifiche = client.modifiche("rt", "sync-0");
+
+        assertThat(modifiche.nextSyncToken()).isEqualTo("sync-1");
+        assertThat(modifiche.eventi()).hasSize(3);
+        EventoGoogle orario = modifiche.eventi().get(0);
+        assertThat(orario.inizio()).as("08:00 UTC d'estate = 10:00 a Roma").isEqualTo(LocalDateTime.of(2027, 7, 15, 10, 0));
+        assertThat(orario.fine()).isEqualTo(LocalDateTime.of(2027, 7, 15, 11, 30));
+        assertThat(orario.hexisAppuntamentoId()).isEqualTo("app-1");
+        EventoGoogle giorni = modifiche.eventi().get(1);
+        assertThat(giorni.giornoInizio()).isEqualTo(LocalDate.of(2027, 7, 15));
+        assertThat(giorni.giornoFineEsclusivo()).isEqualTo(LocalDate.of(2027, 7, 17));
+        assertThat(giorni.inizio()).isNull();
+        EventoGoogle cancellato = modifiche.eventi().get(2);
+        assertThat(cancellato.cancellato()).isTrue();
+        assertThat(cancellato.id()).isEqualTo("c");
+        assertThat(cancellato.hexisAppuntamentoId()).isNull();
+        String url = trasporto.verso("GET").get(0).url();
+        assertThat(url).contains("syncToken=sync-0").contains("showDeleted=true");
+    }
+
+    @Test
+    void laLetturaCompletaSenzaSyncTokenParteDaOggiEIlSyncTokenScadutoEUn410() {
+        trasporto.script = r -> risposta(200, "{\"nextSyncToken\":\"s\",\"items\":[]}");
+        client.modifiche("rt", null);
+        assertThat(trasporto.verso("GET").get(0).url()).contains("timeMin=").contains("showDeleted=true")
+                .doesNotContain("syncToken");
+
+        trasporto.script = r -> risposta(410, "{\"error\":{\"code\":410,\"message\":\"Sync token is no longer valid\"}}");
+        assertThatThrownBy(() -> client.modifiche("rt", "vecchio")).isInstanceOf(SyncTokenScadutoException.class);
+    }
+
+    // --- Traduzione degli errori ---
+
+    @Test
+    void erroriDiGoogleTradottiNelleEccezioniDiHexis() {
+        EventoGoogle e = visita(LocalDateTime.of(2027, 7, 15, 10, 0));
+
+        trasporto.script = r -> risposta(404, "{\"error\":{\"code\":404}}");
+        assertThatThrownBy(() -> client.aggiorna("rt", "x", e)).isInstanceOf(GoogleEventoNonTrovatoException.class);
+        client.cancella("rt", "x");   // 404 vale come riuscito
+        trasporto.script = r -> risposta(410, "{\"error\":{\"code\":410}}");
+        client.cancella("rt", "x");   // 410 anche
+        assertThatThrownBy(() -> client.aggiorna("rt", "x", e)).isInstanceOf(GoogleEventoNonTrovatoException.class);
+
+        trasporto.script = r -> risposta(503, "{\"error\":{\"code\":503,\"message\":\"Backend Error\"}}");
+        assertThatThrownBy(() -> client.inserisci("rt", "x", e)).isInstanceOf(GoogleErroreTemporaneoException.class);
+        trasporto.script = r -> risposta(429, "{\"error\":{\"code\":429,\"message\":\"Too many\"}}");
+        assertThatThrownBy(() -> client.inserisci("rt", "x", e)).isInstanceOf(GoogleErroreTemporaneoException.class);
+        trasporto.script = r -> risposta(403, "{\"error\":{\"code\":403,\"message\":\"Rate Limit Exceeded\","
+                + "\"errors\":[{\"reason\":\"rateLimitExceeded\",\"message\":\"Rate Limit Exceeded\"}]}}");
+        assertThatThrownBy(() -> client.inserisci("rt", "x", e)).isInstanceOf(GoogleErroreTemporaneoException.class);
+
+        trasporto.script = r -> risposta(403, "{\"error\":{\"code\":403,\"message\":\"Insufficient Permission\","
+                + "\"errors\":[{\"reason\":\"insufficientPermissions\",\"message\":\"Insufficient Permission\"}]}}");
+        assertThatThrownBy(() -> client.inserisci("rt", "x", e)).isInstanceOf(IllegalStateException.class);
+        trasporto.script = r -> risposta(400, "{\"error\":{\"code\":400,\"message\":\"Invalid value\"}}");
+        assertThatThrownBy(() -> client.inserisci("rt", "x", e)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void invalidGrantDelTokenOAuthDiventaAccessoRevocato() {
+        TrasportoFinto senzaToken = new TrasportoFinto() {
+            @Override
+            public LowLevelHttpRequest buildRequest(String metodo, String url) {
+                return new MockLowLevelHttpRequest(url) {
+                    @Override
+                    public LowLevelHttpResponse execute() {
+                        return risposta(400, "{\"error\":\"invalid_grant\",\"error_description\":\"Token has been expired or revoked.\"}");
+                    }
+                };
+            }
+        };
+        try {
+            Field campo = GoogleCalendarClientImpl.class.getDeclaredField("transport");
+            campo.setAccessible(true);
+            campo.set(client, (HttpTransport) senzaToken);
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException(ex);
+        }
+
+        assertThatThrownBy(() -> client.inserisci("rt", "x", visita(LocalDateTime.of(2027, 7, 15, 10, 0))))
+                .isInstanceOf(GoogleAccessoRevocatoException.class);
+    }
+}

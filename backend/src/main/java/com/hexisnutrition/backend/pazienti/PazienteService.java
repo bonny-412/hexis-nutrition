@@ -7,6 +7,7 @@ import com.hexisnutrition.backend.agenda.AppuntamentoNonValidoException;
 import com.hexisnutrition.backend.agenda.AppuntamentoRepository;
 import com.hexisnutrition.backend.agenda.StatoAppuntamento;
 import com.hexisnutrition.backend.email.EmailSender;
+import com.hexisnutrition.backend.googlecalendar.GoogleCalendarAllineamento;
 import com.hexisnutrition.backend.inviti.EmailGiaInUsoException;
 import com.hexisnutrition.backend.inviti.TipoToken;
 import com.hexisnutrition.backend.inviti.TokenAzione;
@@ -37,6 +38,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -65,6 +67,7 @@ public class PazienteService {
     private final PlicometriaService plicometriaService;
     private final PlicometriaRepository plicometriaRepository;
     private final AppuntamentoRepository appuntamentoRepository;
+    private final GoogleCalendarAllineamento googleAllineamento;
 
     public PazienteService(PazienteRepository pazienteRepository,
                             VisitaRepository visitaRepository,
@@ -75,7 +78,9 @@ public class PazienteService {
                             PasswordEncoder passwordEncoder,
                             PlicometriaService plicometriaService,
                             PlicometriaRepository plicometriaRepository,
-                            AppuntamentoRepository appuntamentoRepository) {
+                            AppuntamentoRepository appuntamentoRepository,
+                            GoogleCalendarAllineamento googleAllineamento) {
+        this.googleAllineamento = googleAllineamento;
         this.appuntamentoRepository = appuntamentoRepository;
         this.pazienteRepository = pazienteRepository;
         this.visitaRepository = visitaRepository;
@@ -112,9 +117,17 @@ public class PazienteService {
         return paziente;
     }
 
+    /** Serializza le scritture sull'agenda del professionista con la lettura da Google (ordine dei lock: advisory prima). */
+    private void bloccaAgenda(UUID professionistaId) {
+        appuntamentoRepository.bloccaAgenda("agenda:" + professionistaId);
+    }
+
     @Transactional
     public Paziente aggiorna(UUID professionistaId, UUID pazienteId, AggiornaPazienteRequest request) {
+        bloccaAgenda(professionistaId);
         Paziente paziente = dettaglio(professionistaId, pazienteId);
+        boolean nomeCambiato = !Objects.equals(paziente.getNome(), request.nome())
+                || !Objects.equals(paziente.getCognome(), request.cognome());
         paziente.setNome(request.nome());
         paziente.setCognome(request.cognome());
         paziente.setCodiceFiscale(request.codiceFiscale());
@@ -128,7 +141,12 @@ public class PazienteService {
         paziente.setTrattamenti(request.trattamenti());
         paziente.setStileDiVita(request.stileDiVita());
         paziente.setNote(request.note());
-        return pazienteRepository.save(paziente);
+        Paziente salvato = pazienteRepository.save(paziente);
+        if (nomeCambiato) {
+            googleAllineamento.segnaTutti(professionistaId, appuntamentoRepository
+                    .idDaOggiNonAnnullatiDelPaziente(pazienteId, AgendaTempo.adesso().toLocalDate()));
+        }
+        return salvato;
     }
 
     public List<Paziente> listaPerProfessionista(UUID professionistaId) {
@@ -361,6 +379,9 @@ public class PazienteService {
 
     @Transactional
     public VisitaResponse creaVisita(UUID professionistaId, UUID pazienteId, VisitaRequest request, UUID appuntamentoId) {
+        if (appuntamentoId != null) {
+            bloccaAgenda(professionistaId);
+        }
         Paziente paziente = dettaglio(professionistaId, pazienteId);
 
         Appuntamento appuntamento = null;
@@ -465,10 +486,14 @@ public class PazienteService {
 
     @Transactional
     public void archivia(UUID professionistaId, UUID pazienteId) {
+        bloccaAgenda(professionistaId);
         Paziente paziente = dettaglio(professionistaId, pazienteId);
         paziente.setArchiviato(true);
         pazienteRepository.save(paziente);
         LocalDateTime adesso = AgendaTempo.adesso();
+        List<UUID> daEliminare = appuntamentoRepository
+                .idFuturiDelPaziente(pazienteId, adesso.toLocalDate(), adesso.toLocalTime());
+        googleAllineamento.segnaTutti(professionistaId, daEliminare);
         appuntamentoRepository.eliminaFuturiDelPaziente(pazienteId, adesso.toLocalDate(), adesso.toLocalTime());
     }
 

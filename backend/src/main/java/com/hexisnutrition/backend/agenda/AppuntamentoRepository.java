@@ -66,6 +66,54 @@ public interface AppuntamentoRepository extends JpaRepository<Appuntamento, UUID
                                   @Param("oggi") LocalDate oggi,
                                   @Param("ora") LocalTime ora);
 
+    /** Gli id che {@link #eliminaFuturiDelPaziente} eliminerebbe: stesso criterio, da leggere prima. */
+    @Query("""
+            select a.id from Appuntamento a
+            where a.pazienteId = :pazienteId
+              and (
+                (a.tipo in (com.hexisnutrition.backend.agenda.TipoAppuntamento.VISITA_STUDIO,
+                            com.hexisnutrition.backend.agenda.TipoAppuntamento.VIDEOCONSULTO)
+                 and a.stato = com.hexisnutrition.backend.agenda.StatoAppuntamento.PROGRAMMATA)
+                or a.tipo = com.hexisnutrition.backend.agenda.TipoAppuntamento.PROMEMORIA
+              )
+              and (
+                a.data > :oggi
+                or (a.data = :oggi and (a.oraInizio is null or a.oraInizio >= :ora))
+              )
+            """)
+    List<UUID> idFuturiDelPaziente(@Param("pazienteId") UUID pazienteId,
+                                   @Param("oggi") LocalDate oggi,
+                                   @Param("ora") LocalTime ora);
+
+    /** Appuntamenti del paziente da oggi in poi non annullati (stato nullo = promemoria, quindi non annullato). */
+    @Query("""
+            select a.id from Appuntamento a
+            where a.pazienteId = :pazienteId
+              and a.data >= :oggi
+              and (a.stato is null or a.stato <> com.hexisnutrition.backend.agenda.StatoAppuntamento.ANNULLATA)
+            """)
+    List<UUID> idDaOggiNonAnnullatiDelPaziente(@Param("pazienteId") UUID pazienteId,
+                                               @Param("oggi") LocalDate oggi);
+
+    /**
+     * Gli id degli appuntamenti che vanno su Google da {@code oggi} in avanti: visite programmate, promemoria e
+     * blocchi non ancora finiti. Serve al primo caricamento dopo il collegamento.
+     */
+    @Query("""
+            select a.id from Appuntamento a
+            where a.professionistaId = :professionistaId
+              and (
+                (a.tipo in (com.hexisnutrition.backend.agenda.TipoAppuntamento.VISITA_STUDIO,
+                            com.hexisnutrition.backend.agenda.TipoAppuntamento.VIDEOCONSULTO)
+                 and a.stato = com.hexisnutrition.backend.agenda.StatoAppuntamento.PROGRAMMATA
+                 and a.data >= :oggi)
+                or (a.tipo = com.hexisnutrition.backend.agenda.TipoAppuntamento.PROMEMORIA and a.data >= :oggi)
+                or (a.tipo = com.hexisnutrition.backend.agenda.TipoAppuntamento.BLOCCO and a.dataFine >= :oggi)
+              )
+            """)
+    List<UUID> idDaSincronizzareDaOggi(@Param("professionistaId") UUID professionistaId,
+                                       @Param("oggi") LocalDate oggi);
+
     /**
      * Lock di transazione (PostgreSQL advisory lock) sull'agenda di un professionista: le scritture
      * che controllano le sovrapposizioni passano una alla volta, così due visite create nello stesso

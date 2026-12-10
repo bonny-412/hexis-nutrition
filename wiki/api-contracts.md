@@ -3,7 +3,7 @@ title: Contratti API
 tags: [api]
 stato: in-discussione
 creato: 2026-08-08
-aggiornato: 2026-11-28
+aggiornato: 2026-12-10
 fonti: [docs/superpowers/specs/2026-11-27-blocco-su-piu-giorni-design.md, docs/superpowers/specs/2026-11-10-agenda-design.md, decisioni/0007-appuntamenti-e-visite-registrate.md, sorgenti/2026-08-08-scope-e-stack-iniziali.md, sorgenti/2026-08-08-brainstorming-fondamenta-e-scope-funzionale.md, sorgenti/2026-08-09-migrazione-a-repo-unico.md, log.md#2026-09-03-handoff--modifica-anagrafica-paziente-e-creazionemodifica-visita, decisioni/0005-alimenti-bda-e-custom.md, docs/superpowers/specs/2026-09-12-piano-alimentare-design.md]
 ---
 
@@ -155,6 +155,21 @@ Vedi [decisioni/0008](decisioni/0008-notifiche-agenda.md). Solo ruolo PROFESSION
 - **`senzaProssimaVisita=true`** su `GET /pazienti/ricerca`: esclude prima della paginazione i pazienti con una visita in studio o un videoconsulto `PROGRAMMATA` da adesso in poi, senza limite di giorni. Si combina in AND con gli altri filtri. Omesso o `false`, lascia invariati i risultati. La Dashboard lo combina con `dataUltimaVisitaA` (oggi meno 42 giorni, incluso) per la card «Pazienti da richiamare».
 - **`POST /pazienti/{id}/visite?appuntamentoId=`**: parametro opzionale. Se presente, il servizio valida **in quest'ordine** prima di creare la visita: 404 se il paziente è di un altro professionista; 404 se l'appuntamento non esiste o è di un altro professionista; 400 se l'appuntamento è di un altro paziente; 400 se non è una visita (studio/videoconsulto); 400 se non è `PROGRAMMATA`. Se una validazione fallisce **la visita non viene creata**. Altrimenti la visita è salvata e l'appuntamento diventa `CONCLUSA` con `visitaId` valorizzato, nella stessa transazione. Se la visita registrata viene poi eliminata, l'appuntamento resta `CONCLUSA` con `visitaId` nullo (`ON DELETE SET NULL`).
 - **`POST /pazienti/{id}/archivia`**: oltre ad archiviare, elimina dall'agenda le visite `PROGRAMMATA` e i promemoria del paziente **da adesso in avanti** (data futura, oppure oggi con ora di inizio >= adesso o promemoria senza ora). Restano le concluse, le annullate, i blocchi, le visite e i promemoria passati. De-archiviare non ripristina nulla.
+
+## Google Calendar (dal 2026-12-10)
+
+Vedi [decisioni/0013](decisioni/0013-google-calendar.md) e [moduli/google-calendar](moduli/google-calendar.md). Controller `GoogleCalendarController`, base `/google-calendar`. In `SecurityConfig`: `GET /google-calendar/ritorno` è `permitAll`, il resto di `/google-calendar/**` è solo ruolo PROFESSIONISTA. Con la funzione spenta (nessun `GOOGLE_CLIENT_ID`) tutti gli endpoint tranne `GET /google-calendar` rispondono **404**. Consumati da `frontend-professionisti/` (`api/googleCalendar.ts`, pagina Impostazioni, avvisi in Agenda).
+
+| Metodo | Path | Ruolo | Descrizione |
+|---|---|---|---|
+| GET | `/google-calendar` | PROFESSIONISTA | Stato: `{ disponibile, collegato, email, stato, ultimoInvio, ultimaLettura, inAttesa, conErrore }`. `disponibile = false` se il server non ha le credenziali (gli altri campi vuoti, `inAttesa` e `conErrore` 0); `stato` è `ATTIVO` / `DA_RIFARE` / `SCOLLEGANDO` (`null` se non collegato); `inAttesa` = righe da allineare in ritentativo normale; `conErrore` = righe da allineare con errore e prossimo tentativo oltre un'ora (rifiuti definitivi), escluse da `inAttesa` |
+| POST | `/google-calendar/collega` | PROFESSIONISTA | Nessun body. Crea la richiesta a uso singolo (10 minuti, PKCE) e risponde `{ "url": "<consenso Google>" }`. 409 se lo scollegamento è in corso; 404 se spenta |
+| GET | `/google-calendar/ritorno` | pubblico | Parametri `code`, `state`, `error` (tutti facoltativi). Ci arriva il browser da Google: risponde **302** verso `{FRONTEND_PROFESSIONISTI_URL}/impostazioni?google=collegato`, `?google=permessi` (permesso sul calendario non concesso: il token viene revocato) o `?google=errore` (state sconosciuto, scaduto o già usato, consenso negato, scambio fallito). 404 se spenta |
+| DELETE | `/google-calendar` | PROFESSIONISTA | Avvia lo scollegamento (collegamento in `SCOLLEGANDO`, il resto in sottofondo), **202**. 404 se non c'è un collegamento o se spenta |
+| GET | `/google-calendar/avvisi` | PROFESSIONISTA | Avvisi **non letti**, dal più recente: `[ { id, appuntamentoId, testo, creatoIl } ]`. 404 se spenta |
+| POST | `/google-calendar/avvisi/letti` | PROFESSIONISTA | Body `{ "ids": [uuid] }` (obbligatorio, al massimo 200, nessun elemento nullo), segna letti **solo** i propri, **204**; 400 se il body manca o supera 200 id |
+
+Gli avvisi nascono quando una modifica arrivata da Google è rifiutata o si sovrappone ad altri appuntamenti.
 
 ## Creazioni ripetute: header `Idempotency-Key` (dal 2026-11-28, verifica 3)
 

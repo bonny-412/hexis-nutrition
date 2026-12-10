@@ -10,6 +10,7 @@ import AgendaToolbar from '@/components/agenda/AgendaToolbar.vue'
 import AgendaGiorno from '@/components/agenda/AgendaGiorno.vue'
 import AgendaSettimana from '@/components/agenda/AgendaSettimana.vue'
 import AgendaMese from '@/components/agenda/AgendaMese.vue'
+import AvvisiGoogleCalendar from '@/components/agenda/AvvisiGoogleCalendar.vue'
 import AgendaLegenda from '@/components/agenda/AgendaLegenda.vue'
 import AppuntamentoDialog from '@/components/agenda/AppuntamentoDialog.vue'
 import AppuntamentoDettaglioDialog from '@/components/agenda/AppuntamentoDettaglioDialog.vue'
@@ -364,6 +365,8 @@ function titoloEliminazione(a: Appuntamento | null): string {
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+
+    <AvvisiGoogleCalendar />
 
     <section class="mb-3.5 rounded-2xl border border-(--bd) bg-(--surf) p-3.5">
       <AgendaToolbar

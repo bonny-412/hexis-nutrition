@@ -1185,3 +1185,54 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 - **Meta tag** di `index.html` e manifest controllati: a posto. Gli Open Graph (`og:image` vuole un indirizzo completo) si aggiungono quando c'è il dominio.
 - **Stato**: in modifica e non committate le quattro PNG di `public/icone/` (voce di oggi più sopra) e le pagine della wiki.
 - **Prossimo**: Andrea sente Edoardo (ritardo di qualche ora accettabile? nome o iniziali del paziente nel titolo?), poi si sceglie A o B e si riprende il brainstorming. Dettagli in [stato](stato.md#prossimo-passo-consigliato) e [domande-aperte](domande-aperte.md#richieste-di-edoardo-da-discutere-2026-11-27).
+
+## [2026-12-10] query | Google Calendar: serve un dominio?
+
+- **Domanda di Andrea**: per usare Google Calendar servono dominio e informativa privacy?
+- **Risposta**: no per farlo funzionare, sì per la verifica di Google (il permesso di scrittura sul calendario è "sensibile"). Senza verifica, in modalità "In production" funziona con l'avviso "app non verificata" e fino a 100 utenti; in "Testing" il collegamento scade ogni 7 giorni.
+- **Correzione**: la voce del 2026-11-30 diceva che entrambe le strade richiedono Hexis online; vale solo per il feed iCal. Con OAuth è Hexis a chiamare Google e si prova tutto su `localhost`. Corretti [stato](stato.md#prossimo-passo-consigliato) e [domande-aperte](domande-aperte.md#richieste-di-edoardo-da-discutere-2026-11-27).
+
+## [2026-12-10] handoff | Google Calendar: design approvato
+
+- **Deciso con Andrea**: OAuth + API Google Calendar sul calendario principale; nome completo del paziente nel titolo, nessun dato clinico; visite annullate cancellate da Google; ritorno da Google già nella prima versione, solo per gli eventi nati in Hexis (spostamenti e cancellazioni).
+- **Tecnica** (approccio scelto da Andrea tra tre): tabella `google_eventi` "da allineare" segnata nella stessa transazione + job di invio; lettura incrementale con `syncToken` ogni 2 minuti. Revisione del design con un agente Sonnet: sei domande, risolte da Claude e segnate nella spec.
+- **Spec**: [docs/superpowers/specs/2026-12-10-google-calendar-design.md](../docs/superpowers/specs/2026-12-10-google-calendar-design.md). Stima 35–50 h.
+- **Prossimo**: piano di implementazione.
+
+## [2026-12-10] handoff | Google Calendar: design approvato
+
+- **Deciso con Andrea**: OAuth + API Google Calendar sul calendario principale; nome completo del paziente nel titolo, nessun dato clinico; visite annullate cancellate da Google; ritorno da Google già nella prima versione, solo per gli eventi nati in Hexis (spostamenti e cancellazioni).
+- **Tecnica** (approccio scelto da Andrea tra tre): tabella `google_eventi` "da allineare" segnata nella stessa transazione + job di invio; lettura incrementale con `syncToken` ogni 2 minuti. Revisione del design con un agente Sonnet: sei domande, risolte da Claude e segnate nella spec.
+- **Spec**: [docs/superpowers/specs/2026-12-10-google-calendar-design.md](../docs/superpowers/specs/2026-12-10-google-calendar-design.md). Stima 35–50 h.
+- **Prossimo**: piano di implementazione.
+
+## [2026-12-10] handoff | Google Calendar: implementato, da provare
+
+- **Fatto**: piano eseguito in nove task. Backend `googlecalendar/` (collegamento OAuth con `state` a uso singolo e PKCE, invio "da allineare" con versione e nuovi tentativi, lettura incrementale con `syncToken`, regole di rimbalzo e conflitto, avvisi, scollegamento con `SCOLLEGANDO`), migrazione **V39** (quattro tabelle), pagina Impostazioni e avvisi in Agenda.
+- **Wiki**: nuove [decisioni/0013](decisioni/0013-google-calendar.md) e [moduli/google-calendar](moduli/google-calendar.md) (con configurazione Google Cloud e limiti noti); aggiornati [api-contracts](api-contracts.md#google-calendar-dal-2026-12-10), [modello-dati](modello-dati.md#google-calendar-v39-2026-12-10), [stato](stato.md).
+- **Stato**: in staging, **non committato**, nessun test nuovo (decide Andrea), mai provato con Google vero.
+- **Scostamenti dalla spec**: `creaVisita` e `impostaFatto` non segnano (non cambiano l'evento); un errore 4xx "nostro" riprova dopo 24 ore invece di non riprovare.
+- **Prossimo**: Andrea crea il client OAuth, imposta le variabili d'ambiente, **riavvia il backend (V39)** e prova a mano.
+
+## [2026-12-10] ingest | Google Calendar: correzioni dopo la revisione finale
+
+- **Corretti**: duplicati su Google (id evento deterministico, 409 → update), aggiornamenti persi e id sovrascritti su `google_eventi` (upsert atomico e `UPDATE` mirati), lock di agenda anche in `annulla`/`impostaFatto`/`elimina`/`creaVisita`/`aggiorna`/`archivia`, permesso sul calendario negato (`?google=permessi`), token illeggibile, `invalid_client`, un solo client OAuth per token, scollegamento durante un invio (V40 `scollegando_dal`, attesa 60 s), `conErrore` in Impostazioni, avvisi solo a funzione attiva, `role="status"` per gli avvisi, 410 su `update`, ids nulli, log sanificato, `timeMin` unico.
+- **Wiki aggiornate**: [moduli/google-calendar](moduli/google-calendar.md), [modello-dati](modello-dati.md), [api-contracts](api-contracts.md). **Riavviare il backend: V40.**
+
+## [2026-12-10] handoff | Google Calendar: revisione finale, correzioni e test
+
+- **Revisione finale** (Opus): 6 punti importanti corretti in un solo giro (eventi doppi → id evento deterministico; modifiche perse → upsert nativo e UPDATE mirati; lock di agenda anche in annulla/impostaFatto/elimina/chiusura visita/archiviazione/cambio nome; permesso calendario non concesso → `?google=permessi`; token illeggibile; errori di configurazione OAuth; token riusato) più 9 minori, migrazione **V40** (`scollegando_dal`). Ricontrollati da un secondo revisore, SQL nativo provato a mano su `hexis_test` con rollback.
+- **Test** su richiesta di Andrea: 64 nuovi in `backend/src/test/.../googlecalendar/` (segnare, invio, lettura, collegamento, client HTTP contro trasporto simulato) con un Google finto in memoria; controprova su cinque protezioni; suite **308/308**. Revisione dei test: approvati; casi utili ancora mancanti: avvisi per professionista via controller, scheduler, percorsi d'errore della lettura, rilettura completa dopo `syncToken` scaduto, secondo errore consecutivo.
+- **Stato**: tutto in staging, niente commit, mai provato con Google vero. Riavviare il backend (V39, V40).
+
+## [2026-12-10] handoff | Fine sessione: Google Calendar
+
+- **Fatto oggi**: corretta la nota sul dominio (OAuth non richiede Hexis online); design di Google Calendar con Andrea (calendario principale, nome completo, ritorno da Google solo per eventi nati in Hexis, approccio "da allineare" + job); piano di 9 task eseguito con agenti; revisione finale e correzioni; 64 test con controprova. I 5 casi di test in più consigliati dalla revisione dei test sono rimandati a un'altra sessione (decisione di Andrea): avvisi per professionista via controller, scheduler, percorsi d'errore della lettura, rilettura completa dopo `syncToken` scaduto, secondo errore consecutivo nell'invio.
+- **Decisioni prese da Claude** (da ricontrollare): prove con Google rimandate ad Andrea; lavoro su master senza worktree; errori 4xx "nostri" ritentati dopo 24 h; avvisi senza link all'appuntamento; Alert shadcn scritto a mano; "Impostazioni" anche nel menu della sidebar. Elenco completo dei limiti in [moduli/google-calendar](moduli/google-calendar.md).
+- **Stato**: tutto in staging, niente commit. Backend da riavviare (V39, V40).
+- **Prossimo**: Andrea crea il client OAuth su Google Cloud ([passi](moduli/google-calendar.md#configurazione-google-cloud-per-andrea)), imposta le quattro variabili d'ambiente, riavvia e prova: collegamento, primo caricamento, spostamento e cancellazione da Google, scollegamento. Alla prima prova controllare che, dopo il collegamento, la lettura da Google non rifaccia ogni 2 minuti una lettura completa (manca `nextSyncToken` con `timeMin`). Poi la messa online.
+
+## [2026-12-10] handoff | Chiusura giornata
+
+- I 5 test in più consigliati dalla revisione sono stati fermati a metà per decisione di Andrea e messi tra le cose da fare in [stato](stato.md) ("Prossimo passo consigliato", punto 4, con l'elenco dei casi). Nel repo restano solo i 64 test approvati (suite backend 308/308); il lavoro parziale è stato tolto dal progetto.
+- Tutto in staging, niente commit. Ripartenza: client OAuth su Google Cloud, quattro variabili d'ambiente, riavvio del backend (V39, V40), prova con Google vero; poi i 5 test.
