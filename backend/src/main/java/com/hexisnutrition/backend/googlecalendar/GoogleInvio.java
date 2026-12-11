@@ -71,7 +71,8 @@ public class GoogleInvio {
      * noto o, per una riga mai inviata, l'id deterministico con cui l'evento verrà (o è già stato) creato.
      */
     private record Preparazione(UUID appuntamentoId, UUID professionistaId, long versione, int tentativi,
-                                String eventoGoogleId, boolean giaInviato, String refreshToken, EventoGoogle evento) {
+                                String eventoGoogleId, boolean giaInviato, String refreshToken, Instant collegatoIl,
+                                EventoGoogle evento) {
     }
 
     /** Stato di un lotto: professionisti da saltare e se l'errore di configurazione è già stato registrato. */
@@ -137,6 +138,7 @@ public class GoogleInvio {
                     log.warn("Evento Google {} non trovato per l'appuntamento {}: lo tratto come cancellato su Google",
                             p.eventoGoogleId(), p.appuntamentoId());
                     tx.executeWithoutResult(s -> eventoRepository.findById(p.appuntamentoId())
+                            .filter(riga -> stessoCollegamento(p))
                             .ifPresent(riga -> lettura.applicaCancellazione(p.professionistaId(), riga)));
                 }
             }
@@ -154,6 +156,9 @@ public class GoogleInvio {
             }
         } catch (GoogleErroreTemporaneoException e) {
             log.warn("Google non raggiungibile per l'appuntamento {}: {}", p.appuntamentoId(), e.getMessage());
+            // Le altre righe del professionista aspettano il prossimo giro: con Google giù o un limite di richieste
+            // insistere costa un timeout per riga e peggiora il limite.
+            lotto.professionistiFermati.add(p.professionistaId());
             tx.executeWithoutResult(s -> segnaErrore(p, attesa(p.tentativi() + 1), e.getMessage()));
         } catch (IllegalStateException e) {
             log.error("Google ha rifiutato l'appuntamento {}", p.appuntamentoId(), e);
@@ -187,16 +192,28 @@ public class GoogleInvio {
         String eventoId = giaInviato ? riga.getEventoGoogleId()
                 : idEvento(appuntamentoId, collegamento.getCollegatoIl());
         return new Preparazione(appuntamentoId, riga.getProfessionistaId(), riga.getVersione(), riga.getTentativi(),
-                eventoId, giaInviato, token, evento);
+                eventoId, giaInviato, token, collegamento.getCollegatoIl(), evento);
     }
 
     private void salvaEsito(Preparazione p, EventoGoogle risposta) {
+        if (!stessoCollegamento(p)) {
+            // Ricollegato a un altro account durante l'invio: l'id è di un altro calendario, non va scritto.
+            return;
+        }
         // Scritture mirate: la riga può essere stata segnata di nuovo (o cancellata) mentre si inviava.
-        if (eventoRepository.salvaEsito(p.appuntamentoId(), risposta.id(), risposta.etag(), risposta.aggiornato()) == 0) {
+        if (eventoRepository.salvaEsito(p.appuntamentoId(), risposta.id(), risposta.etag(), risposta.aggiornato(),
+                ConversioneEventi.impronta(risposta)) == 0) {
             return;
         }
         eventoRepository.spegniDaAllineare(p.appuntamentoId(), p.versione());
         aggiornaUltimoInvio(p.professionistaId());
+    }
+
+    /** Il collegamento è ancora quello letto nella preparazione (stesso account, mai ricollegato da zero). */
+    private boolean stessoCollegamento(Preparazione p) {
+        return collegamentoRepository.findById(p.professionistaId())
+                .map(c -> p.collegatoIl().equals(c.getCollegatoIl()))
+                .orElse(false);
     }
 
     private void salvaCancellazione(Preparazione p) {

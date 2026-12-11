@@ -163,11 +163,11 @@ public class GoogleCollegamentoService {
                 return esito("errore");
             }
             String cifrato = cifratura.cifra(tokenEmesso);
-            Boolean salvato = tx.execute(s -> salvaCollegamento(richiesta.getProfessionistaId(),
+            Salvataggio salvato = tx.execute(s -> salvaCollegamento(richiesta.getProfessionistaId(),
                     risultato.email(), cifrato));
-            if (!Boolean.TRUE.equals(salvato)) {
+            if (salvato != Salvataggio.SALVATO) {
                 revocaSenzaErrori(tokenEmesso);
-                return esito("errore");
+                return esito(salvato == Salvataggio.ALTRO_ACCOUNT ? "account" : "errore");
             }
             return esito("collegato");
         } catch (RuntimeException e) {
@@ -191,20 +191,31 @@ public class GoogleCollegamentoService {
         }
     }
 
-    private boolean salvaCollegamento(UUID professionistaId, String email, String refreshTokenCifrato) {
+    /** Esito del salvataggio di un collegamento appena autorizzato. */
+    private enum Salvataggio { SALVATO, SCOLLEGANDO, ALTRO_ACCOUNT }
+
+    private Salvataggio salvaCollegamento(UUID professionistaId, String email, String refreshTokenCifrato) {
         GoogleCollegamento esistente = collegamentoRepository.findById(professionistaId).orElse(null);
         if (esistente != null && esistente.getStato() == StatoCollegamento.SCOLLEGANDO) {
-            return false;
+            return Salvataggio.SCOLLEGANDO;
         }
         boolean stessoAccount = esistente != null && esistente.getEmailGoogle() != null
                 && esistente.getEmailGoogle().equalsIgnoreCase(email);
+        if (esistente != null && !stessoAccount && esistente.getStato() == StatoCollegamento.ATTIVO) {
+            // Cambio di account a collegamento attivo (due schede, o una gara col consenso): l'interfaccia non lo
+            // offre. Rifiutato: gli eventi resterebbero sul vecchio calendario e un invio in corso scriverebbe nella
+            // riga un id del vecchio account. Per cambiare account si scollega prima.
+            log.warn("Collegamento a un altro account Google rifiutato: il professionista {} è già collegato",
+                    professionistaId);
+            return Salvataggio.ALTRO_ACCOUNT;
+        }
         GoogleCollegamento c;
         if (stessoAccount) {
             c = esistente;
             c.setStato(StatoCollegamento.ATTIVO);
             c.setRefreshTokenCifrato(refreshTokenCifrato);
             collegamentoRepository.save(c);
-            return true;
+            return Salvataggio.SALVATO;
         }
         if (esistente == null) {
             c = new GoogleCollegamento(professionistaId, email, refreshTokenCifrato, Instant.now());
@@ -225,7 +236,7 @@ public class GoogleCollegamentoService {
         eventoRepository.azzeraDelProfessionista(professionistaId);
         allineamento.segnaTutti(professionistaId,
                 appuntamentoRepository.idDaSincronizzareDaOggi(professionistaId, LocalDate.now(AgendaTempo.FUSO)));
-        return true;
+        return Salvataggio.SALVATO;
     }
 
     /** Avvia lo scollegamento: il lavoro vero lo fa {@link #scollegaInSottofondo()}. */

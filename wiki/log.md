@@ -1236,3 +1236,63 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 
 - I 5 test in più consigliati dalla revisione sono stati fermati a metà per decisione di Andrea e messi tra le cose da fare in [stato](stato.md) ("Prossimo passo consigliato", punto 4, con l'elenco dei casi). Nel repo restano solo i 64 test approvati (suite backend 308/308); il lavoro parziale è stato tolto dal progetto.
 - Tutto in staging, niente commit. Ripartenza: client OAuth su Google Cloud, quattro variabili d'ambiente, riavvio del backend (V39, V40), prova con Google vero; poi i 5 test.
+
+## [2026-12-11] handoff | Google Calendar: i 5 test in più
+
+- **Fatto**: scritti i 5 casi di test consigliati dalla revisione del 10 dicembre, 15 test: `GoogleAvvisiControllerTest` (4), `GoogleCalendarSchedulerTest` (6), `GoogleLetturaErroriTest` (2, con `@SpyBean` su `AgendaService` per far fallire un solo evento), 1 in `GoogleLetturaTest` (lettura completa dopo `syncToken` scaduto), 2 in `GoogleInvioTest` (due errori di fila, accesso revocato durante una cancellazione).
+- **Controprova**: sette protezioni rotte a mano (avvisi filtrati per professionista, catch per professionista nel job di lettura, soglia di 30 giorni, risegna dopo errore, nessun avanzamento del token su errore temporaneo, rilettura completa, riga conservata alla revoca); ogni test nuovo fallisce senza la sua. Codice ripristinato con `git checkout`.
+- **Nota**: il test esistente `unSyncTokenScadutoFaRifareLaLetturaCompletaSenzaDanni` passa anche senza la rilettura completa (la chiamata `modifiche:null` c'è già dalla prima lettura); ora la copre il test nuovo.
+- **Stato**: suite backend 323/323. Test in staging, non committati; nessun codice di produzione cambiato.
+
+## [2026-12-11] lint | Google Calendar: revisione dei test e caccia ai bug con agenti
+
+- **Revisione dei 15 test nuovi** (Sonnet): approvati con correzioni, tutte fatte. Test dello scheduler che non provava la continuazione (ora falliscono tutti i professionisti, controprova con `break`), 401 esatto, più casi su avvisi (paziente 403, elenco vuoto, oltre 200 id, ordine), lettura con credenziali rifiutate e token illeggibile, cancellazione nella lettura completa, elenco dei collegamenti illeggibile. Test nuovi in tutto: 21.
+- **Caccia ai bug** con due agenti Sonnet in sequenza (stesso `hexis_test`), test usa e getta poi cancellati, nessun codice cambiato. **Bug trovati, da decidere con Andrea:**
+  - L1 (alta) cancellazioni fatte su Google mai applicate con Google vero: per gli eventi `cancelled` Google garantisce solo `id`, senza `extendedProperties`, e `GoogleLettura` scarta gli eventi senza id Hexis. Il finto conserva l'id, per questo i test passano.
+  - I1 (media) ricollegamento con un altro account durante un invio: `salvaEsito` scrive l'id del vecchio account, il giro dopo l'update va in 404 e la visita viene annullata.
+  - I2 (media) dopo un errore temporaneo il lotto continua con le altre righe dello stesso professionista (con Google giù, fino a 50 timeout da 20 s per giro).
+  - L3 (bassa/media) ritocco del solo titolo su Google mentre una modifica di orario di Hexis è da inviare: vince il vecchio orario di Google.
+  - L2 (bassa/media) avviso troncato a 300 caratteri: con testi lunghi si perde il motivo.
+  - I3 (bassa/media) 408, quote `calendarUsageLimitsExceeded`/`dailyLimitExceeded` e `accessNotConfigured` trattati come rifiuto definitivo (24 h).
+  - I4 (bassa) risposta del token senza `id_token`: NullPointerException e refresh token non revocato.
+  - I5 (bassa) 410 nella lettura completa preso per sync token scaduto; al secondo 410 l'eccezione esce non gestita (la ferma il job).
+  - I6 (bassa) cambio di account: gli eventi restano sul vecchio calendario e il vecchio token non viene revocato (non tra i limiti noti).
+  - I7 (trascurabile) 410 su `leggi(evento)` non mappato come "non trovato".
+  - Dubbi di progetto: cancellazione su Google più vecchia di una modifica di Hexis da inviare vince comunque; promemoria allungato su più giorni su Google non viene riscritto; avviso "spostata" quando cambia solo la durata. Ora legale ed eventi ricorrenti non provabili con il finto.
+- **Stato**: suite del package verde; test in staging, non committati.
+
+## [2026-12-11] handoff | Google Calendar: i 10 bug della caccia corretti
+
+- **Corretti** (Andrea: "Sì, tutti"): L1 cancellazioni da Google senza id Hexis riconosciute dalla riga (`GoogleLettura.stessoAppuntamento`); I1 cambio di account a collegamento `ATTIVO` rifiutato in `salvaCollegamento` e `salvaEsito`/404 che controllano `collegato_il`; I2 errore temporaneo che ferma il professionista nel lotto; I3 408 e quote `calendarUsageLimitsExceeded`/`dailyLimitExceeded` temporanei, `accessNotConfigured`/`SERVICE_DISABLED` errore di configurazione; I4 `id_token` assente → email nulla (il servizio revoca); I5 410 nella lettura completa → errore temporaneo; I7 410 su `leggi` → non trovato; L3 colonna `orario_visto` (**V41**); L2 nome e testi accorciati a 60 caratteri negli avvisi; I6 in parte: il cambio di account si può fare solo da `DA_RIFARE`, gli eventi rimasti sul vecchio calendario sono documentati come limite.
+- **Verifiche**: scenari dei bug riprovati con due file di test usa e getta (13 casi, tutti verdi, poi cancellati); `GoogleCollegamentoTest` adattato al rifiuto; suite backend 330/330.
+- **Wiki**: [moduli/google-calendar](moduli/google-calendar.md) (regole e limiti), [modello-dati](modello-dati.md) (V41), [stato](stato.md).
+- **Aperto**: test di regressione per i bug (da decidere con Andrea), tre dubbi di progetto, prova con Google vero. Riavviare il backend (V41). Niente commit.
+
+## [2026-12-11] handoff | Google Calendar: test di regressione dei bug corretti
+
+- **Fatto** (Andrea: "Sì, scrivili"): 13 test. `GoogleLetturaTest` 5 (cancellazione con id evento sconosciuto, cancellazione senza id Hexis dal calendario di un altro professionista, ritocco del solo titolo, spostamento vero più recente, avviso con testo lungo); `GoogleInvioTest` 4 (righe dello stesso professionista ferme dopo un errore temporaneo, altri professionisti non fermati, ricollegamento ad altro account durante un invio, esito non salvato se `collegato_il` cambia); `GoogleCalendarClientImplTest` 4 (quote, 408 e API non abilitata; 410 nella lettura completa; 410 su `leggi`; scambio del codice senza `id_token`, con `scriptToken` nuovo nel trasporto simulato).
+- **Google finto**: gli eventi cancellati nel flusso hanno solo l'id, come su Google; così i tre test di cancellazione esistenti provano il percorso vero.
+- **Controprova**: con i 7 file di produzione committati falliscono tutti i test che sorvegliano un bug (14 in tutto, compreso `GoogleCollegamentoTest` adattato); i 4 che passano comunque controllano che le correzioni non esagerino. Correzioni ripristinate, identiche a quelle in staging.
+- **Stato**: suite backend 343/343. Tutto in staging, niente commit. Riavviare il backend (V41).
+
+## [2026-12-11] query | Google Calendar: impostazioni riviste e configurazione OAuth
+
+- **Configurazione**: Andrea ha creato il progetto Google Cloud "Hexis" (`hexis-517417`), abilitato la Calendar API, la schermata di consenso (Esterno, Test) e il client web con ritorno `http://localhost:8080/google-calendar/ritorno`; variabili in STS, backend riavviato, V39-V41 applicate su `hexis`. Il client secret è passato dalla chat: Andrea ha scelto di tenerlo per ora, **va sostituito prima della messa online**.
+- **Impostazioni riviste con frontend-design** (Andrea: "Sì, tutte"): avviso al singolare, ordine su mobile, descrizione più corta, riga dell'ultimo controllo su Google, avviso `DA_RIFARE` con il numero in attesa e "ricollega lo stesso account", riga sotto "Collega", esito dedicato `?google=account` per il cambio di account rifiutato (backend: enum `Salvataggio` in `GoogleCollegamentoService`; `GoogleCollegamentoTest` e `GoogleInvioTest` adattati).
+- Verificato nel browser con lo stato simulato solo nella pagina (chiaro, scuro, mobile). vue-tsc pulito, vitest 392/392. Tutto in staging, niente commit.
+
+## [2026-12-11] handoff | Google Calendar pronto per le prove vere
+
+- Configurazione OAuth fatta da Andrea, backend riavviato con V39-V41; Impostazioni rivista (anche la larghezza della pagina, ora come le altre). Backend 343/343, frontend 392/392. Tutto in staging.
+- Prossima sessione: Andrea collega il suo account Google, poi le prove vere (elenco in [stato](stato.md)). Il client secret, passato dalla chat, va sostituito prima della messa online.
+
+## [2026-12-11] query | Impostazioni: scheda Aspetto
+
+- Andrea: "sposterei il tema scuro nelle impostazioni?" → proposto di aggiungerlo senza toglierlo dal menu del profilo, con la terza scelta "Come il dispositivo"; Andrea: "Sì, aggiungila".
+- `stores/theme.ts`: `preferenza` (`chiaro`/`scuro`/`sistema`), `isDark` calcolato, `impostaTema`, ascolto di `prefers-color-scheme`; `toggleTheme` resta per il menu del profilo. Nuovo `components/impostazioni/AspettoSezione.vue` con `SelettoreSegmentato`. Tolto da Impostazioni lo stato vuoto "Nessuna impostazione disponibile", che non può più comparire.
+- vue-tsc pulito, vitest 392/392; provato nel browser: scelta salvata, cambio automatico al cambio del tema di sistema, scorciatoia coerente, mobile. In staging.
+
+## [2026-12-11] handoff | Chiusura sessione: Google Calendar pronto per le prove, scheda Aspetto
+
+- Rispetto all'handoff precedente si aggiunge solo la scheda Aspetto in Impostazioni (vedi voce sopra). Frontend 392/392, backend 343/343, tutto in staging.
+- Prossima sessione: Andrea collega il suo account Google da Impostazioni, poi le prove vere (elenco in [stato](stato.md)). Il client secret va sostituito prima della messa online.

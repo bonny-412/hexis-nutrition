@@ -3,7 +3,7 @@ title: Modello dati
 tags: [dati]
 stato: in-discussione
 creato: 2026-08-08
-aggiornato: 2026-12-10
+aggiornato: 2026-12-11
 fonti: [docs/superpowers/specs/2026-11-27-blocco-su-piu-giorni-design.md, sorgenti/2026-11-19-alimenti-bda-json/, docs/superpowers/specs/2026-11-10-agenda-design.md, sorgenti/2026-08-08-scope-e-stack-iniziali.md, sorgenti/2026-08-08-brainstorming-fondamenta-e-scope-funzionale.md, sorgenti/2026-08-09-migrazione-a-repo-unico.md, sorgenti/2026-09-05-brainstorming-alimenti-design.md, docs/superpowers/plans/2026-09-05-alimenti.md, docs/superpowers/specs/2026-09-12-piano-alimentare-design.md]
 ---
 
@@ -62,12 +62,12 @@ Risposte già date ai `POST` con `Idempotency-Key`, per evitare doppioni quando 
 - Nessuna chiave esterna: vale per qualunque utente autenticato.
 - Si svuota da sola (`PuliziaRichiesteIdempotenti`, ogni ora, righe più vecchie di 24 ore). È nel `TRUNCATE` dei test.
 
-## Google Calendar (V39 e V40, 2026-12-10)
+## Google Calendar (V39, V40 e V41, 2026-12-10/11)
 
 Quattro tabelle, tutte con `professionista_id` e `ON DELETE CASCADE` verso `professionisti`. Vedi [moduli/google-calendar](moduli/google-calendar.md) e [decisioni/0013](decisioni/0013-google-calendar.md).
 
 - **`google_collegamenti`**: un collegamento per professionista. `professionista_id` (chiave primaria), `email_google`, `refresh_token_cifrato` (AES-GCM, `NULL` dopo una revoca), `stato` (`ATTIVO` / `DA_RIFARE` / `SCOLLEGANDO`, con `CHECK`), `sync_token`, `ultimo_invio`, `ultima_lettura`, `collegato_il`, `scollegando_dal` (V40: istante del passaggio a `SCOLLEGANDO`, `NULL` altrimenti; lo scollegamento attende 60 secondi prima di eliminare i dati).
-- **`google_eventi`**: corrispondenza appuntamento ↔ evento Google e stato "da allineare". `appuntamento_id` (chiave primaria, **senza foreign key** verso `appuntamenti`: la riga deve sopravvivere all'eliminazione per sapere quale evento cancellare), `evento_google_id` (`NULL` finché non creato), `da_allineare`, `da_allineare_dal`, `versione` (contatore: l'invio spegne `da_allineare` solo se non è cambiata), `etag_inviato`, `aggiornato_google` (per riconoscere i rimbalzi), `tentativi`, `prossimo_tentativo`, `ultimo_errore`. Indici su `(da_allineare, prossimo_tentativo)` e `(professionista_id, evento_google_id)`.
+- **`google_eventi`**: corrispondenza appuntamento ↔ evento Google e stato "da allineare". `appuntamento_id` (chiave primaria, **senza foreign key** verso `appuntamenti`: la riga deve sopravvivere all'eliminazione per sapere quale evento cancellare), `evento_google_id` (`NULL` finché non creato), `da_allineare`, `da_allineare_dal`, `versione` (contatore: l'invio spegne `da_allineare` solo se non è cambiata), `etag_inviato`, `aggiornato_google` (per riconoscere i rimbalzi), `tentativi`, `prossimo_tentativo`, `ultimo_errore`, `orario_visto` (V41: orario dell'evento come Google l'ha visto l'ultima volta, `inizio|fine|giornoInizio|giornoFineEsclusivo`; distingue uno spostamento fatto su Google da un ritocco di altro). Indici su `(da_allineare, prossimo_tentativo)` e `(professionista_id, evento_google_id)`.
 - **`google_richieste_collegamento`**: giro OAuth in corso. `state` (chiave primaria, a uso singolo), `code_verifier` PKCE, `scade_il` (+10 minuti). Pulita ogni ora.
 - **`google_avvisi`**: avvisi sulle modifiche da Google rifiutate o sovrapposte. `id`, `appuntamento_id` (senza foreign key), `testo` (max 300), `creato_il`, `letto_il`. Gli avvisi letti si eliminano dopo 30 giorni.
 

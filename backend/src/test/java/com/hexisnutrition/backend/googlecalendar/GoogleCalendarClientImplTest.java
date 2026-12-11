@@ -35,6 +35,8 @@ class GoogleCalendarClientImplTest {
     static class TrasportoFinto extends MockHttpTransport {
         final List<Richiesta> richieste = new ArrayList<>();
         Function<Richiesta, MockLowLevelHttpResponse> script = r -> risposta(500, "{}");
+        /** Risposta dell'endpoint del token; se nullo, un token di accesso sempre concesso. */
+        Function<Richiesta, MockLowLevelHttpResponse> scriptToken;
 
         @Override
         public LowLevelHttpRequest buildRequest(String metodo, String url) {
@@ -42,6 +44,9 @@ class GoogleCalendarClientImplTest {
                 @Override
                 public LowLevelHttpResponse execute() throws IOException {
                     Richiesta r = new Richiesta(metodo, url, getStreamingContent() == null ? "" : getContentAsString());
+                    if (url.contains("/token") && scriptToken != null) {
+                        return scriptToken.apply(r);
+                    }
                     if (url.contains("/token")) {
                         return risposta(200, "{\"access_token\":\"at\",\"expires_in\":3600,\"token_type\":\"Bearer\"}");
                     }
@@ -243,5 +248,52 @@ class GoogleCalendarClientImplTest {
 
         assertThatThrownBy(() -> client.inserisci("rt", "x", visita(LocalDateTime.of(2027, 7, 15, 10, 0))))
                 .isInstanceOf(GoogleAccessoRevocatoException.class);
+    }
+
+    @Test
+    void erroriDaRitentareEDiConfigurazioneNonSonoRifiutiDefinitivi() {
+        EventoGoogle e = visita(LocalDateTime.of(2027, 7, 15, 10, 0));
+        for (String motivo : List.of("calendarUsageLimitsExceeded", "dailyLimitExceeded", "userRateLimitExceeded",
+                "quotaExceeded")) {
+            trasporto.script = r -> risposta(403, errore403(motivo));
+            assertThatThrownBy(() -> client.inserisci("rt", "x", e)).as(motivo)
+                    .isInstanceOf(GoogleErroreTemporaneoException.class);
+        }
+        trasporto.script = r -> risposta(408, "{\"error\":{\"code\":408,\"message\":\"Request Timeout\"}}");
+        assertThatThrownBy(() -> client.inserisci("rt", "x", e)).isInstanceOf(GoogleErroreTemporaneoException.class);
+
+        trasporto.script = r -> risposta(403, errore403("accessNotConfigured"));
+        assertThatThrownBy(() -> client.inserisci("rt", "x", e)).isInstanceOf(GoogleConfigurazioneException.class);
+        trasporto.script = r -> risposta(403, "{\"error\":{\"code\":403,\"message\":\"Calendar API has not been used\","
+                + "\"status\":\"PERMISSION_DENIED\",\"details\":[{\"reason\":\"SERVICE_DISABLED\"}]}}");
+        assertThatThrownBy(() -> client.inserisci("rt", "x", e)).isInstanceOf(GoogleConfigurazioneException.class);
+    }
+
+    private static String errore403(String motivo) {
+        return "{\"error\":{\"code\":403,\"message\":\"x\",\"errors\":[{\"reason\":\"" + motivo + "\",\"message\":\"x\"}]}}";
+    }
+
+    @Test
+    void un410NellaLetturaCompletaEUnErroreTemporaneoENonUnSyncTokenScaduto() {
+        trasporto.script = r -> risposta(410, "{\"error\":{\"code\":410,\"message\":\"Gone\"}}");
+        assertThatThrownBy(() -> client.modifiche("rt", null)).isInstanceOf(GoogleErroreTemporaneoException.class);
+    }
+
+    @Test
+    void laLetturaDiUnEventoCon410ValeComeNonTrovato() {
+        trasporto.script = r -> risposta(410, "{\"error\":{\"code\":410,\"message\":\"Gone\"}}");
+        assertThatThrownBy(() -> client.leggi("rt", "x")).isInstanceOf(GoogleEventoNonTrovatoException.class);
+    }
+
+    @Test
+    void loScambioDelCodiceSenzaIdTokenRestituisceUnEmailNulla() {
+        trasporto.scriptToken = r -> risposta(200, "{\"access_token\":\"at\",\"expires_in\":3600,"
+                + "\"token_type\":\"Bearer\",\"refresh_token\":\"RT\","
+                + "\"scope\":\"https://www.googleapis.com/auth/calendar.events\"}");
+
+        GoogleCalendarClient.RisultatoCollegamento risultato = client.scambiaCodice("codice", "verifier");
+
+        assertThat(risultato.refreshToken()).isEqualTo("RT");
+        assertThat(risultato.email()).as("il servizio revoca il token quando manca l'email").isNull();
     }
 }

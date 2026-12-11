@@ -1,12 +1,14 @@
 package com.hexisnutrition.backend.googlecalendar;
 
 import com.hexisnutrition.backend.agenda.AppuntamentoRequest;
+import com.hexisnutrition.backend.agenda.StatoAppuntamento;
 import com.hexisnutrition.backend.agenda.TipoAppuntamento;
 import com.hexisnutrition.backend.pazienti.Paziente;
 import com.hexisnutrition.backend.professionisti.Professionista;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -15,6 +17,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.UUID;
 
+import static com.hexisnutrition.backend.googlecalendar.FakeGoogleCalendarClient.Operazione.CANCELLA;
 import static com.hexisnutrition.backend.googlecalendar.FakeGoogleCalendarClient.Operazione.INSERISCI;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -240,6 +243,129 @@ class GoogleInvioTest extends AbstractGoogleCalendarTest {
         assertThat(riga(altra).isDaAllineare()).isTrue();
         invio.inviaLotto();
         assertThat(fake.chiamate().stream().filter(c2 -> c2.startsWith("inserisci")).count()).isEqualTo(1);
+    }
+
+    @Test
+    void dueErroriDiFilaPortanoATentativi2ConAttesaDi1MinutoEUnInvioRiuscitoAzzeraTutto() {
+        UUID id = creaVisita(prof, paziente, giorno, "10:00", 60);
+        fake.fallisci(INSERISCI, new GoogleErroreTemporaneoException("503"));
+        fake.fallisci(INSERISCI, new GoogleErroreTemporaneoException("429"));
+
+        invio.inviaLotto();
+        assertThat(riga(id).getTentativi()).isEqualTo(1);
+        azzeraAttesa(id);
+        Instant prima = Instant.now();
+        invio.inviaLotto();
+        Instant dopo = Instant.now();
+
+        GoogleEvento riga = riga(id);
+        assertThat(riga.getTentativi()).isEqualTo(2);
+        assertThat(riga.isDaAllineare()).isTrue();
+        assertThat(riga.getUltimoErrore()).contains("429");
+        assertThat(riga.getProssimoTentativo())
+                .isBetween(prima.plus(Duration.ofMinutes(1)).minusMillis(50), dopo.plus(Duration.ofMinutes(1)).plusMillis(50));
+        assertThat(fake.eventi(token)).isEmpty();
+
+        azzeraAttesa(id);
+        invio.inviaLotto();
+
+        GoogleEvento riuscita = riga(id);
+        assertThat(riuscita.getTentativi()).isZero();
+        assertThat(riuscita.getUltimoErrore()).isNull();
+        assertThat(riuscita.getProssimoTentativo()).isNull();
+        assertThat(riuscita.isDaAllineare()).isFalse();
+        assertThat(fake.eventi(token)).hasSize(1);
+    }
+
+    @Test
+    void accessoRevocatoDuranteUnaCancellazionePortaIlCollegamentoDaRifareSenzaPerdereLaRiga() {
+        UUID id = creaVisita(prof, paziente, giorno, "10:00", 60);
+        invio.inviaLotto();
+        String idGoogle = idAtteso(id);
+
+        agendaService.annulla(prof.getId(), id);
+        fake.fallisci(CANCELLA, new GoogleAccessoRevocatoException("invalid_grant"));
+        invio.inviaLotto();
+
+        assertThat(collegamento(prof).getStato()).isEqualTo(StatoCollegamento.DA_RIFARE);
+        GoogleEvento riga = riga(id);
+        assertThat(riga).as("la riga serve per cancellare l'evento dopo il nuovo collegamento").isNotNull();
+        assertThat(riga.isDaAllineare()).isTrue();
+        assertThat(riga.getEventoGoogleId()).isEqualTo(idGoogle);
+        assertThat(fake.evento(token, idGoogle)).as("su Google l'evento è ancora lì").isNotNull();
+        assertThat(fake.chiamate()).contains("cancella:" + idGoogle);
+
+        // Con il collegamento da rifare il job non riprova.
+        invio.inviaLotto();
+        assertThat(fake.chiamate().stream().filter(c -> c.startsWith("cancella")).count()).isEqualTo(1);
+        assertThat(riga(id).isDaAllineare()).isTrue();
+    }
+
+    @Test
+    void dopoUnErroreTemporaneoLeAltreRigheDelloStessoProfessionistaAspettanoIlGiroDopo() {
+        for (int i = 0; i < 5; i++) {
+            creaVisita(prof, paziente, giorno, String.format("%02d:00", 8 + i), 30);
+        }
+        fake.fallisci(INSERISCI, new GoogleErroreTemporaneoException("429"));
+
+        invio.inviaLotto();
+
+        assertThat(fake.chiamate().stream().filter(c -> c.startsWith("inserisci:")).count()).isEqualTo(1);
+        // Al giro dopo si riparte con le righe rimaste, senza errore registrato.
+        invio.inviaLotto();
+        assertThat(fake.eventi(token)).hasSize(4);
+    }
+
+    @Test
+    void unErroreTemporaneoDiUnProfessionistaNonFermaGliAltri() {
+        Professionista bruno = professionista("bruno-invio@test.it");
+        String tokenBruno = collega(bruno);
+        creaVisita(prof, paziente, giorno, "08:00", 30);
+        creaVisita(bruno, paziente(bruno, "Luisa", "Verdi"), giorno, "09:00", 30);
+        fake.fallisci(INSERISCI, new GoogleErroreTemporaneoException("503"));
+
+        invio.inviaLotto();
+
+        assertThat(fake.eventi(token).size() + fake.eventi(tokenBruno).size())
+                .as("il primo inserimento fallisce, quello dell'altro professionista no").isEqualTo(1);
+    }
+
+    @Test
+    void unRicollegamentoAUnAltroAccountDuranteUnInvioVieneRifiutatoENonAnnullaLaVisita() {
+        UUID id = creaVisita(prof, paziente, giorno, "10:00", 60);
+        String[] esito = new String[1];
+        fake.durantePrimoInserimento(e -> {
+            String url = collegamentoService.avviaCollegamento(prof.getId());
+            String state = UriComponentsBuilder.fromUriString(url).build().getQueryParams().getFirst("state");
+            fake.programmaRisultatoCollegamento(new GoogleCalendarClient.RisultatoCollegamento("rt-altro",
+                    "altro@gmail.test", "openid email https://www.googleapis.com/auth/calendar.events"));
+            esito[0] = collegamentoService.completaCollegamento("codice", state, null);
+        });
+
+        invio.inviaLotto();
+        invio.inviaLotto();
+
+        assertThat(esito[0]).endsWith("google=account");
+        assertThat(fake.tokenRevocati()).contains("rt-altro");
+        assertThat(collegamento(prof).getEmailGoogle()).isEqualTo("anna@gmail.test");
+        assertThat(appuntamentoRepository.findById(id).orElseThrow().getStato()).isEqualTo(StatoAppuntamento.PROGRAMMATA);
+        assertThat(riga(id).getEventoGoogleId()).isEqualTo(idAtteso(id));
+        assertThat(fake.evento(token, idAtteso(id))).isNotNull();
+    }
+
+    @Test
+    void lEsitoDiUnInvioNonSiSalvaSeIlCollegamentoERipartitoDaZeroNelFrattempo() {
+        UUID id = creaVisita(prof, paziente, giorno, "10:00", 60);
+        // Durante l'invio il collegamento cambia generazione (come dopo un ricollegamento a un altro account).
+        fake.durantePrimoInserimento(e -> jdbc.update(
+                "UPDATE google_collegamenti SET collegato_il = collegato_il + interval '1 minute' WHERE professionista_id = ?",
+                prof.getId()));
+
+        invio.inviaLotto();
+
+        GoogleEvento riga = riga(id);
+        assertThat(riga.getEventoGoogleId()).as("l'id appartiene alla generazione precedente").isNull();
+        assertThat(riga.isDaAllineare()).isTrue();
     }
 
     @Test

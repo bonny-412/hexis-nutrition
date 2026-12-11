@@ -134,7 +134,16 @@ class GoogleCollegamentoTest extends AbstractGoogleCalendarTest {
         assertThat(collegamento(prof).getStato()).isEqualTo(StatoCollegamento.ATTIVO);
         assertThat(riga(visita).getEventoGoogleId()).isEqualTo(idVecchio);
 
-        // Altro account: gli id si azzerano e si ricrea tutto da oggi.
+        // Altro account a collegamento attivo: rifiutato, il token appena emesso si revoca e non cambia nulla.
+        programmaConsenso("rt-x", "altro@gmail.test", "openid email " + PERMESSO_CALENDARIO);
+        assertThat(ritorno(stateDi(collegamentoService.avviaCollegamento(prof.getId())))).endsWith("google=account");
+        assertThat(fake.tokenRevocati()).contains("rt-x");
+        assertThat(collegamento(prof).getEmailGoogle()).isEqualToIgnoringCase("anna@gmail.test");
+        assertThat(riga(visita).getEventoGoogleId()).isEqualTo(idVecchio);
+
+        // Altro account a collegamento da rifare: gli id si azzerano e si ricrea tutto da oggi.
+        jdbc.update("UPDATE google_collegamenti SET stato = 'DA_RIFARE', refresh_token_cifrato = NULL "
+                + "WHERE professionista_id = ?", prof.getId());
         programmaConsenso("rt-3", "altro@gmail.test", "openid email " + PERMESSO_CALENDARIO);
         assertThat(ritorno(stateDi(collegamentoService.avviaCollegamento(prof.getId())))).endsWith("google=collegato");
         GoogleEvento riga = riga(visita);

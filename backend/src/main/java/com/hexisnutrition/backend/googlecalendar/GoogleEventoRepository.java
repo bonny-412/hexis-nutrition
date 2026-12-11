@@ -68,11 +68,11 @@ public interface GoogleEventoRepository extends JpaRepository<GoogleEvento, UUID
     @Query("""
             UPDATE GoogleEvento e
             SET e.eventoGoogleId = :eventoGoogleId, e.etagInviato = :etag, e.aggiornatoGoogle = :aggiornato,
-                e.tentativi = 0, e.prossimoTentativo = null, e.ultimoErrore = null
+                e.orarioVisto = :orario, e.tentativi = 0, e.prossimoTentativo = null, e.ultimoErrore = null
             WHERE e.appuntamentoId = :appuntamentoId
             """)
     int salvaEsito(@Param("appuntamentoId") UUID appuntamentoId, @Param("eventoGoogleId") String eventoGoogleId,
-                   @Param("etag") String etag, @Param("aggiornato") Instant aggiornato);
+                   @Param("etag") String etag, @Param("aggiornato") Instant aggiornato, @Param("orario") String orario);
 
     /** Spegne "da allineare" solo se la versione non è cambiata durante l'invio. */
     @Modifying
@@ -91,7 +91,7 @@ public interface GoogleEventoRepository extends JpaRepository<GoogleEvento, UUID
     @Modifying
     @Query("""
             UPDATE GoogleEvento e
-            SET e.eventoGoogleId = null, e.etagInviato = null, e.aggiornatoGoogle = null,
+            SET e.eventoGoogleId = null, e.etagInviato = null, e.aggiornatoGoogle = null, e.orarioVisto = null,
                 e.tentativi = 0, e.prossimoTentativo = null, e.ultimoErrore = null
             WHERE e.appuntamentoId = :appuntamentoId
             """)
@@ -100,11 +100,11 @@ public interface GoogleEventoRepository extends JpaRepository<GoogleEvento, UUID
     /** Etag e orario di aggiornamento visti in lettura da Google. */
     @Modifying
     @Query("""
-            UPDATE GoogleEvento e SET e.etagInviato = :etag, e.aggiornatoGoogle = :aggiornato
+            UPDATE GoogleEvento e SET e.etagInviato = :etag, e.aggiornatoGoogle = :aggiornato, e.orarioVisto = :orario
             WHERE e.appuntamentoId = :appuntamentoId
             """)
     int memorizza(@Param("appuntamentoId") UUID appuntamentoId, @Param("etag") String etag,
-                  @Param("aggiornato") Instant aggiornato);
+                  @Param("aggiornato") Instant aggiornato, @Param("orario") String orario);
 
     /** Errore temporaneo o definitivo: solo se la riga non è stata segnata di nuovo durante l'invio. */
     @Modifying
@@ -129,7 +129,7 @@ public interface GoogleEventoRepository extends JpaRepository<GoogleEvento, UUID
     @Modifying
     @Query("""
             UPDATE GoogleEvento e
-            SET e.eventoGoogleId = null, e.etagInviato = null, e.aggiornatoGoogle = null,
+            SET e.eventoGoogleId = null, e.etagInviato = null, e.aggiornatoGoogle = null, e.orarioVisto = null,
                 e.daAllineare = false, e.daAllineareDal = null,
                 e.tentativi = 0, e.prossimoTentativo = null, e.ultimoErrore = null
             WHERE e.professionistaId = :professionistaId

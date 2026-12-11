@@ -41,6 +41,9 @@ const inCorso = ref(false)
 const confermaAperta = ref(false)
 let timer: ReturnType<typeof setTimeout> | null = null
 let attivo = true
+// Si risolve alla fine della prima lettura dello stato (riuscita o no): serve al toast del rientro da Google.
+let finePrimaLettura: () => void = () => {}
+const primaLettura = new Promise<void>((risolvi) => { finePrimaLettura = risolvi })
 
 const scollegando = computed(() => stato.value?.stato === 'SCOLLEGANDO')
 const daRifare = computed(() => stato.value?.stato === 'DA_RIFARE')
@@ -63,6 +66,7 @@ async function carica(silenzioso = false) {
       caricamento.value = false
       programmaRicarica()
     }
+    finePrimaLettura()
   }
 }
 
@@ -81,14 +85,23 @@ onUnmounted(() => {
   if (timer) clearTimeout(timer)
 })
 
-// Rientro da Google (`?google=collegato|errore|permessi`): toast e poi la query si toglie.
+// Rientro da Google (`?google=collegato|errore|permessi|account`): toast e poi la query si toglie.
 watch(
   () => route.query.google,
-  (esito) => {
-    if (esito !== 'collegato' && esito !== 'errore' && esito !== 'permessi') return
+  async (esito) => {
+    if (esito !== 'collegato' && esito !== 'errore' && esito !== 'permessi' && esito !== 'account') return
     if (esito === 'collegato') toast.success('Google Calendar collegato.')
     else if (esito === 'permessi') toast.error('Per collegare Google Calendar devi consentire l\'accesso al calendario')
-    else toast.error('Collegamento non riuscito, riprova')
+    else if (esito === 'account') {
+      // L'email del collegamento attivo arriva con lo stato: si aspetta la prima lettura.
+      await primaLettura
+      const email = stato.value?.email
+      toast.error(
+        email
+          ? `Sei già collegato a ${email}. Per usare un altro account, scollega prima.`
+          : 'Sei già collegato a un altro account Google. Per cambiarlo, scollega prima.',
+      )
+    } else toast.error('Collegamento non riuscito, riprova')
     router.replace({ query: { ...route.query, google: undefined } })
   },
   { immediate: true },
@@ -136,19 +149,40 @@ function descriviIstante(iso: string): string {
   return stessoGiorno ? `alle ${formatoOra.format(data)}` : `il ${formatoGiornoOra.format(data)}`
 }
 
+function contaAppuntamenti(n: number): string {
+  return n === 1 ? '1 appuntamento' : `${n} appuntamenti`
+}
+
+// La sincronizzazione va nei due sensi: una riga per l'invio a Google, una per la lettura da Google.
 const rigaInvio = computed(() => {
   const s = stato.value
   if (!s) return ''
   const parti: string[] = []
-  if (s.ultimoInvio) parti.push(`ultimo invio ${descriviIstante(s.ultimoInvio)}`)
-  if (s.inAttesa > 0) parti.push(s.inAttesa === 1 ? '1 appuntamento in invio' : `${s.inAttesa} appuntamenti in invio`)
+  parti.push(s.ultimoInvio ? `Ultimo invio a Google ${descriviIstante(s.ultimoInvio)}` : 'Nessun invio a Google ancora')
+  if (s.inAttesa > 0) parti.push(`${contaAppuntamenti(s.inAttesa)} in invio`)
   return parti.join(' · ')
 })
 
+const rigaLettura = computed(() => {
+  const s = stato.value
+  if (!s) return ''
+  return s.ultimaLettura ? `Ultimo controllo su Google ${descriviIstante(s.ultimaLettura)}` : 'Primo controllo su Google entro pochi minuti'
+})
+
+const conErrore = computed(() => stato.value?.conErrore ?? 0)
 const messaggioConErrore = computed(() => {
-  const n = stato.value?.conErrore ?? 0
+  const n = conErrore.value
   if (n <= 0) return ''
   return n === 1 ? '1 appuntamento non inviato' : `${n} appuntamenti non inviati`
+})
+
+const testoDaRifare = computed(() => {
+  const s = stato.value
+  const perChi = s?.email ? ` per ${s.email}` : ''
+  const attesa = s && s.inAttesa > 0
+    ? ` ${contaAppuntamenti(s.inAttesa)} ${s.inAttesa === 1 ? 'aspetta' : 'aspettano'} di essere ${s.inAttesa === 1 ? 'inviato' : 'inviati'}.`
+    : ''
+  return `Google non accetta più l'accesso di Hexis${perChi}.${attesa} Ricollega lo stesso account: gli eventi già creati restano su quel calendario.`
 })
 </script>
 
@@ -164,10 +198,9 @@ const messaggioConErrore = computed(() => {
             <h2>Google Calendar</h2>
           </CardTitle>
           <CardDescription class="mt-1 max-w-xl text-(--fg3)">
-            Copia in automatico gli appuntamenti di Hexis nel tuo Google Calendar principale.
-            Le modifiche e le cancellazioni fatte su Google tornano in Hexis.
-            Nei titoli compare il nome del paziente; nessun dato clinico.
+            Gli appuntamenti di Hexis compaiono nel tuo Google Calendar. Se li sposti o li cancelli lì, cambiano anche qui.
           </CardDescription>
+          <p class="mt-1.5 max-w-xl text-xs text-(--fg3)">Nei titoli c'è solo il nome del paziente, mai dati clinici.</p>
         </div>
       </div>
     </CardHeader>
@@ -191,21 +224,20 @@ const messaggioConErrore = computed(() => {
         </div>
       </div>
 
-      <div v-else-if="stato && !stato.collegato">
+      <div v-else-if="stato && !stato.collegato" class="flex flex-col items-start gap-2">
         <Button type="button" :disabled="inCorso" data-test="google-collega" @click="collega">
           <LoaderCircle v-if="inCorso" class="animate-spin motion-reduce:animate-none" />
           <Link2 v-else />
           Collega Google Calendar
         </Button>
+        <p class="text-xs text-(--fg3)">Ti porteremo su Google per il consenso: lascia spuntato l'accesso al calendario.</p>
       </div>
 
       <div v-else-if="daRifare" class="flex flex-col gap-3">
         <Alert variant="warning" data-test="google-da-rifare">
           <TriangleAlert aria-hidden="true" />
           <AlertTitle>Il collegamento non funziona più</AlertTitle>
-          <AlertDescription>
-            Google non accetta più l'accesso di Hexis{{ stato?.email ? ` per ${stato.email}` : '' }}. Ricollega l'account: gli appuntamenti rimasti indietro partiranno subito.
-          </AlertDescription>
+          <AlertDescription>{{ testoDaRifare }}</AlertDescription>
         </Alert>
         <div class="flex flex-wrap gap-2">
           <Button type="button" :disabled="inCorso" data-test="google-ricollega" @click="collega">
@@ -219,23 +251,32 @@ const messaggioConErrore = computed(() => {
         </div>
       </div>
 
-      <div v-else class="flex flex-col gap-3" data-test="google-collegato">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div class="min-w-0 text-sm">
-            <p class="flex items-center gap-2 font-medium text-(--fg)">
-              <span class="size-2 flex-none rounded-full bg-(--green)" aria-hidden="true"></span>
-              <span class="min-w-0 break-words">Collegato a {{ stato?.email }}</span>
-            </p>
-            <p v-if="rigaInvio" class="mt-1 pl-4 text-(--fg3)" data-test="google-riga-invio">{{ rigaInvio }}</p>
-          </div>
-          <Button type="button" variant="neutral" :disabled="inCorso" data-test="google-scollega" @click="confermaAperta = true">
-            <Unlink /> Scollega
-          </Button>
+      <!-- Su mobile l'ordine è stato, avviso, Scollega; da sm in su Scollega sta a destra dello stato. -->
+      <div v-else class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" data-test="google-collegato">
+        <div class="min-w-0 text-sm">
+          <p class="flex items-center gap-2 font-medium text-(--fg)">
+            <span class="size-2 flex-none rounded-full bg-(--green)" aria-hidden="true"></span>
+            <span class="min-w-0 break-words">Collegato a {{ stato?.email }}</span>
+          </p>
+          <p class="mt-1 pl-4 text-(--fg3)" data-test="google-riga-invio">{{ rigaInvio }}</p>
+          <p class="mt-0.5 pl-4 text-(--fg3)" data-test="google-riga-lettura">{{ rigaLettura }}</p>
         </div>
-        <Alert v-if="messaggioConErrore" variant="warning" role="status" data-test="google-con-errore">
+        <Button
+          type="button"
+          variant="neutral"
+          class="order-last justify-self-start sm:order-none sm:justify-self-end"
+          :disabled="inCorso"
+          data-test="google-scollega"
+          @click="confermaAperta = true"
+        >
+          <Unlink /> Scollega
+        </Button>
+        <Alert v-if="messaggioConErrore" variant="warning" role="status" class="sm:col-span-2" data-test="google-con-errore">
           <TriangleAlert aria-hidden="true" />
           <AlertTitle>{{ messaggioConErrore }}</AlertTitle>
-          <AlertDescription>Google li ha rifiutati. Modificali o ricreali in agenda per riprovare.</AlertDescription>
+          <AlertDescription>
+            {{ conErrore === 1 ? "Google l'ha rifiutato. Modificalo o ricrealo in agenda per riprovare." : 'Google li ha rifiutati. Modificali o ricreali in agenda per riprovare.' }}
+          </AlertDescription>
         </Alert>
       </div>
     </CardContent>

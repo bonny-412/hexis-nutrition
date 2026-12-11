@@ -259,6 +259,11 @@ public class FakeGoogleCalendarClient implements GoogleCalendarClient {
     }
 
     private EventoGoogle conMeta(EventoGoogle e, String id, Instant aggiornato, boolean cancellato) {
+        if (cancellato) {
+            // Come Google: di un evento cancellato nel flusso è garantito solo l'id (niente proprietà estese).
+            return new EventoGoogle(id, "etag-" + (++contatoreEtag), aggiornato, true, null, null, null, null, null,
+                    null, null, null);
+        }
         return new EventoGoogle(id, "etag-" + (++contatoreEtag), aggiornato, cancellato, e.hexisAppuntamentoId(),
                 e.titolo(), e.descrizione(), e.inizio(), e.fine(), e.giornoInizio(), e.giornoFineEsclusivo(),
                 e.promemoriaMinuti());

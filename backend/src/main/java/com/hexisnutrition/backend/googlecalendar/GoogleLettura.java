@@ -36,6 +36,7 @@ public class GoogleLettura {
     private static final DateTimeFormatter GIORNO = DateTimeFormatter.ofPattern("dd/MM");
     private static final DateTimeFormatter ORA = DateTimeFormatter.ofPattern("HH:mm");
     private static final int LUNGHEZZA_MASSIMA_AVVISO = 300;
+    private static final int LUNGHEZZA_MASSIMA_ETICHETTA = 60;
 
     private final GoogleCollegamentoRepository collegamentoRepository;
     private final GoogleEventoRepository eventoRepository;
@@ -123,7 +124,9 @@ public class GoogleLettura {
         }
 
         for (EventoGoogle evento : modifiche.eventi()) {
-            if (evento.hexisAppuntamentoId() == null) {
+            // Di un evento cancellato Google garantisce solo l'id: niente proprietà estese, quindi niente id Hexis.
+            // Lo si riconosce dalla riga di google_eventi, cercata per id evento e professionista.
+            if (evento.hexisAppuntamentoId() == null && !evento.cancellato()) {
                 continue;
             }
             try {
@@ -150,7 +153,7 @@ public class GoogleLettura {
         try {
             tx.executeWithoutResult(s -> eventoRepository
                     .findByProfessionistaIdAndEventoGoogleId(professionistaId, evento.id())
-                    .filter(riga -> riga.getAppuntamentoId().toString().equals(evento.hexisAppuntamentoId()))
+                    .filter(riga -> stessoAppuntamento(riga, evento))
                     .ifPresent(riga -> allineamento.segna(professionistaId, riga.getAppuntamentoId())));
         } catch (RuntimeException e) {
             log.error("Impossibile segnare da allineare l'evento Google {}", evento.id(), e);
@@ -172,7 +175,7 @@ public class GoogleLettura {
         appuntamentoRepository.bloccaAgenda("agenda:" + professionistaId);
         GoogleEvento riga = eventoRepository
                 .findByProfessionistaIdAndEventoGoogleId(professionistaId, evento.id()).orElse(null);
-        if (riga == null || !riga.getAppuntamentoId().toString().equals(evento.hexisAppuntamentoId())) {
+        if (riga == null || !stessoAppuntamento(riga, evento)) {
             return;
         }
         if (evento.cancellato()) {
@@ -193,6 +196,12 @@ public class GoogleLettura {
         // (b) stesso orario di quello che Hexis manderebbe: solo l'etag è cambiato.
         EventoGoogle atteso = conversione.versoGoogle(app, paziente, urlFrontend);
         if (conversione.stessoOrario(evento, atteso)) {
+            memorizza(riga, evento);
+            return;
+        }
+        // L'orario su Google è quello già visto: la differenza viene da una modifica di Hexis non ancora inviata
+        // (su Google è cambiato altro, per esempio il titolo). Si aspetta l'invio, che porterà il nuovo orario.
+        if (ConversioneEventi.impronta(evento).equals(riga.getOrarioVisto())) {
             memorizza(riga, evento);
             return;
         }
@@ -231,6 +240,17 @@ public class GoogleLettura {
         }
     }
 
+    /**
+     * L'evento letto corrisponde alla riga: l'id Hexis nascosto deve coincidere. Fa eccezione l'evento cancellato senza
+     * id Hexis (Google non lo manda), riconosciuto dal solo id evento, che è di questo professionista.
+     */
+    private static boolean stessoAppuntamento(GoogleEvento riga, EventoGoogle evento) {
+        if (evento.hexisAppuntamentoId() == null) {
+            return evento.cancellato();
+        }
+        return riga.getAppuntamentoId().toString().equals(evento.hexisAppuntamentoId());
+    }
+
     private static boolean googlePiuRecente(EventoGoogle evento, GoogleEvento riga) {
         return evento.aggiornato() != null
                 && (riga.getDaAllineareDal() == null || evento.aggiornato().isAfter(riga.getDaAllineareDal()));
@@ -238,7 +258,8 @@ public class GoogleLettura {
 
     /** Scrittura mirata di etag e orario: non tocca "da allineare" e le altre colonne, che una modifica può aver cambiato. */
     private void memorizza(GoogleEvento riga, EventoGoogle evento) {
-        eventoRepository.memorizza(riga.getAppuntamentoId(), evento.etag(), evento.aggiornato());
+        eventoRepository.memorizza(riga.getAppuntamentoId(), evento.etag(), evento.aggiornato(),
+                ConversioneEventi.impronta(evento));
     }
 
     private void avviso(UUID professionistaId, Appuntamento app, Paziente paziente, String testo) {
@@ -264,13 +285,19 @@ public class GoogleLettura {
     private static String etichetta(Appuntamento app, Paziente paziente) {
         if (app.getTipo().isVisita()) {
             String nome = paziente == null ? "" : (paziente.getNome() + " " + paziente.getCognome()).trim();
-            return nome.isEmpty() ? "Visita" : "Visita di " + nome;
+            return nome.isEmpty() ? "Visita" : "Visita di " + accorcia(nome);
         }
         boolean haTesto = app.getTesto() != null && !app.getTesto().isBlank();
         if (app.getTipo() == TipoAppuntamento.BLOCCO) {
-            return haTesto ? "Blocco \"" + app.getTesto() + "\"" : "Blocco";
+            return haTesto ? "Blocco \"" + accorcia(app.getTesto()) + "\"" : "Blocco";
         }
-        return haTesto ? "Promemoria \"" + app.getTesto() + "\"" : "Promemoria";
+        return haTesto ? "Promemoria \"" + accorcia(app.getTesto()) + "\"" : "Promemoria";
+    }
+
+    /** Testi lunghi accorciati nell'etichetta: l'avviso deve sempre avere spazio per il motivo e l'orario. */
+    private static String accorcia(String testo) {
+        String t = testo.strip().replaceAll("\\s+", " ");
+        return t.length() <= LUNGHEZZA_MASSIMA_ETICHETTA ? t : t.substring(0, LUNGHEZZA_MASSIMA_ETICHETTA - 1).strip() + "…";
     }
 
     private static String spostato(Appuntamento app) {

@@ -79,6 +79,11 @@ public class ConversioneEventi {
     }
 
     /** Confronta solo inizio, fine, giornoInizio e giornoFineEsclusivo. */
+    /** Orario dell'evento in forma confrontabile, da salvare in {@code google_eventi.orario_visto}. */
+    public static String impronta(EventoGoogle e) {
+        return e.inizio() + "|" + e.fine() + "|" + e.giornoInizio() + "|" + e.giornoFineEsclusivo();
+    }
+
     public boolean stessoOrario(EventoGoogle daGoogle, EventoGoogle atteso) {
         return Objects.equals(daGoogle.inizio(), atteso.inizio())
                 && Objects.equals(daGoogle.fine(), atteso.fine())

@@ -234,6 +234,23 @@ class GoogleLetturaTest extends AbstractGoogleCalendarTest {
     }
 
     @Test
+    void conUnTestoLungoLAvvisoConservaIlMotivoELOrario() {
+        UUID id = creaPromemoria(prof, giorno, "10:00", "x".repeat(400));
+        inviaEConsuma(prof);
+        fake.modificaSuGoogle(token, idGoogle(id), Instant.now(), e -> conOrario(e,
+                LocalDateTime.of(giorno, LocalTime.of(22, 0)), LocalDateTime.of(giorno, LocalTime.of(22, 15))));
+
+        lettura.leggi(prof.getId());
+
+        List<GoogleAvviso> avvisi = avvisoRepository.findAll();
+        assertThat(avvisi).hasSize(1);
+        assertThat(avvisi.get(0).getTesto())
+                .startsWith("Promemoria \"" + "x".repeat(59) + "…\"")
+                .contains("fuori dall'orario")
+                .endsWith("rimesso alle 10:00");
+    }
+
+    @Test
     void unBloccoAGiornateIntereSpostatoDiUnGiornoSuGoogleNonHaErroriDiUnGiorno() {
         LocalDate fine = giorno.plusDays(2);
         UUID id = creaBloccoGiornate(prof, giorno, fine, null);
@@ -296,7 +313,70 @@ class GoogleLetturaTest extends AbstractGoogleCalendarTest {
         assertThat(avvisoRepository.findAll()).isEmpty();
     }
 
+    @Test
+    void unaCancellazioneConUnIdEventoSconosciutoNonToccaNulla() {
+        UUID id = creaVisita(prof, paziente, giorno, "10:00", 60);
+        inviaEConsuma(prof);
+        fake.programmaModifiche(token, new ModificheGoogle(List.of(new EventoGoogle("sconosciuto", "e-x", Instant.now(),
+                true, null, null, null, null, null, null, null, null)), "sync-x"));
+
+        lettura.leggi(prof.getId());
+
+        assertThat(app(id).getStato()).isEqualTo(StatoAppuntamento.PROGRAMMATA);
+        assertThat(riga(id)).isNotNull();
+    }
+
+    @Test
+    void unaCancellazioneSenzaIdHexisNelCalendarioDiBrunoConLIdEventoDiAnnaNonToccaAnna() {
+        UUID visitaAnna = creaVisita(prof, paziente, giorno, "10:00", 60);
+        inviaEConsuma(prof);
+        String idAnna = idGoogle(visitaAnna);
+        Altro bruno = altroProfessionista();
+        fake.programmaModifiche(bruno.token(), new ModificheGoogle(List.of(new EventoGoogle(idAnna, "e-x",
+                Instant.now(), true, null, null, null, null, null, null, null, null)), "s1"));
+
+        lettura.leggi(bruno.prof().getId());
+
+        assertThat(app(visitaAnna).getStato()).isEqualTo(StatoAppuntamento.PROGRAMMATA);
+        assertThat(riga(visitaAnna)).as("la riga si cerca solo fra quelle del professionista letto").isNotNull();
+    }
+
     // --- Conflitto fra una modifica di Hexis e una di Google ---
+
+    private void spostaInHexis(UUID id, String ora) {
+        agendaService.aggiorna(prof.getId(), id, new AppuntamentoRequest(TipoAppuntamento.VISITA_STUDIO,
+                paziente.getId(), giorno, LocalTime.parse(ora), 60, null, null, null, null, null, null, null), false);
+    }
+
+    @Test
+    void unRitoccoDelSoloTitoloSuGoogleNonRiportaIndietroUnoSpostamentoDiHexisNonAncoraInviato() {
+        UUID id = creaVisita(prof, paziente, giorno, "10:00", 60);
+        inviaEConsuma(prof);
+        spostaInHexis(id, "11:00");
+        fake.modificaSuGoogle(token, idGoogle(id), Instant.now().plusSeconds(5), e -> new EventoGoogle(e.id(),
+                e.etag(), e.aggiornato(), false, e.hexisAppuntamentoId(), "Titolo ritoccato", e.descrizione(),
+                e.inizio(), e.fine(), null, null, e.promemoriaMinuti()));
+
+        lettura.leggi(prof.getId());
+
+        assertThat(app(id).getOraInizio()).isEqualTo(LocalTime.of(11, 0));
+        assertThat(riga(id).isDaAllineare()).isTrue();
+        assertThat(avvisoRepository.findAll()).isEmpty();
+        invio.inviaLotto();
+        assertThat(fake.evento(token, idGoogle(id)).inizio()).isEqualTo(LocalDateTime.of(giorno, LocalTime.of(11, 0)));
+    }
+
+    @Test
+    void unoSpostamentoVeroSuGooglePiuRecenteDiQuelloDiHexisVinceAncora() {
+        UUID id = creaVisita(prof, paziente, giorno, "10:00", 60);
+        inviaEConsuma(prof);
+        spostaInHexis(id, "11:00");
+        spostaSuGoogle(token, idGoogle(id), Instant.now().plusSeconds(5), "15:00", "16:00");
+
+        lettura.leggi(prof.getId());
+
+        assertThat(app(id).getOraInizio()).isEqualTo(LocalTime.of(15, 0));
+    }
 
     private UUID visitaInviataEPoModificataInHexis() {
         UUID id = creaVisita(prof, paziente, giorno, "10:00", 60);
@@ -448,6 +528,54 @@ class GoogleLetturaTest extends AbstractGoogleCalendarTest {
         assertThat(fake.chiamate()).contains("modifiche:vecchio").contains("modifiche:null");
         assertThat(collegamento(prof).getSyncToken()).startsWith("sync-");
         assertThat(app(id).getOraInizio()).isEqualTo(LocalTime.of(10, 0));
+    }
+
+    @Test
+    void laLetturaCompletaDopoUnSyncTokenScadutoApplicaSoloLeModificheVereDiTuttoIlCalendario() {
+        UUID ferma = creaVisita(prof, paziente, giorno, "10:00", 60);
+        UUID spostata = creaVisita(prof, paziente, giorno, "15:00", 30);
+        UUID promemoria = creaPromemoria(prof, giorno.plusDays(1), null, "Richiamare Rossi");
+        UUID cancellata = creaVisita(prof, paziente, giorno.plusDays(2), "11:00", 60);
+        inviaEConsuma(prof);
+        GoogleEvento rigaFerma = riga(ferma);
+        GoogleEvento rigaPromemoria = riga(promemoria);
+
+        spostaSuGoogle(token, idGoogle(spostata), Instant.now(), "16:00", "16:30");
+        fake.creaSuGoogle(token, "esterno1", new EventoGoogle(null, null, null, false, null, "Dentista", null,
+                giorno.atTime(9, 0), giorno.atTime(9, 30), null, null, null));
+        EventoGoogle daCancellare = fake.evento(token, idGoogle(cancellata));
+        fake.cancellaSuGoogle(token, daCancellare.id(), Instant.now());
+        jdbc.update("UPDATE google_collegamenti SET sync_token = 'vecchio' WHERE professionista_id = ?", prof.getId());
+        fake.fallisci(MODIFICHE, new SyncTokenScadutoException("410"));
+        // La lettura completa (con showDeleted) restituisce tutto il calendario, cancellati compresi.
+        List<EventoGoogle> tutto = new java.util.ArrayList<>(fake.eventi(token));
+        tutto.add(new EventoGoogle(daCancellare.id(), "etag-cancellato", Instant.now(), true,
+                null, null, null, null, null, null, null, null));
+        fake.programmaModifiche(token, new ModificheGoogle(tutto, "sync-completo"));
+        int chiamatePrima = fake.chiamate().size();
+
+        lettura.leggi(prof.getId());
+
+        assertThat(fake.chiamate().subList(chiamatePrima, fake.chiamate().size()))
+                .as("nessuna scrittura su Google: solo le due letture").containsExactly("modifiche:vecchio", "modifiche:null");
+        assertThat(collegamento(prof).getSyncToken()).isEqualTo("sync-completo");
+
+        assertThat(app(spostata).getOraInizio()).isEqualTo(LocalTime.of(16, 0));
+        assertThat(app(spostata).getDurataMinuti()).isEqualTo(30);
+
+        assertThat(app(ferma).getOraInizio()).isEqualTo(LocalTime.of(10, 0));
+        assertThat(riga(ferma).getVersione()).isEqualTo(rigaFerma.getVersione());
+        assertThat(riga(ferma).isDaAllineare()).isFalse();
+        assertThat(riga(promemoria).getVersione()).isEqualTo(rigaPromemoria.getVersione());
+        assertThat(riga(promemoria).isDaAllineare()).isFalse();
+        assertThat(app(promemoria).getData()).isEqualTo(giorno.plusDays(1));
+
+        assertThat(app(cancellata).getStato()).as("cancellata su Google mentre il token era scaduto")
+                .isEqualTo(StatoAppuntamento.ANNULLATA);
+        assertThat(riga(cancellata)).isNull();
+
+        assertThat(appuntamentoRepository.findAll()).as("l'evento nato su Google non si importa").hasSize(4);
+        assertThat(avvisoRepository.findAll()).isEmpty();
     }
 
     @Test

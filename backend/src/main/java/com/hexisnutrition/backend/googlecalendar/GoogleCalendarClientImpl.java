@@ -46,6 +46,10 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class GoogleCalendarClientImpl implements GoogleCalendarClient {
 
+    /** Motivi di un 403 che indicano un limite di quota o di frequenza: si riprova più tardi. */
+    private static final java.util.Set<String> RAGIONI_QUOTA = java.util.Set.of("rateLimitExceeded",
+            "userRateLimitExceeded", "quotaExceeded", "calendarUsageLimitsExceeded", "dailyLimitExceeded");
+
     private static final String CALENDARIO = "primary";
     private static final String NOME_APP = "Hexis";
     private static final String CHIAVE_ID = "hexisAppuntamentoId";
@@ -80,7 +84,8 @@ public class GoogleCalendarClientImpl implements GoogleCalendarClient {
             if (risposta.getRefreshToken() == null) {
                 throw new IllegalStateException("Google non ha restituito un refresh token");
             }
-            String email = risposta.parseIdToken().getPayload().getEmail();
+            // Senza id_token (non dovrebbe succedere con lo scope "openid") l'email resta nulla: il chiamante revoca.
+            String email = risposta.getIdToken() == null ? null : risposta.parseIdToken().getPayload().getEmail();
             return new RisultatoCollegamento(risposta.getRefreshToken(), email, risposta.getScope());
         } catch (IOException e) {
             throw traduci(null, e);
@@ -156,7 +161,7 @@ public class GoogleCalendarClientImpl implements GoogleCalendarClient {
         try {
             return daGoogle(calendario(refreshToken).events().get(CALENDARIO, eventoId).execute());
         } catch (IOException e) {
-            if (stato(e) == 404) {
+            if (stato(e) == 404 || stato(e) == 410) {
                 throw new GoogleEventoNonTrovatoException("Evento " + eventoId + " non trovato su Google", e);
             }
             throw traduci(refreshToken, e);
@@ -192,8 +197,12 @@ public class GoogleCalendarClientImpl implements GoogleCalendarClient {
             } while (pagina != null);
             return new ModificheGoogle(eventi, prossimoSync);
         } catch (IOException e) {
-            if (stato(e) == 410) {
+            if (stato(e) == 410 && syncToken != null) {
                 throw new SyncTokenScadutoException("Sync token scaduto", e);
+            }
+            if (stato(e) == 410) {
+                // Lettura completa: è scaduto il pageToken a metà lettura. Si rifà tutto al prossimo giro.
+                throw new GoogleErroreTemporaneoException("Lettura completa interrotta da Google (410)", e);
             }
             throw traduci(refreshToken, e);
         }
@@ -277,9 +286,12 @@ public class GoogleCalendarClientImpl implements GoogleCalendarClient {
         if (contiene(e, "invalid_client") || contiene(e, "unauthorized_client")) {
             return new GoogleConfigurazioneException("Google rifiuta le credenziali dell'applicazione", e);
         }
+        if (e instanceof HttpResponseException h && h.getStatusCode() == 403 && apiNonAbilitata(h)) {
+            return new GoogleConfigurazioneException("Google Calendar API non abilitata nel progetto Google Cloud", e);
+        }
         if (e instanceof HttpResponseException h) {
             int codice = h.getStatusCode();
-            if (codice >= 500 || codice == 429 || (codice == 403 && limiteQuota(h))) {
+            if (codice >= 500 || codice == 429 || codice == 408 || (codice == 403 && limiteQuota(h))) {
                 return new GoogleErroreTemporaneoException("Google ha risposto " + codice + ": " + messaggio(h), e);
             }
             return new IllegalStateException("Richiesta rifiutata da Google (" + codice + "): " + messaggio(h), e);
@@ -290,10 +302,18 @@ public class GoogleCalendarClientImpl implements GoogleCalendarClient {
     private static boolean limiteQuota(HttpResponseException e) {
         if (e instanceof GoogleJsonResponseException g && g.getDetails() != null && g.getDetails().getErrors() != null) {
             return g.getDetails().getErrors().stream().anyMatch(d ->
-                    "rateLimitExceeded".equals(d.getReason()) || "userRateLimitExceeded".equals(d.getReason())
-                            || "quotaExceeded".equals(d.getReason()));
+                    RAGIONI_QUOTA.contains(d.getReason()));
         }
         return false;
+    }
+
+    /** 403 "accessNotConfigured" / SERVICE_DISABLED: la Calendar API non è abilitata nel progetto. */
+    private static boolean apiNonAbilitata(HttpResponseException e) {
+        if (e instanceof GoogleJsonResponseException g && g.getDetails() != null && g.getDetails().getErrors() != null
+                && g.getDetails().getErrors().stream().anyMatch(d -> "accessNotConfigured".equals(d.getReason()))) {
+            return true;
+        }
+        return e.getContent() != null && e.getContent().contains("SERVICE_DISABLED");
     }
 
     private static String messaggio(HttpResponseException e) {

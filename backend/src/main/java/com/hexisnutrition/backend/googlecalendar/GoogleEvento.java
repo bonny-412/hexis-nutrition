@@ -53,6 +53,9 @@ public class GoogleEvento {
     @Column(name = "ultimo_errore")
     private String ultimoErrore;
 
+    @Column(name = "orario_visto")
+    private String orarioVisto;
+
     protected GoogleEvento() {
     }
 
@@ -89,5 +92,7 @@ public class GoogleEvento {
     public void setProssimoTentativo(Instant prossimoTentativo) { this.prossimoTentativo = prossimoTentativo; }
 
     public String getUltimoErrore() { return ultimoErrore; }
+
+    public String getOrarioVisto() { return orarioVisto; }
     public void setUltimoErrore(String ultimoErrore) { this.ultimoErrore = ultimoErrore; }
 }

@@ -53,3 +53,5 @@ Il dietologo che userà l'app ha scelto, da una conversazione con ChatGPT, la pa
 - Controllo visivo da fare da Andrea (chiaro e scuro), in particolare il tema scuro e l'effetto dei blocchi petrolio su fondo grafite.
 - ~~Badge "Concluso" rosso~~: deciso il 2026-11-16, ora grigio neutro (`--hover` / `--fg3`). "Mai invitato" resta rosso: è raro, il professionista invita subito. Gli avatar delle liste pazienti e piani hanno lo stesso colore del badge di stato (preferenza di Andrea).
 - Applicazione a `frontend-cliente` (non esiste ancora): la palette è pensata per tutto il prodotto, ma il mockup scelto era la vista paziente.
+
+- **Scelta del tema** (2026-12-11): in Impostazioni c'è la scheda **Aspetto** con Chiaro, Scuro e **Come il dispositivo** (segue `prefers-color-scheme` e cambia da solo). La scorciatoia "Tema scuro" del menu del profilo resta e imposta una scelta esplicita. La scelta è salvata nel browser (`localStorage` `hexis-theme`: `light`, `dark`, `system`, compatibile con i valori di prima), non nell'account. Il predefinito resta Chiaro.
