@@ -272,6 +272,10 @@ public class AgendaService {
                     app.setOraInizio(null);
                     app.setNotifica(false);
                 } else {
+                    if (o.dataFine() != null && !o.data().equals(o.dataFine())) {
+                        // Su Google allungato oltre la mezzanotte: rifiutato, il job di invio lo riporta a 15 minuti.
+                        return new EsitoModificaDaGoogle.Rifiutata("un promemoria non può durare più giorni", true);
+                    }
                     LocalTime ora = o.oraInizio();
                     if (ora.isBefore(AgendaTempo.INIZIO_GRIGLIA) || !ora.isBefore(AgendaTempo.FINE_GRIGLIA)) {
                         return new EsitoModificaDaGoogle.Rifiutata(MOTIVO_FASCIA, true);

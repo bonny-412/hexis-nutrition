@@ -27,6 +27,24 @@ describe('apiRequest', () => {
     expect(risultato).toBeUndefined()
   })
 
+  // Prova vera di Google Calendar (12/12/2026): "Scollega" risponde 202 senza corpo e il client lo leggeva come JSON,
+  // mostrando "Non è stato possibile scollegare" anche se lo scollegamento era partito.
+  it('restituisce undefined su risposta 202 senza corpo', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 202 }))
+
+    const risultato = await apiRequest('/google-calendar', { method: 'DELETE' })
+
+    expect(risultato).toBeUndefined()
+  })
+
+  it('legge comunque il JSON di una risposta 202 con corpo', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ avviato: true }), { status: 202 }))
+
+    const risultato = await apiRequest<{ avviato: boolean }>('/qualcosa', { method: 'POST', body: {} })
+
+    expect(risultato).toEqual({ avviato: true })
+  })
+
   it('lancia ApiError e notifica onUnauthorized su risposta 401', async () => {
     vi.mocked(fetch).mockResolvedValue(new Response('credenziali non valide', { status: 401 }))
     const onUnauthorized = vi.fn()

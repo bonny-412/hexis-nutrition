@@ -331,6 +331,7 @@ public class GoogleCalendarClientImpl implements GoogleCalendarClient {
                 .setStatus("confirmed")
                 .setSummary(e.titolo())
                 .setDescription(e.descrizione())
+                .setColorId(e.colore())
                 .setExtendedProperties(new Event.ExtendedProperties()
                         .setPrivate(Map.of(CHIAVE_ID, e.hexisAppuntamentoId())));
         if (e.inizio() != null) {

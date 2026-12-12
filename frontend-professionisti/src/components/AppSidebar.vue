@@ -1,29 +1,17 @@
 <script setup lang="ts">
-import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { LayoutGrid, Calendar, Users, MessageSquare, Apple, Lock, PanelLeftOpen, PanelLeftClose, Utensils, Moon, LogOut, ChevronDown, Settings } from '@lucide/vue'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuItem,
-  DropdownMenuCheckboxItem,
-} from '@/components/ui/dropdown-menu'
+import { RouterLink, useRoute } from 'vue-router'
+import { LayoutGrid, Calendar, Users, MessageSquare, Apple, Lock, PanelLeftOpen, PanelLeftClose, Utensils, ChevronDown } from '@lucide/vue'
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
+import ProfiloMenuVoci from './ProfiloMenuVoci.vue'
 import { useNotificheStore } from '@/stores/notifiche'
 import { useAuthStore } from '@/stores/auth'
-import { useThemeStore } from '@/stores/theme'
-import { useEsci } from '@/composables/useEsci'
 import { AREA_PAZIENTE_ATTIVA } from '@/config/funzioni'
 
 const notifiche = useNotificheStore()
-/** `conProfilo`: nel menu mobile, dove l'header non mostra l'avatar, il profilo (tema, uscita) sta qui in fondo. */
+/** `conProfilo`: nel menu mobile, dove l'header non mostra l'avatar, il profilo (impostazioni, uscita) sta qui in fondo. */
 const props = withDefaults(defineProps<{ class?: string; conProfilo?: boolean }>(), { class: '', conProfilo: false })
 const auth = useAuthStore()
-const tema = useThemeStore()
-const esci = useEsci()
-const router = useRouter()
 
 const isCollapsed = defineModel<boolean>('compressed', { default: false })
 
@@ -121,7 +109,7 @@ const route = useRoute()
           </RouterLink>
       </div>
 
-      <!-- Profilo come nel menu dell'header da desktop: un pulsante che apre tema e uscita, verso l'alto. -->
+      <!-- Profilo come nel menu dell'header da desktop: un pulsante che apre impostazioni e uscita, verso l'alto. -->
       <div v-if="conProfilo" class="border-t border-(--side-bd) pt-3" data-test="sidebar-profilo">
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
@@ -142,24 +130,7 @@ const route = useRoute()
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" class="w-(--reka-dropdown-menu-trigger-width) min-w-56">
-            <DropdownMenuLabel class="font-normal">
-              <div class="text-xs font-bold text-(--fg)">{{ auth.professionista?.nome }} {{ auth.professionista?.cognome }}</div>
-              <div class="mt-0.5 text-[11px] font-normal text-(--fg3)">{{ auth.professionista?.email }}</div>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuCheckboxItem class="cursor-pointer" data-test="sidebar-tema" :model-value="tema.isDark" @update:model-value="tema.toggleTheme">
-              <Moon :size="14" />
-              Tema scuro
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem class="cursor-pointer" data-test="sidebar-impostazioni" @click="router.push({ name: 'impostazioni' })">
-              <Settings :size="14" />
-              Impostazioni
-            </DropdownMenuItem>
-            <DropdownMenuItem class="cursor-pointer" variant="destructive" data-test="sidebar-esci" @click="esci">
-              <LogOut :size="14" />
-              Esci dall'account
-            </DropdownMenuItem>
+            <ProfiloMenuVoci prefisso="sidebar-" />
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

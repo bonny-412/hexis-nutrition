@@ -3,7 +3,7 @@ title: Google Calendar
 tags: [modulo, agenda, google-calendar, oauth]
 stato: stabile
 creato: 2026-12-10
-aggiornato: 2026-12-11
+aggiornato: 2026-12-12
 fonti: [../../docs/superpowers/specs/2026-12-10-google-calendar-design.md, ../decisioni/0013-google-calendar.md]
 ---
 
@@ -22,7 +22,7 @@ Package `com.hexisnutrition.backend.googlecalendar` (migrazioni `V39__google_cal
 | Blocco a orari | `Bloccato` (o `Bloccato – testo`), da data+ora a data fine+ora fine |
 | Blocco a giornate intere | giornata intera da `data` a `data_fine` compresa (su Google la fine è esclusiva) |
 
-Fuso `Europe/Rome`. La descrizione ha il link all'appuntamento in Hexis (`/agenda?evento={id}&data={data}`); **nessun dato clinico**. Se l'appuntamento ha la notifica attiva, c'è un promemoria popup di Google con lo stesso anticipo; i blocchi non ne hanno. Ogni evento creato da Hexis porta `extendedProperties.private.hexisAppuntamentoId`. Visite annullate: cancellate da Google. Visite concluse e promemoria "fatto": restano come sono. Se cambia nome o cognome del paziente, i suoi appuntamenti da oggi in avanti non annullati si segnano da allineare.
+Fuso `Europe/Rome`. La descrizione ha il link all'appuntamento in Hexis (`/agenda?evento={id}&data={data}`); **nessun dato clinico**. Se l'appuntamento ha la notifica attiva, c'è un promemoria popup di Google con lo stesso anticipo; i blocchi non ne hanno. **Colore per tipo** (dal 2026-12-12, `colorId` di Google, scelto in `ConversioneEventi.colore`): visita in studio Basilico (`10`, verde), videoconsulto Pavone (`7`, petrolio: su Google non c'è l'icona della videocamera), promemoria Banana (`5`, giallo come l'ambra dell'agenda), blocco Grafite (`8`). Un colore cambiato a mano su Google non si legge e viene sovrascritto al primo invio successivo, come il titolo; gli eventi inviati prima prendono il colore alla prossima modifica in Hexis. Ogni evento creato da Hexis porta `extendedProperties.private.hexisAppuntamentoId`. Visite annullate: cancellate da Google. Visite concluse e promemoria "fatto": restano come sono. Se cambia nome o cognome del paziente, i suoi appuntamenti da oggi in avanti non annullati si segnano da allineare.
 
 ## Stati del collegamento (`google_collegamenti.stato`)
 
@@ -94,8 +94,11 @@ Variabili d'ambiente del backend (blocco `app.google` di `application.yml`):
 - **Visita conclusa cancellata su Google**: la riga di `google_eventi` si elimina, l'evento non si ricrea finché la visita non viene modificata in Hexis.
 - **`syncToken` scaduto**: la lettura completa usa `showDeleted`, quindi vede anche le cancellazioni avvenute nel frattempo (da oggi in avanti); quelle di eventi passati non si scoprono.
 - **Cambio di account da `DA_RIFARE`**: gli eventi restano sul vecchio calendario (il vecchio token è già revocato, Hexis non può più cancellarli). Tornando poi al primo account, quegli eventi orfani si affiancano a quelli nuovi: vanno cancellati a mano.
-- **Dubbi aperti dalla caccia ai bug del 2026-12-11** (da decidere): una cancellazione su Google prevale anche su una modifica di Hexis più recente; un promemoria con orario allungato su più giorni su Google non viene riscritto; l'avviso dice "spostata" anche quando cambia solo la durata.
+- **Dubbi della caccia ai bug del 2026-12-11, decisi da Andrea il 2026-12-12**:
+  - una cancellazione su Google prevale anche su una modifica di Hexis più recente: **resta così** (cancellare su Google è un gesto esplicito, e Google manda solo l'id, senza un orario da confrontare);
+  - un promemoria con orario allungato su Google oltre la mezzanotte è **rifiutato con avviso** ("un promemoria non può durare più giorni") e riscritto com'era; se su Google cambia solo la durata nello stesso giorno, Hexis tiene l'inizio e **riscrive l'evento a 15 minuti** senza avviso (in `GoogleLettura`, dopo una modifica applicata, l'evento si risegna se differisce da quello che Hexis manderebbe);
+  - l'avviso distingue **"spostata"** (cambia l'inizio) da **"allungata"/"accorciata"** (cambia solo la fine); per un rifiuto di sola durata termina con "rimessa com'era". Dal 2026-12-12 (dopo la prima prova vera) per allungamenti e accorciamenti l'avviso dice fin dove, non l'inizio rimasto uguale: "allungata su Google fino alle 21:00", "fino al 13/12 alle 09:00" se finisce un altro giorno.
 - **Un solo giro OAuth alla volta per professionista** non è garantito: ritorno e scollegamento concorrenti sono gestiti con la revoca del token appena emesso, ma non con un lock.
 - Con credenziali dell'applicazione errate l'invio e la lettura restano sospesi (con un errore nel log a ogni giro) finché non si corregge la configurazione.
 - Il confronto di recenza del conflitto usa l'orologio di Hexis.
-- **Non provato con Google vero**. Test automatici con un Google finto in memoria e un trasporto HTTP simulato (package `googlecalendar` dei test). Il Google finto, come quello vero, manda gli eventi cancellati con il solo id.
+- **Provato con Google vero il 2026-12-12** (account di prova, ambiente di Andrea): invio, lettura, spostamenti, rifiuti con avviso, cancellazione e scollegamento riusciti; trovato e corretto solo il falso errore di "Scollega" nel frontend (risposta `202` vuota). Test automatici con un Google finto in memoria e un trasporto HTTP simulato (package `googlecalendar` dei test). Il Google finto, come quello vero, manda gli eventi cancellati con il solo id.

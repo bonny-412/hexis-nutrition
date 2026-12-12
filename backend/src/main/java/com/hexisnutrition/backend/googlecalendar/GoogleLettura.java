@@ -18,6 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -213,14 +214,25 @@ public class GoogleLettura {
         if (orario == null) {
             return;
         }
+        // Inizio e fine di prima, letti dall'evento che Hexis manderebbe: servono a dire nell'avviso se su Google
+        // l'appuntamento è stato spostato o ne è cambiata solo la durata.
+        String cambio = cambio(app, atteso, orario);
+        // Se cambia solo la fine l'avviso dice fin dove ("allungata su Google fino alle 21:00"), non l'inizio rimasto uguale.
+        boolean soloDurata = cambio.startsWith("allungat") || cambio.startsWith("accorciat");
+        String doveSuGoogle = soloDurata ? fino(orario) : quando(orario.data(), orario.oraInizio(), app.getData());
         EsitoModificaDaGoogle esito = agendaService.applicaOrarioDaGoogle(professionistaId, app.getId(), orario);
         switch (esito) {
             case EsitoModificaDaGoogle.Applicata applicata -> {
                 memorizza(riga, evento);
+                // Hexis può tenere solo una parte della modifica (un promemoria dura sempre 15 minuti): se l'evento
+                // su Google resta diverso da quello che Hexis manderebbe, il job di invio lo riscrive.
+                if (!conversione.stessoOrario(evento, conversione.versoGoogle(app, paziente, urlFrontend))) {
+                    allineamento.segna(professionistaId, app.getId());
+                }
                 if (applicata.sovrapposta()) {
                     avviso(professionistaId, app, paziente,
-                            etichetta(app, paziente) + " " + spostato(app) + " su Google"
-                                    + quando(app.getData(), app.getOraInizio(), null)
+                            etichetta(app, paziente) + " " + cambio + " su Google"
+                                    + (soloDurata ? fino(orario) : quando(app.getData(), app.getOraInizio(), null))
                                     + ": si sovrappone ad altri appuntamenti");
                 }
             }
@@ -229,10 +241,11 @@ public class GoogleLettura {
                 allineamento.segna(professionistaId, app.getId());
                 if (rifiutata.avvisa()) {
                     avviso(professionistaId, app, paziente,
-                            etichetta(app, paziente) + " " + spostato(app) + " su Google"
-                                    + quando(orario.data(), orario.oraInizio(), app.getData())
-                                    + ": " + rifiutata.motivo() + ", " + rimesso(app)
-                                    + quando(app.getData(), app.getOraInizio(), orario.data()));
+                            etichetta(app, paziente) + " " + cambio + " su Google" + doveSuGoogle
+                                    + ": " + rifiutata.motivo() + ", "
+                                    + (soloDurata
+                                        ? rimesso(app) + " com'era"
+                                        : rimesso(app) + quando(app.getData(), app.getOraInizio(), orario.data())));
                 }
             }
             case EsitoModificaDaGoogle.Ignorata ignorata -> {
@@ -300,12 +313,46 @@ public class GoogleLettura {
         return t.length() <= LUNGHEZZA_MASSIMA_ETICHETTA ? t : t.substring(0, LUNGHEZZA_MASSIMA_ETICHETTA - 1).strip() + "…";
     }
 
-    private static String spostato(Appuntamento app) {
-        return app.getTipo().isVisita() ? "spostata" : "spostato";
+    /**
+     * Cosa è cambiato su Google, già accordato al tipo: "spostata" se cambia l'inizio, "allungata" o "accorciata" se
+     * cambia solo la fine. {@code prima} è l'evento che Hexis manderebbe prima di applicare la modifica.
+     */
+    private static String cambio(Appuntamento app, EventoGoogle prima, OrarioDaGoogle dopo) {
+        String finale = app.getTipo().isVisita() ? "a" : "o";
+        LocalDateTime inizioPrima = prima.inizio() != null ? prima.inizio()
+                : prima.giornoInizio() == null ? null : prima.giornoInizio().atStartOfDay();
+        LocalDateTime finePrima = prima.fine() != null ? prima.fine()
+                : prima.giornoFineEsclusivo() == null ? null : prima.giornoFineEsclusivo().atStartOfDay();
+        LocalDateTime inizioDopo = dopo.giornataIntera() || dopo.oraInizio() == null
+                ? dopo.data().atStartOfDay() : dopo.data().atTime(dopo.oraInizio());
+        LocalDateTime fineDopo = dopo.giornataIntera() ? dopo.dataFine().plusDays(1).atStartOfDay()
+                : dopo.oraFine() == null ? null : dopo.dataFine().atTime(dopo.oraFine());
+        if (inizioPrima == null || finePrima == null || fineDopo == null || !inizioPrima.equals(inizioDopo)) {
+            return "spostat" + finale;
+        }
+        if (fineDopo.isAfter(finePrima)) {
+            return "allungat" + finale;
+        }
+        if (fineDopo.isBefore(finePrima)) {
+            return "accorciat" + finale;
+        }
+        return "modificat" + finale;
     }
 
     private static String rimesso(Appuntamento app) {
         return app.getTipo().isVisita() ? "rimessa" : "rimesso";
+    }
+
+    /**
+     * Fine dell'evento su Google, per un allungamento o un accorciamento: " fino alle 21:00", " fino al 13/12 alle 09:00"
+     * se finisce un altro giorno, " fino al 13/12" per una giornata intera (fine compresa).
+     */
+    private static String fino(OrarioDaGoogle o) {
+        if (o.giornataIntera() || o.oraFine() == null) {
+            return " fino al " + o.dataFine().format(GIORNO);
+        }
+        String giorno = o.dataFine().equals(o.data()) ? "" : " al " + o.dataFine().format(GIORNO);
+        return " fino" + giorno + " alle " + o.oraFine().format(ORA);
     }
 
     /** " alle 21:00", " il 12/12 alle 21:00" o " il 12/12" (senza orario), con lo spazio iniziale; la data è omessa se

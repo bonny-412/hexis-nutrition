@@ -37,6 +37,24 @@ public class Professionista {
     @Column(name = "creato_il", nullable = false)
     private Instant creatoIl = Instant.now();
 
+    @Column(name = "totp_segreto_cifrato")
+    private String totpSegretoCifrato;
+
+    @Column(name = "totp_attivazione_cifrato")
+    private String totpAttivazioneCifrato;
+
+    @Column(name = "totp_attivazione_scade_il")
+    private Instant totpAttivazioneScadeIl;
+
+    @Column(name = "totp_attivazione_errori", nullable = false)
+    private int totpAttivazioneErrori;
+
+    @Column(name = "due_fattori_attivo_dal")
+    private Instant dueFattoriAttivoDal;
+
+    @Column(name = "ultimo_passo_totp")
+    private Long ultimoPassoTotp;
+
     protected Professionista() {
     }
 
@@ -79,5 +97,67 @@ public class Professionista {
 
     public String getCognome() {
         return cognome;
+    }
+
+    public String getTotpSegretoCifrato() {
+        return totpSegretoCifrato;
+    }
+
+    public String getTotpAttivazioneCifrato() {
+        return totpAttivazioneCifrato;
+    }
+
+    public Instant getTotpAttivazioneScadeIl() {
+        return totpAttivazioneScadeIl;
+    }
+
+    public int getTotpAttivazioneErrori() {
+        return totpAttivazioneErrori;
+    }
+
+    public Instant getDueFattoriAttivoDal() {
+        return dueFattoriAttivoDal;
+    }
+
+    public Long getUltimoPassoTotp() {
+        return ultimoPassoTotp;
+    }
+
+    public boolean isDueFattoriAttivo() {
+        return totpSegretoCifrato != null;
+    }
+
+    /** Segreto in attesa di conferma: sostituisce un'attivazione precedente e riparte da zero errori. */
+    public void iniziaAttivazione(String cifrato, Instant scade) {
+        this.totpAttivazioneCifrato = cifrato;
+        this.totpAttivazioneScadeIl = scade;
+        this.totpAttivazioneErrori = 0;
+    }
+
+    /** Conta un errore sul codice di conferma e restituisce il totale. */
+    public int erroreAttivazione() {
+        return ++totpAttivazioneErrori;
+    }
+
+    public void annullaAttivazione() {
+        this.totpAttivazioneCifrato = null;
+        this.totpAttivazioneScadeIl = null;
+        this.totpAttivazioneErrori = 0;
+    }
+
+    /** Conferma riuscita: il segreto in attivazione diventa attivo e le sessioni precedenti decadono. */
+    public void attivaDueFattori(String segretoCifrato, long passo, Instant quando) {
+        this.totpSegretoCifrato = segretoCifrato;
+        this.ultimoPassoTotp = passo;
+        this.dueFattoriAttivoDal = quando;
+        annullaAttivazione();
+        this.versioneSessione++;
+    }
+
+    /** Svuota il secondo fattore; l'ultimo passo usato resta per non riaccettare un codice già speso. */
+    public void disattivaDueFattori() {
+        this.totpSegretoCifrato = null;
+        this.dueFattoriAttivoDal = null;
+        annullaAttivazione();
     }
 }

@@ -1296,3 +1296,62 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 
 - Rispetto all'handoff precedente si aggiunge solo la scheda Aspetto in Impostazioni (vedi voce sopra). Frontend 392/392, backend 343/343, tutto in staging.
 - Prossima sessione: Andrea collega il suo account Google da Impostazioni, poi le prove vere (elenco in [stato](stato.md)). Il client secret va sostituito prima della messa online.
+
+## [2026-12-12] query | Client secret di Google: è di test
+
+- Andrea conferma che il client secret OAuth passato dalla chat l'11 dicembre è di un client di test: non va sostituito. Superata la nota "va sostituito prima della messa online" delle voci dell'11 dicembre; corretta la riga in [stato](stato.md).
+
+## [2026-12-12] query | Google Calendar: decisi i 3 dubbi di design
+
+- Andrea approva le tre proposte: (1) la cancellazione da Google continua a prevalere anche su una modifica di Hexis più recente; (2) promemoria con orario allungato su Google oltre la mezzanotte rifiutato con avviso e riscritto; durata cambiata nello stesso giorno riportata a 15 minuti senza avviso; (3) avvisi "allungata"/"accorciata" quando cambia solo la fine, "spostata" quando cambia l'inizio, e "rimessa com'era" nel rifiuto di sola durata.
+- Codice: `AgendaService.applicaOrarioDaGoogle` (ramo promemoria con orario) e `GoogleLettura` (`cambio(...)` al posto di `spostato(...)`, risegnatura dopo una modifica applicata se l'evento su Google resta diverso). Suite backend 343/343. Nessun test nuovo: da chiedere ad Andrea. Non committato.
+
+## [2026-12-12] query | Menu del profilo senza il tema
+
+- Andrea: il tema sta già in Impostazioni → Aspetto, quindi il menu del profilo va rifatto. Tolta la voce "Tema scuro"; il menu ha ora un'intestazione con avatar, nome ed email, poi Impostazioni e, separata, Esci dall'account. Il contenuto è in un solo componente, `ProfiloMenuVoci.vue`, usato da `AppHeader.vue` (desktop) e `AppSidebar.vue` (profilo su mobile); i data-test restano quelli di prima (`impostazioni`/`logout`, `sidebar-impostazioni`/`sidebar-esci`).
+- Verifiche: vitest 392/392, vue-tsc pulito, guardato nel browser su `localhost:5173` con l'account di prova Marco (desktop e 375 px). Aggiornata [decisioni/0009](decisioni/0009-palette-verde-petrolio-lime.md). Non committato.
+
+## [2026-12-12] handoff | Google Calendar: test dei 3 dubbi decisi
+
+- Su richiesta di Andrea, 7 test nuovi in `GoogleLetturaTest`: promemoria allungato oltre la mezzanotte (rifiutato, avviso, riscritto a 15 minuti), promemoria allungato nello stesso giorno (riscritto senza avviso, nessun secondo giro), promemoria spostato e allungato (tiene il nuovo inizio); visita allungata su una sovrapposizione ("allungata", non "spostata"), allungata o accorciata oltre i limiti ("rimessa com'era"), spostamento rifiutato che resta "spostata ... rimessa alle 10:00".
+- Controprova con `AgendaService` e `GoogleLettura` riportati a `HEAD`: falliscono 6 test nuovi su 7 (il settimo sorveglia il comportamento già esistente); codice poi ripristinato. Attenzione: ripristinando i file con la data di modifica vecchia, Maven non ricompila; serve `mvn clean test`.
+- Suite backend **350/350** (`mvn clean test`). Non committato.
+
+## [2026-12-12] query | Google Calendar: prime prove vere e colore per tipo
+
+- Andrea ha collegato il suo account Hexis all'account Google di prova `a.bonaiuti.datapos@gmail.com` (15:08). Prove riuscite, controllate dal DB `hexis`: visita creata in Hexis (17/12 10:00, 45 min) inviata al primo tentativo, con la notifica a 45 minuti; prima lettura completa senza falsi spostamenti né avvisi; visita spostata su Google a venerdì 18/12, applicata in Hexis 2 secondi dopo la modifica, senza avvisi e senza rinvii.
+- Su richiesta di Andrea ("lo possiamo personalizzare di più?", scelta: solo il colore): `colorId` per tipo (visita Basilico, videoconsulto Pavone, promemoria Banana, blocco Grafite). Campo `colore` in `EventoGoogle` (con un costruttore senza colore per il resto del codice e dei test), `ConversioneEventi.colore`, `setColorId` in `GoogleCalendarClientImpl`. Suite backend 350/350 (`mvn clean test`). Nessun test nuovo per il colore. Non committato; serve il riavvio del backend in STS.
+
+## [2026-12-12] query | Google Calendar: prova del rifiuto e testo "fino alle"
+
+- Prova vera: Andrea ha trascinato la fine della visita del 18/12 fino alle 21:00 su Google (inizio sempre alle 10:00). Hexis ha rifiutato (oltre 480 minuti), ha creato l'avviso "allungata su Google alle 10:00: … rimessa com'era" e 5 secondi dopo ha riscritto l'evento su Google come 10:00–11:30. Comportamento corretto; anche l'allungamento a 11:30 era arrivato, visibile in Agenda solo dopo aver ricaricato la pagina (l'Agenda non si aggiorna da sola: proposta di ricaricarla e Andrea ha lasciato così).
+- Su richiesta di Andrea l'avviso di un allungamento o accorciamento dice ora fin dove ("allungata su Google fino alle 21:00"), con la data se la fine cade un altro giorno (`GoogleLettura.fino`). Rafforzate le asserzioni di 4 test esistenti in `GoogleLetturaTest`. Suite backend 350/350. Non committato.
+
+## [2026-12-12] query | Google Calendar: prove vere completate, bug dello scollegamento
+
+- Prove riuscite su `hexis` con l'account Google di prova: titolo cambiato solo su Google ignorato (nessun avviso, nessun rinvio); evento intero spostato alle 21:00 rifiutato con l'avviso "spostata … fuori dall'orario 07:00–20:00, rimessa alle 10:00" e riscritto 1 secondo dopo; promemoria e blocco creati in Hexis inviati senza errori, con i colori; visita cancellata su Google annullata in Hexis alla lettura successiva.
+- **Bug trovato**: "Scollega" mostrava "Non è stato possibile scollegare Google Calendar." anche se il server l'aveva accettato. Causa: `DELETE /google-calendar` risponde `202` senza corpo, e `api/client.ts` trattava come vuota solo la risposta `204`, quindi `response.json()` falliva. Correzione: ogni risposta riuscita con corpo vuoto restituisce `undefined`. Lo scollegamento in sottofondo era comunque andato a buon fine (collegamento e righe `google_eventi` eliminati alle 15:29). vitest 392/392, vue-tsc pulito. Nessun test nuovo: da chiedere ad Andrea. Non committato.
+
+## [2026-12-12] query | Test della risposta 202 vuota
+
+- Su richiesta di Andrea, 2 test in `api/client.spec.ts`: risposta 202 senza corpo → `undefined`; risposta 202 con JSON → letto normalmente. Controprova con il `client.ts` committato: il primo fallisce, il secondo passa (sorveglia che la correzione non perda i corpi veri). vitest 394/394. Non committato.
+
+## [2026-12-12] handoff | Google Calendar provato con Google vero, chiusura sessione
+
+- Sessione: client secret confermato di test; 3 dubbi di design decisi e implementati (7 test, in una sessione separata); menu del profilo senza il tema; prove vere di Google Calendar tutte riuscite (dettagli nelle voci di oggi); colore per tipo degli eventi; avvisi "fino alle …"; corretto il falso errore di "Scollega" (risposta `202` vuota in `api/client.ts`, 2 test).
+- Deciso di lasciare così: Agenda senza ricaricamento automatico; titolo/colore cambiati a mano su Google sovrascritti solo alla modifica successiva in Hexis.
+- Verifiche: backend 350/350, vitest 394/394, vue-tsc pulito. Tutto non committato: lo committa Andrea. Riavviare il backend in STS per il testo "fino alle".
+- Prossimo passo: messa online dell'area professionista (vedi [stato](stato.md#prossimo-passo-consigliato) e [domande-aperte](domande-aperte.md)).
+
+## [2026-12-12] query | Menu del tasto destro disattivato
+
+- Su richiesta di Andrea, in `frontend-professionisti` il menu del tasto destro è disattivato in tutte le pagine: `utils/menuContestuale.ts` (`bloccaMenuContestuale`), chiamato da `main.ts`, con un ascoltatore `contextmenu` su `document`.
+- Eccezione scelta da Claude, da confermare: nei campi in cui si scrive (`input`, `textarea`, `contenteditable`) il menu resta, per incollare e per il correttore ortografico.
+- Provato nel browser su un Vite di prova (5174, pagina di login): bloccato su testo, link e pulsanti, permesso nei campi email e password. Controllo dei tipi pulito, nessun test scritto. Non committato.
+
+## [2026-12-12] handoff | 2FA e Google Calendar: implementazione avviata, interrotta
+
+- Spec 2FA riscritta dopo il confronto con il codice (concorrenza, chiave, codici da 80 bit, obbligo, recupero manuale) e piano in 11 task; Task 1 fatto e revisionato, Task 2 (V42) interrotto a metà, non verificato.
+- Google Calendar: spec con D1–D5 e A1–A5 approvate, implementazione affidata alla sua sessione nel worktree `vigilant-matsumoto-faac92` (V43); servono ad Andrea i passaggi OAuth per V1, V2 e la prova vera.
+- Interrotto su richiesta di Andrea (token). Nessun commit. Dettagli in [stato](stato.md#prossimo-passo-consigliato).
+- Aggiunta all'handoff: `hexis` verificato a V41 e backend spento; non avviare il backend dal checkout principale prima di verificare V42. Google Calendar in uso funziona come dopo le prove del pomeriggio. Lavoro Google fermo al Task 2 di 10 nel worktree.

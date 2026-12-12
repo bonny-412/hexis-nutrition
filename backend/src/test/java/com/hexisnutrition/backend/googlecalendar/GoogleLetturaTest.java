@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -629,5 +630,125 @@ class GoogleLetturaTest extends AbstractGoogleCalendarTest {
             esecutore.shutdownNow();
         }
         assertThat(app(id).getOraInizio()).isEqualTo(LocalTime.of(10, 0));
+    }
+
+    // --- Promemoria ridimensionati su Google (dubbio 2 del 2026-12-11) ---
+
+    @Test
+    void unPromemoriaAllungatoOltreLaMezzanotteSuGoogleVieneRifiutatoERiscritto() {
+        UUID id = creaPromemoria(prof, giorno, "10:00", "Chiamare il laboratorio");
+        inviaEConsuma(prof);
+        fake.modificaSuGoogle(token, idGoogle(id), Instant.now(), e -> conOrario(e,
+                LocalDateTime.of(giorno, LocalTime.of(10, 0)), LocalDateTime.of(giorno.plusDays(1), LocalTime.of(9, 0))));
+
+        lettura.leggi(prof.getId());
+
+        assertThat(app(id).getData()).isEqualTo(giorno);
+        assertThat(app(id).getOraInizio()).isEqualTo(LocalTime.of(10, 0));
+        assertThat(riga(id).isDaAllineare()).isTrue();
+        assertThat(avvisoRepository.findAll()).singleElement().satisfies(a -> assertThat(a.getTesto())
+                .contains("allungato su Google fino al " + giorno.plusDays(1).format(DateTimeFormatter.ofPattern("dd/MM")) + " alle 09:00")
+                .contains("un promemoria non può durare più giorni")
+                .endsWith("rimesso com'era"));
+
+        invio.inviaLotto();
+        EventoGoogle suGoogle = fake.evento(token, idGoogle(id));
+        assertThat(suGoogle.inizio()).isEqualTo(LocalDateTime.of(giorno, LocalTime.of(10, 0)));
+        assertThat(suGoogle.fine()).isEqualTo(LocalDateTime.of(giorno, LocalTime.of(10, 15)));
+    }
+
+    @Test
+    void unPromemoriaAllungatoNelloStessoGiornoSuGoogleTornaAQuindiciMinutiSenzaAvviso() {
+        UUID id = creaPromemoria(prof, giorno, "10:00", "Chiamare il laboratorio");
+        inviaEConsuma(prof);
+        spostaSuGoogle(token, idGoogle(id), Instant.now(), "10:00", "11:00");
+
+        lettura.leggi(prof.getId());
+
+        assertThat(app(id).getOraInizio()).isEqualTo(LocalTime.of(10, 0));
+        assertThat(avvisoRepository.findAll()).isEmpty();
+        assertThat(riga(id).isDaAllineare()).as("Google resta più lungo di Hexis: va riscritto").isTrue();
+
+        invio.inviaLotto();
+        assertThat(fake.evento(token, idGoogle(id)).fine()).isEqualTo(LocalDateTime.of(giorno, LocalTime.of(10, 15)));
+        // La lettura successiva vede la riscrittura di Hexis: nulla da rifare.
+        lettura.leggi(prof.getId());
+        assertThat(riga(id).isDaAllineare()).isFalse();
+        assertThat(avvisoRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void unPromemoriaSpostatoEAllungatoSuGoogleTieneIlNuovoInizioETornaAQuindiciMinuti() {
+        UUID id = creaPromemoria(prof, giorno, "10:00", "Chiamare il laboratorio");
+        inviaEConsuma(prof);
+        spostaSuGoogle(token, idGoogle(id), Instant.now(), "11:00", "12:00");
+
+        lettura.leggi(prof.getId());
+        invio.inviaLotto();
+
+        assertThat(app(id).getOraInizio()).isEqualTo(LocalTime.of(11, 0));
+        EventoGoogle suGoogle = fake.evento(token, idGoogle(id));
+        assertThat(suGoogle.inizio()).isEqualTo(LocalDateTime.of(giorno, LocalTime.of(11, 0)));
+        assertThat(suGoogle.fine()).isEqualTo(LocalDateTime.of(giorno, LocalTime.of(11, 15)));
+    }
+
+    // --- Testo degli avvisi: spostata o allungata/accorciata (dubbio 3 del 2026-12-11) ---
+
+    @Test
+    void unaVisitaAllungataSuGoogleSuUnaSovrapposizioneDiceAllungataNonSpostata() {
+        UUID id = creaVisita(prof, paziente, giorno, "10:00", 60);
+        creaVisita(prof, paziente, giorno, "11:00", 60);
+        inviaEConsuma(prof);
+        spostaSuGoogle(token, idGoogle(id), Instant.now(), "10:00", "11:30");
+
+        lettura.leggi(prof.getId());
+
+        assertThat(app(id).getDurataMinuti()).isEqualTo(90);
+        assertThat(avvisoRepository.findAll()).singleElement().satisfies(a -> assertThat(a.getTesto())
+                .contains("Visita di Mario Bianchi allungata su Google fino alle 11:30")
+                .contains("si sovrappone")
+                .doesNotContain("spostata"));
+    }
+
+    @Test
+    void unaVisitaAllungataTroppoSuGoogleVieneRimessaComEra() {
+        UUID id = creaVisita(prof, paziente, giorno, "10:00", 60);
+        inviaEConsuma(prof);
+        spostaSuGoogle(token, idGoogle(id), Instant.now(), "10:00", "19:00");
+
+        lettura.leggi(prof.getId());
+
+        assertThat(app(id).getDurataMinuti()).isEqualTo(60);
+        assertThat(avvisoRepository.findAll()).singleElement().satisfies(a -> assertThat(a.getTesto())
+                .startsWith("Visita di Mario Bianchi allungata su Google fino alle 19:00:")
+                .contains("la durata di una visita va da 5 a 480 minuti")
+                .endsWith("rimessa com'era"));
+    }
+
+    @Test
+    void unaVisitaAccorciataTroppoSuGoogleDiceAccorciata() {
+        UUID id = creaVisita(prof, paziente, giorno, "10:00", 60);
+        inviaEConsuma(prof);
+        spostaSuGoogle(token, idGoogle(id), Instant.now(), "10:00", "10:02");
+
+        lettura.leggi(prof.getId());
+
+        assertThat(app(id).getDurataMinuti()).isEqualTo(60);
+        assertThat(avvisoRepository.findAll()).singleElement().satisfies(a -> assertThat(a.getTesto())
+                .startsWith("Visita di Mario Bianchi accorciata su Google fino alle 10:02:")
+                .endsWith("rimessa com'era"));
+    }
+
+    @Test
+    void unaVisitaSpostataSuGoogleERifiutataDiceAncoraSpostataERimessaAllOrario() {
+        UUID id = creaVisita(prof, paziente, giorno, "10:00", 60);
+        inviaEConsuma(prof);
+        spostaSuGoogle(token, idGoogle(id), Instant.now(), "21:00", "22:00");
+
+        lettura.leggi(prof.getId());
+
+        assertThat(avvisoRepository.findAll()).singleElement().satisfies(a -> assertThat(a.getTesto())
+                .startsWith("Visita di Mario Bianchi spostata su Google alle 21:00")
+                .endsWith("rimessa alle 10:00"));
     }
 }

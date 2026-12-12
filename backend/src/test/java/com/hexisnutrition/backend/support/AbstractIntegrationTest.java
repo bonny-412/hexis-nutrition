@@ -30,7 +30,7 @@ public abstract class AbstractIntegrationTest {
      */
     @BeforeEach
     void svuotaDatabase() {
-        jdbcTemplate.execute("TRUNCATE TABLE notifiche, push_subscriptions, appuntamenti,piano_note, piano_alimento_righe, piano_esempi, piano_giorno_macro_target, pasti, " +
+        jdbcTemplate.execute("TRUNCATE TABLE tentativi_accesso, verifiche_chiavi, interventi_sicurezza, codici_recupero, sfide_accesso, dispositivi_ricordati, notifiche, push_subscriptions, appuntamenti,piano_note, piano_alimento_righe, piano_esempi, piano_giorno_macro_target, pasti, " +
                 "piani_alimentari, token_azione, richieste_idempotenti, plicometrie, visite, pazienti, professionisti RESTART IDENTITY CASCADE");
     }
 }

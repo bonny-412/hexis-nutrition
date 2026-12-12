@@ -1,31 +1,20 @@
 <script setup lang="ts">
 import { useAuthStore } from '@/stores/auth'
-import { useThemeStore } from '@/stores/theme'
 import { useNotificheStore } from '@/stores/notifiche'
 import { sincronizzaPush } from '@/utils/push'
-import { useEsci } from '@/composables/useEsci'
 import { onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { Menu, Bell, ChevronDown, LogOut, Moon, Settings } from '@lucide/vue'
+import { Menu, Bell, ChevronDown } from '@lucide/vue'
 import CommandPalette from './CommandPalette.vue'
 import NotificheLista from './notifiche/NotificheLista.vue'
+import ProfiloMenuVoci from './ProfiloMenuVoci.vue'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuItem,
-  DropdownMenuCheckboxItem,
-} from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent } from '@/components/ui/dropdown-menu'
 
 defineEmits<{ 'apri-menu': [] }>()
 
 const auth = useAuthStore()
-const tema = useThemeStore()
 const notifiche = useNotificheStore()
 
 onMounted(() => {
@@ -33,9 +22,6 @@ onMounted(() => {
   void sincronizzaPush()
 })
 onUnmounted(() => notifiche.fermaPolling())
-
-const onLogout = useEsci()
-const router = useRouter()
 </script>
 
 <template>
@@ -82,7 +68,7 @@ const router = useRouter()
 
       <div class="mx-1 h-5.5 w-px bg-(--bd) hidden lg:flex"></div>
 
-      <!-- Su mobile il profilo (tema, uscita) sta in fondo al menu laterale: qui l'header resta a ☰ · Hexis · ricerca · notifiche. -->
+      <!-- Su mobile il profilo (impostazioni, uscita) sta in fondo al menu laterale: qui l'header resta a ☰ · Hexis · ricerca · notifiche. -->
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
           <button
@@ -107,30 +93,8 @@ const router = useRouter()
             />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" class="w-56">
-          <DropdownMenuLabel class="font-normal">
-            <div class="text-xs font-bold text-(--fg)">{{ auth.professionista?.nome }} {{ auth.professionista?.cognome }}</div>
-            <div class="mt-0.5 text-[11px] font-normal text-(--fg3)">{{ auth.professionista?.email }}</div>
-          </DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuCheckboxItem
-            data-test="toggle-tema"
-            class="cursor-pointer"
-            :model-value="tema.isDark"
-            @update:model-value="tema.toggleTheme"
-          >
-            <Moon :size="14" />
-            Tema scuro
-          </DropdownMenuCheckboxItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem data-test="impostazioni" class="cursor-pointer" @click="router.push({ name: 'impostazioni' })">
-            <Settings :size="14" />
-            Impostazioni
-          </DropdownMenuItem>
-          <DropdownMenuItem data-test="logout" class="cursor-pointer" variant="destructive" @click="onLogout">
-            <LogOut :size="14" />
-            Esci dall'account
-          </DropdownMenuItem>
+        <DropdownMenuContent align="end" class="w-60">
+          <ProfiloMenuVoci />
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

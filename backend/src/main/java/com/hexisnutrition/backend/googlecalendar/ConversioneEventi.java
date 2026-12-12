@@ -75,7 +75,21 @@ public class ConversioneEventi {
         }
 
         return new EventoGoogle(null, null, null, false, a.getId().toString(), titolo,
-                String.join("\n", righe), inizio, fine, giornoInizio, giornoFineEsclusivo, promemoria);
+                String.join("\n", righe), inizio, fine, giornoInizio, giornoFineEsclusivo, promemoria, colore(tipo));
+    }
+
+    /**
+     * Colore Google per tipo, vicino a quelli dell'agenda di Hexis: visite in studio verde (Basilico), videoconsulti
+     * petrolio (Pavone, su Google non c'è l'icona della videocamera a distinguerli), promemoria giallo (Banana, come
+     * l'ambra dell'agenda), blocchi grigi (Grafite).
+     */
+    static String colore(TipoAppuntamento tipo) {
+        return switch (tipo) {
+            case VISITA_STUDIO -> "10";
+            case VIDEOCONSULTO -> "7";
+            case PROMEMORIA -> "5";
+            case BLOCCO -> "8";
+        };
     }
 
     /** Confronta solo inizio, fine, giornoInizio e giornoFineEsclusivo. */

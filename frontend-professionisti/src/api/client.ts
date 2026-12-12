@@ -81,9 +81,11 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     throw new ApiError(response.status, testo || 'Errore imprevisto')
   }
 
-  if (response.status === 204) {
+  // Risposte senza corpo: non solo 204, anche 202 (scollegamento di Google Calendar, avviato in sottofondo).
+  const testo = response.status === 204 ? '' : await response.text()
+  if (testo === '') {
     return undefined as T
   }
 
-  return (await response.json()) as T
+  return JSON.parse(testo) as T
 }

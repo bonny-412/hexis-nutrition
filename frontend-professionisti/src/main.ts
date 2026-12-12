@@ -6,6 +6,9 @@ import './assets/main.css'
 import { useAuthStore } from './stores/auth'
 import { useThemeStore } from './stores/theme'
 import { configureApiClient } from './api/client'
+import { bloccaMenuContestuale } from './utils/menuContestuale'
+
+bloccaMenuContestuale()
 
 const pinia = createPinia()
 const auth = useAuthStore(pinia)
