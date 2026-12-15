@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { Eye, EyeOff, Loader2, LogIn, LogOut } from '@lucide/vue'
 import { ApiError } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
+import { messaggioDelServer, messaggioTroppiTentativi } from '@/utils/messaggioDelServer'
+import CodiceSecondoFattore from '@/components/auth/CodiceSecondoFattore.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -27,6 +29,10 @@ const password = ref('')
 const passwordVisibile = ref(false)
 const inCorso = ref(false)
 const errore = ref<string | null>(null)
+// Dopo la password, se serve il secondo fattore: il codice si chiede qui, nella stessa finestra.
+const sfida = ref<{ sfida: string } | null>(null)
+// La verifica del codice è in corso: finché dura, "Esci" non va (un logout si incrocerebbe con la risposta).
+const codiceInCorso = ref(false)
 
 const email = computed(() => auth.professionista?.email ?? '')
 
@@ -35,6 +41,8 @@ watch(() => auth.sessioneScaduta, (scaduta) => {
   password.value = ''
   passwordVisibile.value = false
   errore.value = null
+  sfida.value = null
+  codiceInCorso.value = false
 })
 
 async function onSubmit() {
@@ -46,15 +54,31 @@ async function onSubmit() {
   inCorso.value = true
   errore.value = null
   try {
-    await auth.riaccedi(password.value)
+    const esito = await auth.riaccedi(password.value)
     password.value = ''
+    if (esito !== 'fatto') sfida.value = { sfida: esito.sfida }
   } catch (e) {
-    errore.value = e instanceof ApiError && e.status === 401
-      ? 'Password non corretta.'
-      : 'Server non raggiungibile. Riprova tra poco.'
+    if (e instanceof ApiError && e.status === 401) {
+      errore.value = 'Password non corretta.'
+    } else if (e instanceof ApiError && e.status === 429) {
+      errore.value = messaggioTroppiTentativi(e)
+    } else if (e instanceof ApiError && e.status < 500) {
+      // Rifiuto con un motivo (es. account diverso da quello della sessione): lo si dice com'è.
+      errore.value = messaggioDelServer(e)
+    } else {
+      errore.value = 'Server non raggiungibile. Riprova tra poco.'
+    }
   } finally {
     inCorso.value = false
   }
+}
+
+/** Dal codice si torna alla password: la sfida è scaduta, o si è scelto di tornare indietro. */
+function ricominciaDallaPassword(messaggio?: string) {
+  sfida.value = null
+  codiceInCorso.value = false
+  password.value = ''
+  errore.value = messaggio ?? null
 }
 
 /** Rinuncia: si va al login. Se la pagina ha modifiche non salvate, la sua conferma di uscita lo chiede prima. */
@@ -71,12 +95,19 @@ function esci() {
       <AlertDialogHeader>
         <AlertDialogTitle>Sessione scaduta</AlertDialogTitle>
         <AlertDialogDescription>
-          Per sicurezza l'accesso dura 8 ore. Inserisci di nuovo la password: quello che hai scritto su questa pagina
+          Per sicurezza l'accesso dura 8 ore. {{ sfida ? 'Inserisci il codice di verifica' : 'Inserisci di nuovo la password' }}: quello che hai scritto su questa pagina
           resta com'è, e dopo potrai salvarlo.
         </AlertDialogDescription>
       </AlertDialogHeader>
 
-      <form id="form-sessione-scaduta" class="space-y-1.5" novalidate @submit.prevent="onSubmit">
+      <CodiceSecondoFattore
+        v-if="sfida"
+        :sfida="sfida.sfida"
+        @occupato="codiceInCorso = $event"
+        @ricomincia="ricominciaDallaPassword"
+      />
+
+      <form v-else id="form-sessione-scaduta" class="space-y-1.5" novalidate @submit.prevent="onSubmit">
         <!-- L'email serve ai gestori di password per proporre la credenziale giusta. -->
         <input type="email" name="email" autocomplete="username" :value="email" class="sr-only" tabindex="-1" aria-hidden="true" readonly />
         <Label for="sessione-scaduta-password" class="text-[13px] font-medium text-(--fg3)">
@@ -110,10 +141,10 @@ function esci() {
       </form>
 
       <AlertDialogFooter>
-        <Button type="button" variant="neutral" :disabled="inCorso" data-test="sessione-scaduta-esci" @click="esci">
+        <Button type="button" variant="neutral" :disabled="inCorso || codiceInCorso" data-test="sessione-scaduta-esci" @click="esci">
           <LogOut /> Esci
         </Button>
-        <Button type="submit" form="form-sessione-scaduta" :disabled="inCorso" data-test="sessione-scaduta-accedi">
+        <Button v-if="!sfida" type="submit" form="form-sessione-scaduta" :disabled="inCorso" data-test="sessione-scaduta-accedi">
           <Loader2 v-if="inCorso" class="animate-spin" />
           <LogIn v-else />
           {{ inCorso ? 'Accesso in corso…' : 'Accedi' }}

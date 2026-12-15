@@ -123,6 +123,16 @@ public class Professionista {
         return ultimoPassoTotp;
     }
 
+    /** Allinea l'entità dopo il consumo condizionato in SQL, così un flush successivo non riscrive il passo vecchio. */
+    public void registraPassoTotp(long passo) {
+        this.ultimoPassoTotp = massimo(ultimoPassoTotp, passo);
+    }
+
+    /** Il passo registrato non scende mai: un passo già speso non deve tornare valido. */
+    private static long massimo(Long attuale, long nuovo) {
+        return attuale == null ? nuovo : Math.max(attuale, nuovo);
+    }
+
     public boolean isDueFattoriAttivo() {
         return totpSegretoCifrato != null;
     }
@@ -148,9 +158,14 @@ public class Professionista {
     /** Conferma riuscita: il segreto in attivazione diventa attivo e le sessioni precedenti decadono. */
     public void attivaDueFattori(String segretoCifrato, long passo, Instant quando) {
         this.totpSegretoCifrato = segretoCifrato;
-        this.ultimoPassoTotp = passo;
+        this.ultimoPassoTotp = massimo(ultimoPassoTotp, passo);
         this.dueFattoriAttivoDal = quando;
         annullaAttivazione();
+        this.versioneSessione++;
+    }
+
+    /** Fa decadere tutti i token emessi finora (versione di sessione + 1). */
+    public void invalidaSessioni() {
         this.versioneSessione++;
     }
 

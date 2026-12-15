@@ -1,9 +1,12 @@
 export class ApiError extends Error {
   readonly status: number
+  /** Codice applicativo letto dal JSON di errore (es. DUE_FATTORI_DA_CONFIGURARE), se il backend lo manda. */
+  readonly codice?: string
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, codice?: string) {
     super(message)
     this.status = status
+    this.codice = codice
   }
 }
 
@@ -32,10 +35,28 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
 
 let getToken: () => string | null = () => null
 let onUnauthorized: () => void = () => {}
+let onDueFattoriDaConfigurare: () => void = () => {}
 
-export function configureApiClient(options: { getToken: () => string | null; onUnauthorized: () => void }) {
+export const CODICE_DUE_FATTORI_DA_CONFIGURARE = 'DUE_FATTORI_DA_CONFIGURARE'
+
+export function configureApiClient(options: {
+  getToken: () => string | null
+  onUnauthorized: () => void
+  onDueFattoriDaConfigurare?: () => void
+}) {
   getToken = options.getToken
   onUnauthorized = options.onUnauthorized
+  onDueFattoriDaConfigurare = options.onDueFattoriDaConfigurare ?? (() => {})
+}
+
+function leggiCodice(testo: string): string | undefined {
+  try {
+    const corpo: unknown = JSON.parse(testo)
+    const codice = (corpo as { codice?: unknown } | null)?.codice
+    return typeof codice === 'string' ? codice : undefined
+  } catch {
+    return undefined
+  }
 }
 
 interface ApiRequestOptions {
@@ -72,13 +93,21 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
 
   if (response.status === 401) {
     // Solo una richiesta autenticata vuol dire "sessione scaduta": il 401 del login sono credenziali sbagliate.
-    if (token) onUnauthorized()
-    throw new ApiError(401, 'Sessione scaduta')
+    if (token) {
+      onUnauthorized()
+      throw new ApiError(401, 'Sessione scaduta')
+    }
+    // Senza token (login e codice) il corpo dice perché: password o codice errati, sfida scaduta.
+    const testo = await response.text()
+    throw new ApiError(401, testo || 'Sessione scaduta', leggiCodice(testo))
   }
 
   if (!response.ok) {
     const testo = await response.text()
-    throw new ApiError(response.status, testo || 'Errore imprevisto')
+    const codice = leggiCodice(testo)
+    // Obbligo del secondo fattore (spec §11): il professionista autenticato deve configurarlo prima di proseguire.
+    if (response.status === 403 && token && codice === CODICE_DUE_FATTORI_DA_CONFIGURARE) onDueFattoriDaConfigurare()
+    throw new ApiError(response.status, testo || 'Errore imprevisto', codice)
   }
 
   // Risposte senza corpo: non solo 204, anche 202 (scollegamento di Google Calendar, avviato in sottofondo).

@@ -65,6 +65,16 @@ describe('apiRequest', () => {
     expect(onUnauthorized).not.toHaveBeenCalled()
   })
 
+  // Sul login il 401 ha più cause (password o codice errati, sfida scaduta): il corpo dice quale.
+  it('su un 401 senza token tiene il corpo della risposta come messaggio', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response('{"codice":"SFIDA_SCADUTA","message":"Codice scaduto, inserisci di nuovo la password."}', { status: 401 }))
+    configureApiClient({ getToken: () => null, onUnauthorized: vi.fn() })
+
+    await expect(apiRequest('/auth/login/codice', { method: 'POST', body: {} })).rejects.toMatchObject({
+      status: 401, message: expect.stringContaining('Codice scaduto'), codice: 'SFIDA_SCADUTA',
+    })
+  })
+
   // Bug S4: la chiave di idempotenza arriva al backend come header.
   it('manda la chiave di idempotenza nell\'header Idempotency-Key, e senza chiave non manda l\'header', async () => {
     vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify({}), { status: 201 }))
@@ -85,7 +95,7 @@ describe('apiRequest', () => {
         init?.signal?.addEventListener('abort', () => rifiuta(new DOMException('aborted', 'AbortError')))
       }))
 
-      const richiesta = apiRequest('/qualcosa').catch((e) => e)
+      const richiesta = apiRequest('/qualcosa').catch((e: unknown) => e as ApiError)
       await vi.advanceTimersByTimeAsync(TIMEOUT_MS - 1)
       expect(vi.mocked(fetch).mock.calls[0][1]?.signal?.aborted).toBe(false)
       await vi.advanceTimersByTimeAsync(1)
@@ -102,7 +112,7 @@ describe('apiRequest', () => {
   it('un errore di rete che non è il timeout resta ErroreRete', async () => {
     vi.mocked(fetch).mockRejectedValue(new TypeError('Failed to fetch'))
 
-    const errore = await apiRequest('/qualcosa').catch((e) => e)
+    const errore = (await apiRequest('/qualcosa').catch((e: unknown) => e)) as ApiError
 
     expect(errore).toBeInstanceOf(ErroreRete)
     expect(errore).not.toBeInstanceOf(ErroreTimeout)
@@ -111,9 +121,51 @@ describe('apiRequest', () => {
   it('lancia ApiError con lo status su altre risposte non ok', async () => {
     vi.mocked(fetch).mockResolvedValue(new Response('errore', { status: 500 }))
 
-    const errore = await apiRequest('/qualcosa').catch((e) => e)
+    const errore = (await apiRequest('/qualcosa').catch((e: unknown) => e)) as ApiError
 
     expect(errore).toBeInstanceOf(ApiError)
     expect((errore as ApiError).status).toBe(500)
+  })
+
+  describe('obbligo del secondo fattore', () => {
+    const corpo403 = JSON.stringify({ status: 403, error: 'Forbidden', codice: 'DUE_FATTORI_DA_CONFIGURARE', message: 'Configura', path: '/x' })
+
+    it('un 403 con codice DUE_FATTORI_DA_CONFIGURARE chiama il callback e lancia ApiError con il codice', async () => {
+      const onDueFattoriDaConfigurare = vi.fn()
+      configureApiClient({ getToken: () => 'tok', onUnauthorized: () => {}, onDueFattoriDaConfigurare })
+      vi.mocked(fetch).mockResolvedValue(new Response(corpo403, { status: 403 }))
+
+      const errore = (await apiRequest('/pazienti').catch((e: unknown) => e)) as ApiError
+
+      expect(errore).toBeInstanceOf(ApiError)
+      expect(errore.status).toBe(403)
+      expect(errore.codice).toBe('DUE_FATTORI_DA_CONFIGURARE')
+      expect(onDueFattoriDaConfigurare).toHaveBeenCalledTimes(1)
+    })
+
+    it('un 403 senza codice non chiama il callback', async () => {
+      const onDueFattoriDaConfigurare = vi.fn()
+      configureApiClient({ getToken: () => 'tok', onUnauthorized: () => {}, onDueFattoriDaConfigurare })
+      vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ status: 403, message: 'no' }), { status: 403 }))
+
+      const errore = (await apiRequest('/pazienti').catch((e: unknown) => e)) as ApiError
+
+      expect(errore.codice).toBeUndefined()
+      expect(onDueFattoriDaConfigurare).not.toHaveBeenCalled()
+    })
+
+    it('senza token il callback non parte e un corpo non JSON non rompe l\'errore', async () => {
+      const onDueFattoriDaConfigurare = vi.fn()
+      configureApiClient({ getToken: () => null, onUnauthorized: () => {}, onDueFattoriDaConfigurare })
+      vi.mocked(fetch).mockResolvedValueOnce(new Response(corpo403, { status: 403 }))
+      await apiRequest('/x').catch(() => {})
+      vi.mocked(fetch).mockResolvedValueOnce(new Response('testo semplice', { status: 400 }))
+
+      const errore = (await apiRequest('/x').catch((e: unknown) => e)) as ApiError
+
+      expect(onDueFattoriDaConfigurare).not.toHaveBeenCalled()
+      expect(errore.message).toBe('testo semplice')
+      expect(errore.codice).toBeUndefined()
+    })
   })
 })

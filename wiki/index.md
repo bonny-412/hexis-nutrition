@@ -8,6 +8,7 @@
 | [api-contracts](api-contracts.md) | Endpoint backend e consumo frontend | in-discussione |
 | [moduli/inviti-e-token](moduli/inviti-e-token.md) | `token_azione`: invito paziente e reset password | stabile |
 | [moduli/google-calendar](moduli/google-calendar.md) | Agenda su Google Calendar: collegamento OAuth, invio, lettura, rimbalzi, configurazione, limiti noti | stabile |
+| [moduli/accesso-due-fattori](moduli/accesso-due-fattori.md) | Accesso a due fattori: login in due passi, codici di recupero, dispositivi, obbligo, chiave `DUE_FATTORI_KEY`, recupero manuale e rotazione | stabile |
 | [glossario](glossario.md) | Terminologia di dominio | in-discussione |
 | [domande-aperte](domande-aperte.md) | Punti da chiarire | stabile |
 | [collaudo-bug](collaudo-bug.md) | 22 bug del collaudo del 27 novembre 2026, da discutere prima della messa online | in-discussione |
@@ -24,3 +25,4 @@
 | [decisioni/0007-appuntamenti-e-visite-registrate](decisioni/0007-appuntamenti-e-visite-registrate.md) | Agenda: appuntamento distinto dalla visita registrata, conclusione al salvataggio, avviso sulle sovrapposizioni, archiviazione elimina il futuro | stabile |
 | [decisioni/0012-primo-rilascio-solo-area-professionista](decisioni/0012-primo-rilascio-solo-area-professionista.md) | Primo rilascio solo area professionista: chat e lato paziente (web e Flutter) rimandati | stabile |
 | [decisioni/0013-google-calendar](decisioni/0013-google-calendar.md) | Google Calendar: OAuth sul calendario principale, "da allineare" + job, ritorno solo per eventi nati in Hexis | stabile |
+| [decisioni/0014-accesso-due-fattori](decisioni/0014-accesso-due-fattori.md) | Accesso a due fattori: TOTP, sfida nel database, limiti ai tentativi, chiave dedicata, obbligo con interruttore | stabile |

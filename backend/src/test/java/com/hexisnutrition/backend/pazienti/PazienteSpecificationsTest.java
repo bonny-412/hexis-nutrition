@@ -86,6 +86,24 @@ class PazienteSpecificationsTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void conRicercaCercaPercentualeETrattinoBassoAllaLettera() {
+        Professionista professionista = professionistaRepository.save(
+                new Professionista("prof-spec-like@example.com", "hash", "Anna", "Bianchi"));
+        creaPaziente(professionista.getId(), "Marco", "Rossi", "marco.rossi@example.com",
+                "RSSMRC80A01H501U", LocalDate.of(1990, 1, 1), Sesso.M);
+        creaPaziente(professionista.getId(), "Luca", "De_Santis", "luca.desantis@example.com",
+                "DSNLCU80A01H501U", LocalDate.of(1980, 1, 1), Sesso.M);
+        Specification<Paziente> delProfessionista = PazienteSpecifications.delProfessionista(professionista.getId());
+
+        // Come jolly, "_" e "%" troverebbero tutti: devono trovare solo chi li contiene davvero.
+        assertThat(pazienteRepository.findAll(Specification.allOf(delProfessionista, PazienteSpecifications.conRicerca("_"))))
+                .extracting(Paziente::getCognome).containsExactly("De_Santis");
+        assertThat(pazienteRepository.findAll(Specification.allOf(delProfessionista, PazienteSpecifications.conRicerca("%")))).isEmpty();
+        assertThat(pazienteRepository.findAll(Specification.allOf(delProfessionista, PazienteSpecifications.conRicerca("r_ss")))).isEmpty();
+        assertThat(pazienteRepository.findAll(Specification.allOf(delProfessionista, PazienteSpecifications.conRicerca("\\")))).isEmpty();
+    }
+
+    @Test
     void conStatoAccountFiltraPerStato() {
         Professionista professionista = professionistaRepository.save(
                 new Professionista("prof-spec2@example.com", "hash", "Anna", "Bianchi"));

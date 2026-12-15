@@ -16,3 +16,7 @@ spring:
 app:
   jwt:
     secret: test-jwt-secret-solo-per-i-test-non-usare-in-produzione
+  due-fattori:
+    # Chiave di test (32 byte in Base64), diversa da quella Google: solo per i test.
+    chiave: 4xh37Mk3lfm6hFXoKgO8BhpHJczuSs2W4L6Fu2yYDdQ=
+    obbligatorio: false

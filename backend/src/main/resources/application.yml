@@ -49,5 +49,10 @@ app:
     redirect-uri: ${GOOGLE_REDIRECT_URI:http://localhost:8080/google-calendar/ritorno}
     # Chiave AES a 256 bit (32 byte in Base64) con cui si cifrano i refresh token: `openssl rand -base64 32`.
     token-key: ${GOOGLE_TOKEN_KEY:}
+  due-fattori:
+    # Chiave AES a 256 bit (32 byte in Base64) per i segreti TOTP: `openssl rand -base64 32`. Diversa da GOOGLE_TOKEN_KEY.
+    chiave: ${DUE_FATTORI_KEY:}
+    # Con true l'app non parte senza chiave (e il secondo fattore diventa dovuto, vedi spec §11).
+    obbligatorio: ${DUE_FATTORI_OBBLIGATORIO:false}
   frontend-professionisti:
     url: ${FRONTEND_PROFESSIONISTI_URL:http://localhost:5173}

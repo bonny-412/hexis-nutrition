@@ -3,6 +3,7 @@ package com.hexisnutrition.backend.auth;
 import jakarta.servlet.http.HttpServletResponse;
 import com.hexisnutrition.backend.idempotenza.IdempotenzaFilter;
 import com.hexisnutrition.backend.idempotenza.RegistroIdempotenza;
+import com.hexisnutrition.backend.duefattori.DueFattoriProperties;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -52,6 +53,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService,
                                                    VerificaSessione verificaSessione,
+                                                   DueFattoriProperties dueFattoriProprieta,
                                                    RegistroIdempotenza registroIdempotenza) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
@@ -62,9 +64,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/error").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/password-dimenticata", "/auth/reset-password").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/login/codice", "/auth/password-dimenticata", "/auth/reset-password").permitAll()
                         .requestMatchers(HttpMethod.POST, "/inviti/*/attiva").permitAll()
                         .requestMatchers(HttpMethod.GET, "/google-calendar/ritorno").permitAll()
+                        .requestMatchers("/auth/due-fattori/**").hasRole("PROFESSIONISTA")
                         .requestMatchers("/google-calendar/**").hasRole("PROFESSIONISTA")
                         .requestMatchers("/pazienti/**").hasRole("PROFESSIONISTA")
                         .requestMatchers("/alimenti/**").hasRole("PROFESSIONISTA")
@@ -73,7 +76,8 @@ public class SecurityConfig {
                         .requestMatchers("/piani-alimentari/**").hasRole("PROFESSIONISTA")
                         .anyRequest().authenticated()
                 )
-                .addFilterBefore(new JwtAuthenticationFilter(jwtService, verificaSessione), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new JwtAuthenticationFilter(jwtService, verificaSessione,
+                        dueFattoriProprieta.obbligatorio()), UsernamePasswordAuthenticationFilter.class)
                 // Dopo l'autorizzazione: l'utente è noto e le richieste rifiutate non lasciano chiavi prenotate.
                 .addFilterAfter(new IdempotenzaFilter(registroIdempotenza), AuthorizationFilter.class);
         return http.build();

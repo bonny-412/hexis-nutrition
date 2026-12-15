@@ -6,6 +6,8 @@ import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 
+import com.hexisnutrition.backend.sicurezza.TestoLike;
+
 import com.hexisnutrition.backend.agenda.AgendaTempo;
 import com.hexisnutrition.backend.agenda.Appuntamento;
 import com.hexisnutrition.backend.agenda.StatoAppuntamento;
@@ -43,14 +45,14 @@ public final class PazienteSpecifications {
      * cercando ".com" o "gmail" combacerebbero quasi tutti i pazienti, cercando "mario" si trova ancora mario.rossi@...
      */
     public static Specification<Paziente> conRicerca(String ricerca) {
-        String minuscolo = ricerca.toLowerCase();
+        String minuscolo = TestoLike.letterale(ricerca.toLowerCase());
         String pattern = "%" + minuscolo + "%";
         String inizio = minuscolo + "%";
         return (root, query, cb) -> cb.or(
-                cb.like(cb.lower(root.get("nome")), pattern),
-                cb.like(cb.lower(root.get("cognome")), pattern),
-                cb.like(cb.lower(root.get("email")), inizio),
-                cb.like(cb.lower(root.get("codiceFiscale")), pattern));
+                cb.like(cb.lower(root.get("nome")), pattern, TestoLike.ESCAPE),
+                cb.like(cb.lower(root.get("cognome")), pattern, TestoLike.ESCAPE),
+                cb.like(cb.lower(root.get("email")), inizio, TestoLike.ESCAPE),
+                cb.like(cb.lower(root.get("codiceFiscale")), pattern, TestoLike.ESCAPE));
     }
 
     public static Specification<Paziente> conStatoAccount(StatoAccountPaziente statoAccount) {

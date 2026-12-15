@@ -6,6 +6,8 @@ import { Toaster } from '@/components/ui/sonner'
 import { segnalaErroreConnessione } from '@/composables/useErroreConnessione'
 import ErroreConnessioneView from '@/views/ErroreConnessioneView.vue'
 import SessioneScadutaDialog from '@/components/auth/SessioneScadutaDialog.vue'
+import AvvisoCodiceRecuperoDialog from '@/components/auth/AvvisoCodiceRecuperoDialog.vue'
+import DueFattoriObbligatorioDialog from '@/components/auth/DueFattoriObbligatorioDialog.vue'
 
 const props = defineProps<{ ripristinaSessione?: () => Promise<boolean> }>()
 const route = useRoute()
@@ -42,6 +44,8 @@ onMounted(() => {
     <span class="sr-only">Caricamento dell’area professionisti</span>
   </main>
   <SessioneScadutaDialog />
+  <AvvisoCodiceRecuperoDialog />
+  <DueFattoriObbligatorioDialog />
   <Teleport to="body">
     <Toaster rich-colors close-button close-button-position="top-right" position="top-right" :duration="5000" />
   </Teleport>

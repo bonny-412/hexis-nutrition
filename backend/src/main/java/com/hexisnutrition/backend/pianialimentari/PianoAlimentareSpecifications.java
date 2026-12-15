@@ -4,6 +4,8 @@ import com.hexisnutrition.backend.pazienti.Paziente;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 
+import com.hexisnutrition.backend.sicurezza.TestoLike;
+
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -35,7 +37,7 @@ public final class PianoAlimentareSpecifications {
 
     /** Match sul nome del piano o su nome/cognome del paziente collegato (nessuna relazione JPA: subquery correlata). */
     public static Specification<PianoAlimentare> conRicerca(String ricerca) {
-        String pattern = "%" + ricerca.toLowerCase() + "%";
+        String pattern = "%" + TestoLike.letterale(ricerca.toLowerCase()) + "%";
         return (root, query, cb) -> {
             Subquery<UUID> pazienteConNome = query.subquery(UUID.class);
             var pazienteRoot = pazienteConNome.from(Paziente.class);
@@ -43,9 +45,9 @@ public final class PianoAlimentareSpecifications {
                     .where(cb.and(
                             cb.equal(pazienteRoot.get("id"), root.get("pazienteId")),
                             cb.or(
-                                    cb.like(cb.lower(pazienteRoot.get("nome")), pattern),
-                                    cb.like(cb.lower(pazienteRoot.get("cognome")), pattern))));
-            return cb.or(cb.like(cb.lower(root.get("nome")), pattern), cb.exists(pazienteConNome));
+                                    cb.like(cb.lower(pazienteRoot.get("nome")), pattern, TestoLike.ESCAPE),
+                                    cb.like(cb.lower(pazienteRoot.get("cognome")), pattern, TestoLike.ESCAPE))));
+            return cb.or(cb.like(cb.lower(root.get("nome")), pattern, TestoLike.ESCAPE), cb.exists(pazienteConNome));
         };
     }
 

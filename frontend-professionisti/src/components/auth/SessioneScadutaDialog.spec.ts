@@ -27,7 +27,7 @@ describe('SessioneScadutaDialog', () => {
     await router.push('/piani-alimentari/piano1')
     await router.isReady()
     vi.mocked(authApi.login).mockResolvedValue({ token: 'primo', ruolo: 'PROFESSIONISTA' })
-    vi.mocked(authApi.me).mockResolvedValue(PROFILO)
+    vi.mocked(authApi.me).mockResolvedValue({ ...PROFILO, dueFattoriDisponibile: false, dueFattoriAttivo: false, dueFattoriObbligatorio: false, codiciRecuperoRimasti: 0, dueFattoriAttivoDal: null })
     const auth = useAuthStore()
     await auth.login(PROFILO.email, 'password', true)
     const wrapper = mount(SessioneScadutaDialog, { global: { plugins: [pinia, router] }, attachTo: document.body })
@@ -133,5 +133,116 @@ describe('SessioneScadutaDialog', () => {
     expect(auth.professionista).toBeNull()
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.redirect).toBe('/piani-alimentari/piano1')
+  })
+
+  // Test 15 (spec §19): il secondo fattore si chiede nella stessa finestra, senza toccare la pagina sotto.
+  describe('con il secondo fattore', () => {
+    const SFIDA = { secondoFattore: true, sfida: 's1', scadeIl: '2026-12-12T10:05:00Z' }
+    const campoCodice = () => document.querySelector<HTMLInputElement>('[data-test="codice-campo"]')!
+    const confermaCodice = () => document.querySelector<HTMLButtonElement>('[data-test="codice-conferma"]')!
+
+    async function scrivi(campo: HTMLInputElement, valore: string) {
+      campo.value = valore
+      campo.dispatchEvent(new Event('input'))
+      await flushPromises()
+    }
+
+    async function apriConSfida() {
+      const m = await monta()
+      // La pagina sotto la finestra ha un campo compilato, che non deve andare perso.
+      const pagina = document.createElement('input')
+      pagina.id = 'campo-pagina'
+      pagina.value = 'dieta in corso'
+      document.body.appendChild(pagina)
+      m.auth.segnalaSessioneScaduta()
+      await flushPromises()
+      vi.mocked(authApi.login).mockResolvedValue(SFIDA)
+      await scriviPassword('password')
+      accedi().click()
+      await flushPromises()
+      return { ...m, pagina }
+    }
+
+    it('dopo la password chiede il codice nella stessa finestra; dopo la conferma la pagina è intatta', async () => {
+      const { auth, router, pagina } = await apriConSfida()
+
+      expect(dialog()).not.toBeNull()
+      expect(campoCodice()).not.toBeNull()
+      expect(campoPassword()).toBeNull()
+      expect(auth.sessioneScaduta).toBe(true)
+
+      vi.mocked(authApi.loginCodice).mockResolvedValue({ token: 'nuovo', ruolo: 'PROFESSIONISTA' })
+      await scrivi(campoCodice(), '123456')
+      confermaCodice().click()
+      await flushPromises()
+
+      expect(authApi.loginCodice).toHaveBeenCalledWith({ sfida: 's1', codice: '123456', ricordaDispositivo: false })
+      expect(auth.sessioneScaduta).toBe(false)
+      expect(auth.token).toBe('nuovo')
+      expect(pagina.value).toBe('dieta in corso')
+      expect(router.currentRoute.value.path).toBe('/piani-alimentari/piano1')
+    })
+
+    it('con la sfida scaduta torna alla password e lo dice', async () => {
+      await apriConSfida()
+      vi.mocked(authApi.loginCodice).mockRejectedValue(
+        new ApiError(401, '{"codice":"SFIDA_SCADUTA","message":"Codice scaduto, inserisci di nuovo la password."}', 'SFIDA_SCADUTA'),
+      )
+
+      await scrivi(campoCodice(), '123456')
+      confermaCodice().click()
+      await flushPromises()
+
+      expect(campoCodice()).toBeNull()
+      expect(campoPassword()).not.toBeNull()
+      expect(document.querySelector('#sessione-scaduta-errore')?.textContent).toBe('Codice scaduto, inserisci di nuovo la password.')
+    })
+
+    it('durante la verifica del codice "Esci" è disattivato: un logout non può incrociarsi con la risposta', async () => {
+      await apriConSfida()
+      vi.mocked(authApi.loginCodice).mockReturnValue(new Promise(() => {}))
+
+      await scrivi(campoCodice(), '123456')
+      confermaCodice().click()
+      await flushPromises()
+
+      expect(document.querySelector<HTMLButtonElement>('[data-test="sessione-scaduta-esci"]')!.disabled).toBe(true)
+    })
+
+    it('"Esci" resta disponibile anche nel passo del codice', async () => {
+      const { router } = await apriConSfida()
+
+      document.querySelector<HTMLButtonElement>('[data-test="sessione-scaduta-esci"]')!.click()
+      await flushPromises()
+
+      expect(router.currentRoute.value.name).toBe('login')
+    })
+  })
+
+  // Test 16 (spec §12): ogni causa ha il suo messaggio; "Server non raggiungibile" solo per la rete.
+  it('429 dice di riprovare più tardi, senza parlare di server irraggiungibile', async () => {
+    const { auth } = await monta()
+    auth.segnalaSessioneScaduta()
+    await flushPromises()
+    vi.mocked(authApi.login).mockRejectedValue(new ApiError(429, '{"status":429,"message":"Troppi tentativi. Riprova tra 15 minuti."}'))
+
+    await scriviPassword('password')
+    accedi().click()
+    await flushPromises()
+
+    expect(document.querySelector('#sessione-scaduta-errore')?.textContent).toBe('Troppi tentativi. Riprova tra 15 minuti.')
+  })
+
+  it('un errore del server (500) non è "password non corretta"', async () => {
+    const { auth } = await monta()
+    auth.segnalaSessioneScaduta()
+    await flushPromises()
+    vi.mocked(authApi.login).mockRejectedValue(new ApiError(500, 'boom'))
+
+    await scriviPassword('password')
+    accedi().click()
+    await flushPromises()
+
+    expect(document.querySelector('#sessione-scaduta-errore')?.textContent).toBe('Server non raggiungibile. Riprova tra poco.')
   })
 })

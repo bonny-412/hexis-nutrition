@@ -3,11 +3,27 @@ import { apiRequest } from './client'
 export interface LoginRequest {
   email: string
   password: string
+  /** Token del dispositivo ricordato (spec §8): salta il secondo fattore. */
+  dispositivo?: string
 }
 
 export interface LoginResponse {
-  token: string
-  ruolo: string
+  token?: string
+  ruolo?: string
+  /** true: manca il codice; si prosegue con `sfida` su /auth/login/codice. */
+  secondoFattore?: boolean
+  sfida?: string
+  scadeIl?: string
+  /** Nuovo token del dispositivo, se l'utente ha scelto di ricordarlo. */
+  dispositivo?: string
+  codiciRecuperoRimasti?: number
+}
+
+export interface AccessoCodiceRequest {
+  sfida: string
+  codice?: string
+  codiceRecupero?: string
+  ricordaDispositivo: boolean
 }
 
 export interface MeResponse {
@@ -16,10 +32,19 @@ export interface MeResponse {
   cognome: string
   email: string
   ruolo: string
+  dueFattoriDisponibile: boolean
+  dueFattoriAttivo: boolean
+  dueFattoriObbligatorio: boolean
+  codiciRecuperoRimasti: number
+  dueFattoriAttivoDal: string | null
 }
 
 export function login(request: LoginRequest): Promise<LoginResponse> {
   return apiRequest<LoginResponse>('/auth/login', { method: 'POST', body: request })
+}
+
+export function loginCodice(request: AccessoCodiceRequest): Promise<LoginResponse> {
+  return apiRequest<LoginResponse>('/auth/login/codice', { method: 'POST', body: request })
 }
 
 export function me(): Promise<MeResponse> {

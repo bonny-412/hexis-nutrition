@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import AppShell from '@/components/AppShell.vue'
+import DueFattoriSezione from '@/components/impostazioni/DueFattoriSezione.vue'
 import GoogleCalendarSezione from '@/components/impostazioni/GoogleCalendarSezione.vue'
 import AspettoSezione from '@/components/impostazioni/AspettoSezione.vue'
 
@@ -16,6 +17,7 @@ const googleDisponibile = ref<boolean | null>(null)
     </div>
 
     <div class="flex flex-col gap-4">
+      <DueFattoriSezione />
       <GoogleCalendarSezione v-show="googleDisponibile !== false" @disponibile="googleDisponibile = $event" />
       <AspettoSezione />
     </div>

@@ -71,6 +71,23 @@ Quattro tabelle, tutte con `professionista_id` e `ON DELETE CASCADE` verso `prof
 - **`google_richieste_collegamento`**: giro OAuth in corso. `state` (chiave primaria, a uso singolo), `code_verifier` PKCE, `scade_il` (+10 minuti). Pulita ogni ora.
 - **`google_avvisi`**: avvisi sulle modifiche da Google rifiutate o sovrapposte. `id`, `appuntamento_id` (senza foreign key), `testo` (max 300), `creato_il`, `letto_il`. Gli avvisi letti si eliminano dopo 30 giorni.
 
+## Accesso a due fattori (V42, 2026-12-14)
+
+Vedi [moduli/accesso-due-fattori](moduli/accesso-due-fattori.md) e [decisioni/0014](decisioni/0014-accesso-due-fattori.md).
+
+**Colonne nuove di `professionisti`**: `totp_segreto_cifrato` (TEXT, segreto attivo cifrato AES-GCM, AAD `hexis:totp:v1:<id>`; `NULL` = secondo fattore spento), `totp_attivazione_cifrato` (TEXT, segreto in attivazione, AAD `hexis:totp-attivazione:v1:<id>`), `totp_attivazione_scade_il` (TIMESTAMPTZ, +10 minuti), `totp_attivazione_errori` (INTEGER, default 0, a 5 si cancella l'attivazione), `due_fattori_attivo_dal` (TIMESTAMPTZ), `ultimo_passo_totp` (BIGINT, ultimo passo da 30 secondi speso: si accetta solo un passo maggiore).
+
+Tutte le tabelle seguenti con `professionista_id` hanno `ON DELETE CASCADE`, tranne `interventi_sicurezza`.
+
+- **`codici_recupero`**: `id`, `professionista_id`, `impronta` (SHA-256 del codice normalizzato; unica per professionista), `creato_il`, `usato_il` (`NULL` = ancora valido).
+- **`sfide_accesso`**: `id`, `impronta` (SHA-256 del token, unica), `professionista_id` (indice), `versione_sessione` (letta alla verifica della password), `scade_il` (+5 minuti), `usata_il`, `errori` (max 5).
+- **`dispositivi_ricordati`**: `id`, `impronta` (unica), `professionista_id` (indice), `creato_il`, `scade_il` (+30 giorni), `user_agent` (VARCHAR 120).
+- **`tentativi_accesso`**: `email` (chiave primaria, normalizzata, **senza** chiave esterna: esiste anche per email inesistenti), `errori_password`, `errori_codice`, `blocchi_codice_consecutivi`, `bloccato_fino`.
+- **`verifiche_chiavi`**: `nome` (chiave primaria, qui `due-fattori`), `valore_cifrato`: valore noto cifrato con `DUE_FATTORI_KEY` (AAD `hexis:verifica:v1`), decifrato a ogni avvio per riconoscere una chiave sbagliata.
+- **`interventi_sicurezza`**: `id`, `professionista_id` (**senza** chiave esterna, la traccia sopravvive), `tipo` (`RECUPERO_2FA`, `ROTAZIONE_CHIAVE`), `eseguito_da`, `eseguito_il`, `verifica`, `nota`. Solo inserimenti.
+
+**Funzioni SQL** (stessa migrazione): `hexis_recupero_due_fattori(professionista, eseguito_da, verifica, nota)` (la verifica è obbligatoria), `hexis_azzera_due_fattori_tutti(eseguito_da, nota)` e, usata da entrambe, `hexis_azzera_due_fattori_professionista(...)`. Procedure d'uso nella pagina del modulo. Sfide, segreti in attivazione e dispositivi scaduti si cancellano nel job notturno `TokenAzionePulizia`.
+
 ## Entità previste ma non ancora progettate (sotto-progetti successivi)
 
 - **Misurazione** — sotto-progetto "Monitoraggio". Misurazioni inseribili sia dal professionista sia dal paziente.

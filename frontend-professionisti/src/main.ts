@@ -30,6 +30,9 @@ configureApiClient({
     auth.logout()
     if (router.currentRoute.value.meta.requiresAuth) router.push({ name: 'login' })
   },
+  onDueFattoriDaConfigurare: () => {
+    auth.dueFattoriDaConfigurare = true
+  },
 })
 
 void router.isReady().then(() => app.mount('#app'))

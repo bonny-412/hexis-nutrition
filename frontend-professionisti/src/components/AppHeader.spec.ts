@@ -5,6 +5,7 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import * as pazientiApi from '@/api/pazienti'
 import AppHeader from './AppHeader.vue'
+import { registraUscita } from '@/composables/useEsci'
 
 function creaRouter() {
   return createRouter({
@@ -100,6 +101,7 @@ describe('AppHeader', () => {
 
   it('il click su "Esci dall\'account" nel menu fa logout e naviga al login', async () => {
     const router = creaRouter()
+    registraUscita(router) // sul router vero lo fa router/index.ts
     router.push('/')
     await router.isReady()
     const wrapper = montaHeader(router)

@@ -11,6 +11,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { Plus, ChevronDown, UserPlus, ClipboardPlus, CalendarPlus, CalendarDays, CalendarX2, ChevronRight, Play, Utensils, Video, StickyNote, RotateCcw } from '@lucide/vue'
 import StatoVuoto from '@/components/StatoVuoto.vue'
 import DaFareCard, { type GruppoDaFare } from '@/components/dashboard/DaFareCard.vue'
+import ProteggiAccessoAvviso from '@/components/dashboard/ProteggiAccessoAvviso.vue'
 import SettimanaStrip from '@/components/dashboard/SettimanaStrip.vue'
 import PazientiDaRichiamareCard from '@/components/dashboard/PazientiDaRichiamareCard.vue'
 import { ETICHETTE_OBIETTIVO } from '@/utils/visita'
@@ -253,6 +254,8 @@ onMounted(() => Promise.all([caricaConteggio(), caricaAgenda(), caricaDaFare()])
         </div>
       </div>
     </section>
+
+    <ProteggiAccessoAvviso class="mt-4" />
 
     <!-- La settimana a colpo d'occhio, subito sotto il saluto: ogni giorno apre l'agenda su quella data. -->
     <SettimanaStrip class="mt-4" :oggi="oggi" :appuntamenti="agendaSettimana" :errore="erroreAgenda" />

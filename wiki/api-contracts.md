@@ -3,7 +3,7 @@ title: Contratti API
 tags: [api]
 stato: in-discussione
 creato: 2026-08-08
-aggiornato: 2026-12-10
+aggiornato: 2026-12-14
 fonti: [docs/superpowers/specs/2026-11-27-blocco-su-piu-giorni-design.md, docs/superpowers/specs/2026-11-10-agenda-design.md, decisioni/0007-appuntamenti-e-visite-registrate.md, sorgenti/2026-08-08-scope-e-stack-iniziali.md, sorgenti/2026-08-08-brainstorming-fondamenta-e-scope-funzionale.md, sorgenti/2026-08-09-migrazione-a-repo-unico.md, log.md#2026-09-03-handoff--modifica-anagrafica-paziente-e-creazionemodifica-visita, decisioni/0005-alimenti-bda-e-custom.md, docs/superpowers/specs/2026-09-12-piano-alimentare-design.md]
 ---
 
@@ -13,10 +13,11 @@ Endpoint del sotto-progetto "Fondamenta" (vedi [decisioni/0002](decisioni/0002-a
 
 | Metodo | Path | Ruolo | Descrizione |
 |---|---|---|---|
-| POST | `/auth/login` | pubblico | Login, restituisce `{token, ruolo}` — JWT con claim di ruolo (PROFESSIONISTA/PAZIENTE) e, dal 2026-11-27, `sv` (versione di sessione, V36). A ogni richiesta `JwtAuthenticationFilter` confronta `sv` con quella dell'utente nel DB (`VerificaSessione`, una lettura per chiave primaria): se diversa, o se l'utente non esiste, la richiesta non è autenticata (401). Il reset della password incrementa la versione, quindi i token emessi prima smettono di valere (collaudo bug 19). Token senza `sv` (emessi prima della V36) valgono come versione 0. |
+| POST | `/auth/login` | pubblico | Login, restituisce `{token, ruolo}` (dal 2026-12-14 body con `dispositivo` facoltativo; per un professionista con secondo fattore e senza dispositivo valido non c'è token ma `{secondoFattore: true, sfida, scadeIl}`, `429` se l'email è bloccata, sempre 401 per email inesistente) — JWT con claim di ruolo (PROFESSIONISTA/PAZIENTE) e, dal 2026-11-27, `sv` (versione di sessione, V36). A ogni richiesta `JwtAuthenticationFilter` confronta `sv` con quella dell'utente nel DB (`VerificaSessione`, una lettura per chiave primaria): se diversa, o se l'utente non esiste, la richiesta non è autenticata (401). Il reset della password incrementa la versione, quindi i token emessi prima smettono di valere (collaudo bug 19). Token senza `sv` (emessi prima della V36) valgono come versione 0. |
+| POST | `/auth/login/codice` | pubblico | Dal 2026-12-14, secondo passo del login ([moduli/accesso-due-fattori](moduli/accesso-due-fattori.md)). Body `{sfida, codice?, codiceRecupero?, ricordaDispositivo}`: **uno solo** tra `codice` (TOTP) e `codiceRecupero`, altrimenti 400. Risponde `{token, ruolo}` più `dispositivo` (se `ricordaDispositivo` con un TOTP) o `codiciRecuperoRimasti` (con un codice di recupero). `401` codice errato; `401` con `codice: SFIDA_SCADUTA` se la sfida non vale più (scaduta, usata, sostituita, 5 errori, sessione cambiata o funzione spenta); `429` se l'email è bloccata, anche al 5° codice sbagliato; `409` se la chiave non decifra il segreto |
 | POST | `/auth/password-dimenticata` | pubblico | Richiede reset password; risponde sempre 204 (mai rivela se l'email esiste) |
 | POST | `/auth/reset-password` | pubblico (con token) | Imposta nuova password da token di reset; 400 se token non valido/scaduto/usato/tipo errato |
-| GET | `/auth/me` | autenticato (PROFESSIONISTA o PAZIENTE) | Restituisce i dati dell'utente autenticato: `{id, nome, cognome, email, ruolo}`; 401 senza token valido. Aggiunto per permettere al frontend di ripristinare la sessione e mostrare il nome utente. |
+| GET | `/auth/me` | autenticato (PROFESSIONISTA o PAZIENTE) | Restituisce i dati dell'utente autenticato: `{id, nome, cognome, email, ruolo}` e, dal 2026-12-14, `dueFattoriDisponibile`, `dueFattoriAttivo`, `dueFattoriObbligatorio`, `codiciRecuperoRimasti`, `dueFattoriAttivoDal` (per i pazienti tutti spenti); resta raggiungibile anche con l'obbligo del secondo fattore; 401 senza token valido. Aggiunto per permettere al frontend di ripristinare la sessione e mostrare il nome utente. |
 | POST | `/pazienti` | PROFESSIONISTA | Crea anagrafica paziente **e prima visita** (dati antropometrici, circonferenze, plicometria opzionale), 201; 400 se la visita manca, se altezza/peso al suo interno sono nulli, se `dataNascita` o `sesso` sono nulli (entrambi obbligatori dal 2026-09-01), se `codiceFiscale` è vuoto o non ha 16 caratteri alfanumerici (obbligatorio dal 2026-09-02, non univoco), se la plicometria è richiesta con `sesso: ALTRO`, se mancano pliche obbligatorie per il protocollo scelto, o se manca una riga di coefficienti Durnin-Womersley applicabile all'età |
 | GET | `/pazienti` | PROFESSIONISTA | Lista pazienti del professionista autenticato (isolamento multi-tenant) |
 | GET | `/pazienti/ricerca` | PROFESSIONISTA | Lista pazienti paginata/filtrata/ordinata (`pagina`, `dimensione`, `ordinaPer` — default `cognome` asc dal 2026-10-20 (a parità di cognome decide `nome`), valori `nome`/`cognome`/`dataNascita`/`statoAccount`/`dataUltimaVisita`/`piano`, i due ultimi aggiunti 2026-09-14 — `direzione`, `ricerca`, `statoAccount`, `obiettivo`, `dataUltimaVisitaDa`/`dataUltimaVisitaA`, `archiviato`, `prossimaVisitaEntroGiorni` dal 2026-11-15 — vedi sezione Agenda) — esclude i pazienti archiviati per default, `archiviato=true` mostra solo quelli. `ricerca` combacia in qualunque punto di nome, cognome e codice fiscale, ma sull'email **solo dall'inizio** (dal 2026-11-25: ".com" o "gmail" non trovano più quasi tutti i pazienti) |
@@ -170,6 +171,20 @@ Vedi [decisioni/0013](decisioni/0013-google-calendar.md) e [moduli/google-calend
 | POST | `/google-calendar/avvisi/letti` | PROFESSIONISTA | Body `{ "ids": [uuid] }` (obbligatorio, al massimo 200, nessun elemento nullo), segna letti **solo** i propri, **204**; 400 se il body manca o supera 200 id |
 
 Gli avvisi nascono quando una modifica arrivata da Google è rifiutata o si sovrappone ad altri appuntamenti.
+
+## Accesso a due fattori (dal 2026-12-14)
+
+Vedi [decisioni/0014](decisioni/0014-accesso-due-fattori.md) e [moduli/accesso-due-fattori](moduli/accesso-due-fattori.md). Controller `DueFattoriController`, base `/auth/due-fattori`, solo ruolo PROFESSIONISTA; con la funzione spenta (nessuna `DUE_FATTORI_KEY`) rispondono **404**. Password o codice sbagliati rispondono **422** (non 401: il client legge ogni 401 come sessione scaduta); `429` con i minuti rimasti se l'email è bloccata; `409` se la chiave non decifra il segreto. Consumati da `frontend-professionisti/` (`api/dueFattori.ts`). Per `/auth/login`, `/auth/login/codice` e `/auth/me` vedi la tabella di Fondamenta sopra.
+
+| Metodo | Path | Descrizione |
+|---|---|---|
+| POST | `/auth/due-fattori/attivazione` | Body `{password}`. Crea il segreto in attivazione (10 minuti) e risponde `{segreto, uri}` (segreto in gruppi di 4; `uri` `otpauth://` per il QR). 422 password errata, 409 già attivo |
+| POST | `/auth/due-fattori/attivazione/conferma` | Body `{codice}` (6 cifre, 400 altrimenti). Attiva, incrementa la versione di sessione e risponde `{token, codiciRecupero}` (JWT nuovo, dieci codici mostrati una volta). 422 codice errato; **410** se l'attivazione è scaduta o assente o al 5° errore (il segreto si cancella) |
+| POST | `/auth/due-fattori/disattivazione` | Body `{password, codice?, codiceRecupero?}` (uno dei due codici). Senza obbligo: 204, non incrementa la versione di sessione. Con l'obbligo ("Riconfigura"): 200 `{token}`, versione di sessione incrementata (le altre sessioni ricevono 401), poi 403 `DUE_FATTORI_DA_CONFIGURARE` finché non si riattiva. 422 password o codice errati, 409 se non attivo |
+| POST | `/auth/due-fattori/codici-recupero` | Body `{codice}` (TOTP; `codiceRecupero` dà 400). Risponde `{codiciRecupero}` e invalida i precedenti. 422 codice errato, 409 se non attivo |
+| DELETE | `/auth/due-fattori/dispositivi` | Dimentica tutti i dispositivi ricordati, 204 |
+
+**Errori trasversali.** `401` con `codice: "SFIDA_SCADUTA"` (stessa forma degli errori di Spring: `status`, `error`, `codice`, `message`, `path`). Con `DUE_FATTORI_OBBLIGATORIO=true`, un professionista autenticato senza secondo fattore riceve `403` con `codice: "DUE_FATTORI_DA_CONFIGURARE"` su ogni endpoint tranne `GET /auth/me`, i due endpoint di attivazione e le rotte pubbliche.
 
 ## Creazioni ripetute: header `Idempotency-Key` (dal 2026-11-28, verifica 3)
 

@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { registraUscita } from '@/composables/useEsci'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -7,17 +8,43 @@ declare module 'vue-router' {
   }
 }
 
-export function guardiaAutenticazione(
-  to: Pick<RouteLocationNormalized, 'meta' | 'name' | 'fullPath'>,
-  auth: { token: string | null },
-) {
+type Rotta = Pick<RouteLocationNormalized, 'meta' | 'name' | 'fullPath'> & { query?: RouteLocationNormalized['query'] }
+interface StatoAuth {
+  token: string | null
+  professionista?: { dueFattoriObbligatorio?: boolean; dueFattoriAttivo?: boolean } | null
+  /** Carica il profilo se manca (una sola richiesta anche se chiamata più volte). */
+  ripristinaSessione?: () => Promise<boolean>
+}
+type Esito = true | { name: string; query?: Record<string, string> }
+
+function decidi(to: Rotta, auth: StatoAuth): Esito {
   if (to.meta.requiresAuth && !auth.token) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
-  if (to.name === 'login' && auth.token) {
+  // Obbligo del secondo fattore (spec §11): finché non è attivo si può solo configurarlo.
+  const daConfigurare = !!auth.token && auth.professionista?.dueFattoriObbligatorio === true && auth.professionista.dueFattoriAttivo !== true
+  if (to.meta.requiresAuth && daConfigurare && to.name !== 'configura-accesso') {
+    return { name: 'configura-accesso', query: { redirect: to.fullPath } }
+  }
+  if (to.name === 'configura-accesso' && auth.token && !daConfigurare) {
     return { name: 'dashboard' }
   }
-  return true as const
+  // `?esci` è l'uscita dall'account: il logout avviene dopo la navigazione (vedi useEsci), con il token ancora presente.
+  if (to.name === 'login' && auth.token && !to.query?.esci) {
+    return { name: 'dashboard' }
+  }
+  return true
+}
+
+/**
+ * All'avvio la navigazione iniziale parte prima del profilo: con un token e senza profilo la guardia lo
+ * aspetta (spec §11), così l'obbligo del secondo fattore vale anche dopo un ricaricamento della pagina.
+ */
+export function guardiaAutenticazione(to: Rotta, auth: StatoAuth): Esito | Promise<Esito> {
+  if (to.meta.requiresAuth && auth.token && !auth.professionista && auth.ripristinaSessione) {
+    return auth.ripristinaSessione().then(() => decidi(to, auth))
+  }
+  return decidi(to, auth)
 }
 
 const router = createRouter({
@@ -26,6 +53,7 @@ const router = createRouter({
     { path: '/login', name: 'login', component: () => import('@/views/auth/LoginView.vue'), meta: { requiresAuth: false } },
     { path: '/password-dimenticata', name: 'password-dimenticata', component: () => import('@/views/auth/PasswordDimenticataView.vue'), meta: { requiresAuth: false } },
     { path: '/reset-password', name: 'reset-password', component: () => import('@/views/auth/ResetPasswordView.vue'), meta: { requiresAuth: false } },
+    { path: '/configura-accesso', name: 'configura-accesso', component: () => import('@/views/auth/ConfiguraDueFattoriView.vue'), meta: { requiresAuth: true } },
     { path: '/', name: 'dashboard', component: () => import('@/views/DashboardView.vue'), meta: { requiresAuth: true } },
     { path: '/agenda', name: 'agenda', component: () => import('@/views/agenda/AgendaView.vue'), meta: { requiresAuth: true } },
     { path: '/impostazioni', name: 'impostazioni', component: () => import('@/views/impostazioni/ImpostazioniView.vue'), meta: { requiresAuth: true } },
@@ -43,6 +71,7 @@ const router = createRouter({
   ],
 })
 
+registraUscita(router)
 router.beforeEach((to) => guardiaAutenticazione(to, useAuthStore()))
 
 export default router

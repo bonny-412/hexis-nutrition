@@ -1355,3 +1355,17 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 - Google Calendar: spec con D1–D5 e A1–A5 approvate, implementazione affidata alla sua sessione nel worktree `vigilant-matsumoto-faac92` (V43); servono ad Andrea i passaggi OAuth per V1, V2 e la prova vera.
 - Interrotto su richiesta di Andrea (token). Nessun commit. Dettagli in [stato](stato.md#prossimo-passo-consigliato).
 - Aggiunta all'handoff: `hexis` verificato a V41 e backend spento; non avviare il backend dal checkout principale prima di verificare V42. Google Calendar in uso funziona come dopo le prove del pomeriggio. Lavoro Google fermo al Task 2 di 10 nel worktree.
+
+## [2026-12-15] handoff | Accesso a due fattori: implementazione completa
+
+- Verificato il Task 2 (V42), già committato da Andrea in `d8101b0`: test della migrazione 3/3, suite 361/361, revisione pulita.
+- Task 3-10 con agenti Sonnet e revisione per task (Opus su login, gestione e reset). Correzioni principali delle revisioni: deadlock tra login e conferma del codice (`perVerifica` con `FOR NO KEY UPDATE`, riprodotto da un test); 429 al 5° codice sbagliato; passo TOTP mai abbassato; corpo del 403 nel formato Spring con `codice`; rotte pubbliche fuori dall'obbligo; `SFIDA_SCADUTA` come codice invece del testo; corsa fra "Esci" e la conferma del codice; guardia del router al ricaricamento; "Esci" che fa il logout solo a navigazione avvenuta.
+- Task 11: [moduli/accesso-due-fattori](moduli/accesso-due-fattori.md), [decisioni/0014](decisioni/0014-accesso-due-fattori.md), [api-contracts](api-contracts.md), [modello-dati](modello-dati.md), [index](index.md).
+- Revisione finale (Opus): pronto con correzioni. Corretti i limiti ai tentativi senza chiave, l'avvio con chiave cambiata senza segreti, il profilo locale dopo l'attivazione, il tipo di `dueFattoriAttivoDal` e la finestra dell'obbligo con la sessione scaduta. Aperto per Andrea: la riconfigurazione con l'obbligo acceso.
+- Prova a mano nel browser su `hexis_test` (vedi [stato](stato.md#prossimo-passo-consigliato)). Ambiente di prova smontato, `hexis_test` ripulito.
+- Backend 442/442, vitest 496/496, vue-tsc pulito. Tutto in staging, nessun commit.
+
+## [2026-12-15] handoff | Riconfigura 2FA, escape LIKE, Google Calendar fino al Task 4b
+
+- 2FA: "Riconfigura" con l'obbligo (disattivazione con codice di recupero, chiude le altre sessioni, token nuovo, poi `/configura-accesso`), revisionato e corretto. Ricerche LIKE con `%` e `_` alla lettera (`TestoLike`) e test. Audit di sicurezza completo segnato in [domande-aperte](domande-aperte.md). Backend 446/446, vitest 502/502. Tutto in staging sulla cartella principale.
+- Google Calendar, collegamento sicuro (worktree `vigilant-matsumoto-faac92`): completati con revisione i Task 2, 3, 4a, 4b (Opus sui task di sicurezza). Rulings: con un collegamento senza `sub`, email diversa e nessun evento → "altro account"; errori temporanei durante la verifica dell'identità → "errore". Si riparte dal Task 5 (vedi [stato](stato.md)).
