@@ -36,7 +36,7 @@ import { ErroreRete } from '@/api/client'
 import { nuovaChiaveIdempotenza } from '@/utils/chiaveIdempotenza'
 import { messaggioErroreSalvataggio } from '@/utils/erroreSalvataggio'
 import {
-  filtraDecimaleItaliano, numeroItalianoOpzionale, bloccaTastoNonNumerico,
+  filtraDecimaleItaliano, filtraKcal, kcalPerCampo, numeroItalianoOpzionale, bloccaTastoNonNumerico, bloccaTastoNonIntero,
   erroreDataInizioPiano, erroreDataFinePiano, erroreObiettivoKcal, erroreGrammiPorzione,
 } from '@/utils/validators'
 import { formattaDataItalianaConMese, fraseUltimoSalvataggio } from '@/utils/data'
@@ -177,7 +177,7 @@ function onDataFineChange(valore: string) {
   pulisciErroreSeCorretto('dataFine', (v) => erroreDataFinePiano(v, dataInizioEffettiva.value, dataFineNonValida.value), valore)
 }
 function onObiettivoKcalInput(valore: string | number) {
-  const filtrato = filtraDecimaleItaliano(String(valore))
+  const filtrato = filtraKcal(String(valore))
   obiettivoKcalInput.value = filtrato
   pulisciErroreSeCorretto('obiettivoKcal', erroreObiettivoKcal, filtrato)
 }
@@ -460,7 +460,7 @@ function applicaGiorniMacroDaRisultato(risultato: PianoAlimentare) {
     const esistente = risultato.giorniMacroTarget.find((t) => t.giornoSettimana === g.chiave)
     return {
       giornoSettimana: g.chiave,
-      kcalTarget: esistente?.kcalTarget != null ? String(esistente.kcalTarget).replace('.', ',') : '',
+      kcalTarget: kcalPerCampo(esistente?.kcalTarget),
       proteineTarget: esistente?.proteineTarget != null ? String(esistente.proteineTarget).replace('.', ',') : '',
       carboidratiTarget: esistente?.carboidratiTarget != null ? String(esistente.carboidratiTarget).replace('.', ',') : '',
       grassiTarget: esistente?.grassiTarget != null ? String(esistente.grassiTarget).replace('.', ',') : '',
@@ -628,7 +628,7 @@ function annulla() {
 function applicaContenuto(risultato: PianoAlimentare) {
   modalitaScelta.value = risultato.modalita
   nome.value = risultato.nome
-  obiettivoKcalInput.value = risultato.obiettivoKcal !== null ? String(risultato.obiettivoKcal).replace('.', ',') : ''
+  obiettivoKcalInput.value = kcalPerCampo(risultato.obiettivoKcal)
   dataFineInput.value = risultato.dataFine ?? ''
   pastiLocali.value = risultato.pasti.map((p) => ({
     clientId: p.id,
@@ -1342,7 +1342,7 @@ function stampaPdf() {
     <div v-else-if="erroreCaricamento" class="p-6 text-sm text-(--danger)">{{ erroreCaricamento }}</div>
 
     <div v-else class="flex flex-col gap-4">
-      <Button as-child variant="ghost-primary" size="sm" class="group font-semibold w-fit print:hidden">
+      <Button as-child variant="ghost-primary" size="sm" class="group -mb-2 -ml-2.5 w-fit font-semibold print:hidden">
         <router-link :to="linkIndietro" data-test="link-indietro" @click.capture.prevent="annulla">
           <ArrowLeft aria-hidden="true" class="transition-transform duration-150 motion-safe:group-hover:-translate-x-0.5" />
           {{ testoLinkIndietro }}
@@ -1486,11 +1486,11 @@ function stampaPdf() {
               <Input
                 id="obiettivo-kcal"
                 data-test="obiettivo-kcal-input"
-                type="text" inputmode="decimal" class="w-24 border-(--sage) bg-(--surf) text-base font-semibold"
+                type="text" inputmode="numeric" class="w-24 border-(--sage) bg-(--surf) text-base font-semibold"
                 :model-value="obiettivoKcalInput"
                 :placeholder="suggerimentoObiettivo ? String(suggerimentoObiettivo.kcal) : undefined"
                 :aria-invalid="!!errori.obiettivoKcal" :aria-describedby="errori.obiettivoKcal ? 'piano-errore-obiettivoKcal' : undefined"
-                @keydown="bloccaTastoNonNumerico"
+                @keydown="bloccaTastoNonIntero"
                 @update:model-value="onObiettivoKcalInput"
               />
               <span class="text-xs font-semibold text-(--green-d)">kcal/giorno</span>
@@ -1665,7 +1665,7 @@ function stampaPdf() {
         <!-- Dropdown Mobile -->
         <NativeSelect v-model="giornoSelezionato" class="w-full sm:hidden">
           <NativeSelectOption v-for="giorno in GIORNI" :key="giorno.chiave" :value="giorno.chiave">
-            {{ giorno.etichetta }} ({{ kcalTargetGiorno(giorno.chiave) || '—' }} kcal)
+            {{ giorno.etichetta }}{{ kcalTargetGiorno(giorno.chiave) ? `, ${kcalTargetGiorno(giorno.chiave)} kcal` : '' }}
           </NativeSelectOption>
         </NativeSelect>
 
@@ -1710,13 +1710,13 @@ function stampaPdf() {
             <label class="flex flex-col gap-1.5">
               <span class="text-xs font-medium text-(--fg3)">Kcal</span>
               <Input
-                data-test="macro-target-kcal" 
-                type="text" 
-                inputmode="decimal"
+                data-test="macro-target-kcal"
+                type="text"
+                inputmode="numeric"
                 placeholder="—"
                 :model-value="macroDelGiornoSelezionato.kcalTarget" 
-                @keydown="bloccaTastoNonNumerico"
-                @update:model-value="(v) => (macroDelGiornoSelezionato!.kcalTarget = filtraDecimaleItaliano(String(v)))"
+                @keydown="bloccaTastoNonIntero"
+                @update:model-value="(v) => (macroDelGiornoSelezionato!.kcalTarget = filtraKcal(String(v)))"
               />
             </label>
 
@@ -1786,7 +1786,7 @@ function stampaPdf() {
       <div v-if="modalitaAttiva === 'PASTI'" class="flex flex-col gap-4 sm:grid sm:grid-cols-[180px_1fr] sm:items-start">
         <NativeSelect v-model="giornoSelezionato" class="sm:hidden">
           <NativeSelectOption v-for="giorno in GIORNI" :key="giorno.chiave" :value="giorno.chiave">
-            {{ giorno.etichetta }} — {{ kcalGiorno(giorno.chiave) || '—' }} kcal
+            {{ giorno.etichetta }}{{ kcalGiorno(giorno.chiave) ? `, ${kcalGiorno(giorno.chiave)} kcal` : '' }}
           </NativeSelectOption>
         </NativeSelect>
 

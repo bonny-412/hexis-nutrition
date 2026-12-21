@@ -21,6 +21,7 @@ import ErroreLista from '@/components/liste/ErroreLista.vue'
 import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
 import { formattaDataItalianaConMese, isoATimestamp, timestampAIso } from '@/utils/data'
 import { inizialiPaziente } from '@/utils/paziente'
+import { formattaNumero } from '@/utils/visita'
 import { useVistaLista } from '@/composables/useVistaLista'
 import VistaListaToggle from '@/components/liste/VistaListaToggle.vue'
 import OrdinamentoSchede from '@/components/liste/OrdinamentoSchede.vue'
@@ -375,7 +376,7 @@ const conteggioTesto = computed(() => {
               <div>
                 <dt class="text-(--fg3)">Obiettivo</dt>
                 <dd class="font-semibold text-(--fg)">
-                  <template v-if="riga.obiettivoKcal">{{ riga.obiettivoKcal }} kcal</template>
+                  <template v-if="riga.obiettivoKcal">{{ formattaNumero(riga.obiettivoKcal, 0) }} kcal</template>
                   <span v-else class="font-normal text-(--fg3)">—</span>
                 </dd>
               </div>
@@ -442,7 +443,7 @@ const conteggioTesto = computed(() => {
                 </TableCell>
                 <TableCell><Badge :class="CLASSI_STATO[riga.stato]">{{ ETICHETTE_STATO[riga.stato] }}</Badge></TableCell>
                 <TableCell>
-                  <span v-if="riga.obiettivoKcal" class="font-semibold text-(--fg)">{{ riga.obiettivoKcal }} kcal</span>
+                  <span v-if="riga.obiettivoKcal" class="font-semibold text-(--fg)">{{ formattaNumero(riga.obiettivoKcal, 0) }} kcal</span>
                   <span v-else class="text-(--fg3)">—</span>
                 </TableCell>
                 <TableCell class="font-semibold text-(--fg)">{{ formattaDataItalianaConMese(riga.dataInizio) }}</TableCell>

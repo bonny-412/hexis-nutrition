@@ -38,6 +38,20 @@ export function filtraDecimaleItaliano(valore: string): string {
     return `${intero},${decimali}`
 }
 
+/**
+ * Kcal: solo numeri interi (max 4 cifre). Un valore incollato con i decimali perde la parte decimale invece di
+ * unire le cifre (350,5 → 350, non 3505); "2.287" incollato è un separatore delle migliaia.
+ */
+export function filtraKcal(valore: string): string {
+    const testo = valore.trim().replace(/^(\d{1,3})\.(\d{3})(?=,|$)/, '$1$2')
+    return (testo.split(/[.,]/)[0] ?? '').replace(/\D/g, '').slice(0, 4)
+}
+
+/** Kcal salvate con i decimali (piani e alimenti di prima) → testo intero per un campo. */
+export function kcalPerCampo(valore: number | null | undefined): string {
+    return valore === null || valore === undefined ? '' : String(Math.round(valore))
+}
+
 const TASTI_NAVIGAZIONE_CONSENTITI = new Set([
     'Backspace', 'Delete', 'Tab', 'Escape', 'Enter',
     'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End',
@@ -58,6 +72,12 @@ export function bloccaTastoNonNumerico(evento: KeyboardEvent): void {
     if (evento.key.length !== 1) return
     if (/^[0-9,.]$/.test(evento.key)) return
     evento.preventDefault()
+}
+
+/** Come `bloccaTastoNonNumerico`, ma per i campi interi: ferma anche virgola e punto. */
+export function bloccaTastoNonIntero(evento: KeyboardEvent): void {
+    if (!evento.ctrlKey && !evento.metaKey && !evento.altKey && /^[,.]$/.test(evento.key)) evento.preventDefault()
+    else bloccaTastoNonNumerico(evento)
 }
 
 export function filtraEmail(valore: string): string {
@@ -175,12 +195,17 @@ export function erroreCategoriaAlimento(valore: string): string | undefined {
     return undefined
 }
 
-/** Obiettivo calorico del piano: obbligatorio e maggiore di zero, come nel backend (bug 10 del collaudo). */
-export function erroreObiettivoKcal(valore: string): string | undefined {
-    const errore = erroreNumeroDecimaleObbligatorio(valore)
-    if (errore) return errore
-    if (numeroItaliano(valore) <= 0) return "L'obiettivo deve essere maggiore di 0 kcal."
+/** Kcal: obbligatorie e intere. */
+export function erroreKcal(valore: string): string | undefined {
+    if (!valore.trim()) return 'Il valore è obbligatorio.'
+    if (!/^\d{1,4}$/.test(valore)) return 'Inserisci un numero intero (es. 350).'
     return undefined
+}
+
+/** Obiettivo calorico del piano: obbligatorio, intero e maggiore di zero, come nel backend (bug 10 del collaudo). */
+export function erroreObiettivoKcal(valore: string): string | undefined {
+    if (valore.trim() && numeroItaliano(valore) <= 0) return "L'obiettivo deve essere maggiore di 0 kcal."
+    return erroreKcal(valore)
 }
 
 /**

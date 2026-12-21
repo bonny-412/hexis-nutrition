@@ -816,11 +816,31 @@ Sessione senza codice. Andrea riporta la conversazione del 26 novembre con Edoar
 
 ## Prossimo passo consigliato
 
-**Aggiornato il 21 dicembre 2026, sera — collegamento sicuro di Google Calendar integrato nella cartella principale** (prevale su tutte le voci sotto).
+**Aggiornato il 21 dicembre 2026, notte — handoff: nuova agenda, eventi Google e ritocchi a metà, in tre copie separate** (da qui si riparte: Andrea scrive «riprendi»).
 
-- Unito al 2FA e **in staging**: lo committa Andrea. Backend **550/550** su `hexis_test_google`, vitest **522/522**, vue-tsc pulito. `hexis` non è stato toccato: è a V42 e riceve la **V43** al primo avvio del backend.
-- Conflitti risolti in `AuthService` (il reset fa sia le pulizie del 2FA sia la sospensione di Google), `SessioneScadutaDialog.vue` (testo unico per password e codice) e wiki; `versioneSessione` sostituito con `statoSessione`.
-- **Da fare**: commit di Andrea, poi le [prove a mano](prove-a-mano.md). Il segreto del ritorno e la lettura prima del primo invio non sono ancora stati provati con Google vero. Il worktree `vigilant-matsumoto-faac92` è stato eliminato; piano e registro delle revisioni sono stati copiati qui (`docs/superpowers/plans/` e `.superpowers/sdd/`).
+- **Dove sta il lavoro**: in tre worktree **solo su questo PC**, ignorati da Git e quindi **fuori dal commit**: `.claude/worktrees/agenda-studio`, `.claude/worktrees/eventi-google`, `.claude/worktrees/ritocchi`. **Non eliminarli.** Partono tutti dal codice del giro di revisione dell'interfaccia (sotto). Il registro aggiornato di ciascuno, con decisioni e rilievi, è in `.superpowers/sdd/<nome del piano>/progress.md` dentro il worktree: si legge per primo.
+- **Eventi Google** ([piano](../docs/superpowers/plans/2026-12-21-eventi-google-coerenti.md)): 2 task su 2 scritti e approvati; suite backend 562/562, dopo le ultime rifiniture 224/224 nel pacchetto `googlecalendar`. Revisione finale fatta (Opus): **un punto da correggere** prima di unire, un caso raro in cui nome e link del videoconsulto restano su Google con i dettagli ridotti; correzione e rilievi minori già descritti nel registro. `GoogleSospensioneTest.letturaInCorsoAlReset_…` è instabile, ma la protezione regge: va corretto solo il test.
+- **Agenda** ([piano](../docs/superpowers/plans/2026-12-21-agenda-ridisegno.md)): Task 1-4 approvati (608/608). Task 5 (barra e filtro), 6 (Settimana) e 8 (Mese) scritti, test verdi, **non revisionati né visti nel browser**; Task 7 (Giorno, con la pulizia finale di `classiEvento` e `tratteggio-blocco`) da iniziare.
+- **Ritocchi alle altre schermate** ([piano](../docs/superpowers/plans/2026-12-21-ritocchi-schermate.md), otto punti approvati da Andrea): tutti e quattro i task scritti (554/554); revisione unica ancora da fare.
+- **Per finire**: correzione di Google e revisioni di agenda (5, 6, 8) e ritocchi → Task 7 → revisione finale → unire i tre worktree qui, senza commit → suite complete → prova nel browser → wiki.
+- **Con Andrea**: riavvio del backend (V44) e prova degli eventi con Google vero, compreso il link del videoconsulto che deve sparire passando ai dettagli ridotti.
+- **Agenti**: Sonnet per i task e le revisioni, Opus per la revisione finale; Andrea ha chiesto di farli lavorare in parallelo dove i file non si sovrappongono.
+
+**Aggiornato il 21 dicembre 2026 — giro di revisione dell'interfaccia e design della nuova agenda** (si aggiunge alla voce sotto: le prove a mano restano da fare).
+
+- **Fatto nel codice, non committato** (solo `frontend-professionisti`, nessuna modifica al backend): calorie sempre intere, dettaglio e conferme dell'agenda, un solo termine «Indisponibilità», misure di pulsanti e selettori, link «Torna a…», riepilogo di oggi in Dashboard. Elenco nel [log](log.md).
+- **Approvato da Andrea il 21 dicembre**, con due piani scritti e da eseguire: [eventi Google](../docs/superpowers/plans/2026-12-21-eventi-google-coerenti.md) (2 task, migrazione V44) e [agenda](../docs/superpowers/plans/2026-12-21-agenda-ridisegno.md) (9 task): [design della nuova agenda](../docs/superpowers/specs/2026-12-21-agenda-ridisegno-design.md), versione «Agenda da studio», con in più la revisione degli eventi su Google Calendar (§9, dal codice e non dal vivo). Su Google cambia solo il colore del videoconsulto (Mirtillo).
+- **Dati di prova** su `hexis`, account di prova Marco: 7 pazienti `@hexis.test` e 13 impegni dal 21 al 30 dicembre.
+
+**Aggiornato il 21 dicembre 2026, sera — handoff: Google Calendar e 2FA committati, si passa alle prove a mano** (prevale su tutte le voci sotto).
+
+- **Fatto**: collegamento sicuro di Google Calendar unito al 2FA e committato da Andrea in `b077c5b`. Backend **550/550** su `hexis_test_google`, vitest **522/522**, vue-tsc pulito. Worktree e ramo `vigilant-matsumoto-faac92` eliminati; piano in `docs/superpowers/plans/`, registro delle revisioni in `.superpowers/sdd/` (ignorato da Git).
+- **Decisioni di Andrea**: segreto monouso nel ritorno da Google (contro il link di consenso inoltrato) e lettura da Google prima del primo invio dopo la riattivazione; prove a mano nel browser, non altri test automatici.
+- **In corso**: Andrea fa le 18 [prove a mano](prove-a-mano.md) e segna lì gli esiti. Le più importanti sono la 3 e la 7: le due modifiche più recenti non sono mai state provate con Google vero né riviste da un secondo revisore.
+- **Ambiente pronto**: il backend parte da STS con `DUE_FATTORI_KEY` impostata e `hexis` è a **V43**. `GOOGLE_TOKEN_KEY` è stata sostituita per sbaglio con una chiave nuova, senza conseguenze: su `hexis` non c'erano collegamenti Google né 2FA attivi. Da ora le due chiavi non vanno più cambiate (restano distinte, nel gestore di password). Per le prove 16–18 serve anche `DUE_FATTORI_OBBLIGATORIO=true`, da togliere alla fine.
+- **Ordine consigliato delle prove**: 2 (senza «Scollega», nessun account è collegato), 4, 5, 6, 7, 8, 3, poi 9–13, ricollegare Google, 14, 15, 16–18. La 1 si salta.
+- **Dopo le prove**: correggere ciò che non torna, poi i punti per la messa online in [domande-aperte](domande-aperte.md), compresa la gestione dei log.
+- **Resta aperto**: un raro incrocio tra invio e lettura sullo stesso evento, annotato nei limiti noti di [moduli/google-calendar](moduli/google-calendar.md#limiti-noti). I vecchi worktree `lista-pazienti-paginata` e `piano-alimentare` ci sono ancora: chiedere ad Andrea se eliminarli.
 
 **Aggiornato il 21 dicembre 2026 — handoff: Google Calendar collegamento sicuro, Task 1–9, V1/V2 e prova end-to-end fatti** (prevale sulle voci sotto per Google Calendar; il 2FA è committato in `9e530cf`).
 

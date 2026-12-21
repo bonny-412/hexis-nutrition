@@ -46,7 +46,7 @@ function descrizione(g: (typeof giorni.value)[number]): string {
   if (props.appuntamenti === null) return giorno
   const visite = g.visite === 0 ? 'nessuna visita' : g.visite === 1 ? '1 visita' : `${g.visite} visite`
   const promemoria = g.promemoria > 0 ? `, ${g.promemoria} promemoria da fare` : ''
-  const blocco = g.blocco ? `, bloccato: ${g.blocco}` : ''
+  const blocco = g.blocco ? `, indisponibilità: ${g.blocco}` : ''
   return `${giorno}: ${visite}${promemoria}${blocco}`
 }
 </script>
@@ -82,7 +82,7 @@ function descrizione(g: (typeof giorni.value)[number]): string {
           <span v-if="g.promemoria" class="size-1.5 rounded-full bg-(--warn-fg)" />
         </template>
         <span v-else-if="!g.blocco" class="h-px w-3 bg-(--bd2)" />
-        <!-- Giorno bloccato: lucchetto come nell'agenda, il fondo a righe dice "non disponibile". -->
+        <!-- Giorno con indisponibilità: lucchetto come nell'agenda, il fondo a righe dice "non disponibile". -->
         <Lock v-if="g.blocco" :size="10" class="text-(--fg3)" />
       </span>
       <span v-if="appuntamenti !== null" class="hidden min-w-0 max-w-full text-[11px] text-(--fg3) sm:flex sm:flex-wrap sm:gap-x-1.5">

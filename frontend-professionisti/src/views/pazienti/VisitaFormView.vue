@@ -246,7 +246,7 @@ async function onSubmit() {
   <AppShell>
     <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div>
-      <Button as-child variant="ghost-primary" size="sm" class="group font-semibold">
+      <Button as-child variant="ghost-primary" size="sm" class="group -ml-2.5 mb-2 font-semibold">
         <router-link :to="linkIndietro" data-test="link-indietro" @click.capture.prevent="onAnnullaClick">
           <ArrowLeft aria-hidden="true" class="transition-transform duration-150 motion-safe:group-hover:-translate-x-0.5" />
           {{ testoLinkIndietro }}
@@ -291,7 +291,7 @@ async function onSubmit() {
       />
 
       <form v-if="paziente" class="space-y-6" @submit.prevent="onSubmit">
-        <div class="rounded-2xl border border-(--bd) bg-(--surf) p-6 sm:p-8">
+        <div class="rounded-2xl border border-(--bd) bg-(--surf) p-5">
           <DatiVisitaForm
             ref="datiVisitaForm"
             :sesso="paziente.sesso"

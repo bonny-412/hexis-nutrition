@@ -77,7 +77,7 @@ const chartConfig = computed<ChartConfig>(() => ({
       </CardTitle>
     </CardHeader>
     <CardContent>
-      <div v-if="andamento.punti.length === 0" class="text-sm text-(--fg3)">Nessun dato disponibile</div>
+      <div v-if="andamento.punti.length === 0" class="text-sm text-(--fg3)">Dati non disponibili</div>
       <template v-else>
         <!-- Un valore su ogni punto, l'ultimo in evidenza: la variazione rispetto alla visita precedente è negli indicatori in alto. -->
         <ChartContainer

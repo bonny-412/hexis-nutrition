@@ -106,7 +106,7 @@ const sezioneNotifica = computed(() => eVisita.value || (ePromemoria.value && RE
 
 const titolo = computed(() => {
   if (ePromemoria.value) return inModifica.value ? 'Modifica promemoria' : 'Nuovo promemoria'
-  if (eBlocco.value) return inModifica.value ? 'Modifica indisponibilità' : 'Aggiungi indisponibilità'
+  if (eBlocco.value) return inModifica.value ? 'Modifica indisponibilità' : 'Nuova indisponibilità'
   return inModifica.value ? 'Modifica appuntamento' : 'Nuovo appuntamento'
 })
 
@@ -392,7 +392,7 @@ async function invia(richiesta: AppuntamentoRichiesta, conferma: boolean) {
       ? await aggiorna(appuntamento.id, richiesta, conferma)
       : await crea(richiesta, conferma, chiaveCreazione)
     const evento = richiesta.tipo === 'PROMEMORIA' ? 'Promemoria' : 'Appuntamento'
-    if (richiesta.tipo === 'BLOCCO') toast.success(appuntamento ? 'Indisponibilità aggiornata.' : 'Indisponibilità aggiunta.')
+    if (richiesta.tipo === 'BLOCCO') toast.success(appuntamento ? 'Indisponibilità aggiornata.' : 'Indisponibilità creata.')
     else toast.success(`${evento} ${appuntamento ? 'aggiornato' : 'creato'}.`)
     emit('salvato', salvato)
     emit('update:aperto', false)

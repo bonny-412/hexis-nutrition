@@ -239,7 +239,7 @@ async function onSubmit() {
 <template>
   <AppShell>
     <div class="mb-6">
-      <Button as-child variant="ghost-primary" size="sm" class="group font-semibold">
+      <Button as-child variant="ghost-primary" size="sm" class="group -ml-2.5 mb-2 font-semibold">
         <router-link to="/pazienti">
           <ArrowLeft aria-hidden="true" class="transition-transform duration-150 motion-safe:group-hover:-translate-x-0.5" />
           Torna alla lista pazienti
@@ -252,7 +252,7 @@ async function onSubmit() {
     </div>
 
     <form class="space-y-6" @submit.prevent="onSubmit">
-      <div class="rounded-2xl border border-(--bd) bg-(--surf) p-6 sm:p-8">
+      <div class="rounded-2xl border border-(--bd) bg-(--surf) p-5">
         <div class="w-full flex items-center">
           <!-- <div class="flex size-8 shrink-0 items-center justify-center  text-(--green)">
             <User :size="18" />
@@ -370,7 +370,7 @@ async function onSubmit() {
         </div>
       </div>
 
-      <div class="rounded-2xl border border-(--bd) bg-(--surf) p-6 sm:p-8">
+      <div class="rounded-2xl border border-(--bd) bg-(--surf) p-5">
         <DatiVisitaForm ref="datiVisitaForm" :sesso="sesso" />
       </div>
 

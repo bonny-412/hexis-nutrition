@@ -24,7 +24,7 @@ export function nomePaziente(a: Appuntamento): string {
 }
 
 export function titolo(a: Appuntamento): string {
-  if (a.tipo === 'BLOCCO') return a.testo || 'Bloccato'
+  if (a.tipo === 'BLOCCO') return a.testo || 'Indisponibilità'
   if (a.tipo === 'PROMEMORIA') return a.testo || 'Promemoria'
   return nomePaziente(a) || 'Visita'
 }
@@ -32,7 +32,7 @@ export function titolo(a: Appuntamento): string {
 export function etichettaTipo(a: Appuntamento): string {
   if (a.stato === 'CONCLUSA') return 'Conclusa'
   if (a.stato === 'ANNULLATA') return 'Annullata'
-  if (a.tipo === 'BLOCCO') return 'Bloccato'
+  if (a.tipo === 'BLOCCO') return 'Indisponibilità'
   if (a.tipo === 'PROMEMORIA') return 'Promemoria'
   return a.tipo === 'VIDEOCONSULTO' ? 'Videoconsulto' : 'Visita in studio'
 }

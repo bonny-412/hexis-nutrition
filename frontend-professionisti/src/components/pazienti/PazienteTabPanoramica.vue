@@ -36,7 +36,7 @@ const didascaliaUltimaVisita = computed(() =>
     <!-- Colonna principale: andamento clinico, indipendente dai dati anagrafici -->
     <!-- I dati clinici vengono prima del profilo a ogni larghezza: da mobile il profilo scende in fondo. -->
     <div class="space-y-4">
-      <div v-if="erroreVisite" class="rounded-2xl border border-(--bd) bg-(--surf) p-6 text-xs font-medium text-(--danger)">
+      <div v-if="erroreVisite" class="rounded-2xl border border-(--bd) bg-(--surf) p-5 text-xs font-medium text-(--danger)">
         Non è stato possibile caricare lo storico delle visite.
       </div>
 

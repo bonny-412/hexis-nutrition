@@ -1414,3 +1414,27 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 
 - Portata nella cartella principale la sola differenza del worktree e unita al 2FA; V43 dopo V42. Backend 550/550, vitest 522/522, vue-tsc pulito. In staging, nessun commit.
 - Nuova pagina [prove-a-mano](prove-a-mano.md) con 18 prove per Google Calendar e 2FA. Vedi [stato](stato.md#prossimo-passo-consigliato).
+
+## [2026-12-21] handoff | Google Calendar e 2FA committati, iniziano le prove a mano
+
+- Commit di Andrea `b077c5b`; worktree e ramo `vigilant-matsumoto-faac92` eliminati.
+- Andrea imposta `DUE_FATTORI_KEY` in STS e fa le 18 [prove a mano](prove-a-mano.md). Si riparte dagli esiti: vedi [stato](stato.md#prossimo-passo-consigliato).
+
+## [2026-12-21] ingest | Revisione dell'interfaccia, calorie intere e design della nuova agenda
+
+- Richieste di Andrea in chat: giro di revisione con frontend-design (schermate, popup, testi, icone, spazi, angoli, pulsanti), agenda più moderna, calorie sempre intere, revisione degli eventi su Google Calendar.
+- **Calorie**: intere in liste, editor, stampa, alimenti e inserimento manuale (`filtraKcal`, `kcalPerCampo`, `erroreKcal`, `bloccaTastoNonIntero`). Nel database le colonne restano `NUMERIC(7,2)`: un valore vecchio con i decimali si arrotonda quando si apre e si salva intero al primo salvataggio.
+- **Agenda**: dettaglio con «Modifica» e «Avvia visita» in vista e il resto in «Altro»; «Annulla appuntamento» ovunque; le conferme dicono quale impegno; «Indisponibilità» al posto di blocco, bloccato e fasce bloccate.
+- **Misure**: filtri a pillola e selettori a 32 px come i pulsanti; padding delle card a 20 px; link «Torna a…» allineati al titolo; tab di «Da fare» in menta; «Pazienti» resta acceso nelle pagine visita.
+- **Dashboard**: a giornata iniziata il riepilogo dice quante visite restano.
+- **Design** (nessun codice): [agenda ed eventi Google](../docs/superpowers/specs/2026-12-21-agenda-ridisegno-design.md), da approvare. Nessun commit.
+
+## [2026-12-21] ingest | Design dell'agenda approvato, piani scritti
+
+- Andrea approva il [design](../docs/superpowers/specs/2026-12-21-agenda-ridisegno-design.md). Colori su Google: cambia solo il videoconsulto, da Pavone a Mirtillo.
+- Piani: [eventi Google](../docs/superpowers/plans/2026-12-21-eventi-google-coerenti.md) e [agenda](../docs/superpowers/plans/2026-12-21-agenda-ridisegno.md). Nessun codice ancora.
+
+## [2026-12-21] handoff | Agenda, eventi Google e ritocchi a metà
+
+- Aggiunto il [piano dei ritocchi](../docs/superpowers/plans/2026-12-21-ritocchi-schermate.md): otto punti dopo aver rivisto login, editor, nuova visita, tema scuro, stampa ed elenchi.
+- I tre piani sono in esecuzione con agenti in `.claude/worktrees/` (`agenda-studio`, `eventi-google`, `ritocchi`): quel codice non è in questo repo né nel commit. Punto di ripresa in [stato](stato.md#prossimo-passo-consigliato).

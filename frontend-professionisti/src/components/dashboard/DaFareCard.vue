@@ -176,16 +176,8 @@ async function onInvita(p: Paziente) {
 
 <style scoped>
 .tab-attivita[aria-selected='true'] {
-  background-color: var(--green);
-  color: var(--on-green);
-}
-
-.tab-attivita[aria-selected='true'] .conteggio {
+  background-color: var(--mint);
   color: var(--green-d);
-}
-
-.tab-attivita[aria-selected='true']:focus-visible {
-  outline-color: var(--on-green);
 }
 
 @media (hover: hover) {

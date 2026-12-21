@@ -22,7 +22,7 @@ const toggleSidebar = () => {
 const voci = [
   { nome: 'Dashboard', routeName: 'dashboard', routeNamesAttivi: ['dashboard'], icona: LayoutGrid },
   { nome: 'Agenda', routeName: 'agenda', routeNamesAttivi: ['agenda'], icona: Calendar },
-  { nome: 'Pazienti', routeName: 'pazienti', routeNamesAttivi: ['pazienti', 'paziente-nuovo', 'paziente-dettaglio'], icona: Users },
+  { nome: 'Pazienti', routeName: 'pazienti', routeNamesAttivi: ['pazienti', 'paziente-nuovo', 'paziente-dettaglio', 'visita-nuova-senza-paziente', 'visita-nuova', 'visita-modifica'], icona: Users },
   { nome: 'Piani alimentari', routeName: 'piani-alimentari', routeNamesAttivi: ['piani-alimentari', 'piano-alimentare-nuovo', 'piano-alimentare-modifica'], icona: Utensils },
   // La chat arriva con l'area paziente (decisione 0012). Analytics tolta: non è in programma.
   ...(AREA_PAZIENTE_ATTIVA ? [{ nome: 'Chat', icona: MessageSquare }] : []),

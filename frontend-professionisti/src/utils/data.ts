@@ -48,6 +48,12 @@ export function formattaDataItalianaEstesa(dataIso: string): string {
     return `${giorno}/${mese}/${anno}`
 }
 
+/** "lunedì 21 dicembre" da una data ISO, con componenti locali (mai `new Date('YYYY-MM-DD')`, che è UTC). */
+export function giornoPerEsteso(dataIso: string): string {
+    const [anno, mese, giorno] = dataIso.split('-').map(Number)
+    return new Date(anno!, mese! - 1, giorno!).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })
+}
+
 const MESI_BREVI_ITALIANI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic']
 
 /**

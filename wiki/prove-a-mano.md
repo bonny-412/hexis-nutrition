@@ -22,7 +22,7 @@ Le fa Andrea nel browser, dopo l'integrazione del 2026-12-21. Segna `[x]` quando
 
 | | Prova | Risultato atteso |
 |---|---|---|
-| [ ] 1 | Avvia il backend con il profilo già collegato e guarda gli eventi su Google | I titoli con il nome diventano generici, senza doppioni. In Impostazioni il collegamento risulta ancora attivo |
+| [–] 1 | *Non applicabile: su `hexis` non c'era un account collegato.* Avvia il backend con il profilo già collegato e guarda gli eventi su Google | I titoli con il nome diventano generici, senza doppioni. In Impostazioni il collegamento risulta ancora attivo |
 | [ ] 2 | Scollega, aspetta la fine, poi «Collega Google Calendar» e dai il consenso | Toast «Google Calendar collegato.»; l'indirizzo torna `/impostazioni`, senza `google=` né `#ritorno=` |
 | [ ] 3 | Avvia un collegamento e, alla pagina di Google, copia l'indirizzo in una finestra in incognito. Dai lì il consenso | Il calendario non viene collegato, né lì né nel tuo profilo. Ripetendo il collegamento normale funziona |
 | [ ] 4 | Crea una visita, spostala in Hexis, poi spostala su Google | Su Google compare in pochi secondi. Lo spostamento fatto su Google arriva in Hexis entro circa 2 minuti |

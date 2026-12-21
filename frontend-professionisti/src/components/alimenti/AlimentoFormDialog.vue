@@ -8,6 +8,9 @@ import { nuovaChiaveIdempotenza } from '@/utils/chiaveIdempotenza'
 import { messaggioErroreSalvataggio } from '@/utils/erroreSalvataggio'
 import {
   filtraDecimaleItaliano,
+  filtraKcal,
+  kcalPerCampo,
+  erroreKcal,
   numeroItaliano,
   numeroItalianoOpzionale,
   erroreNomeAlimento,
@@ -110,7 +113,7 @@ function inizializza() {
   categoria.value = a?.categoria ?? ''
   quantitaG.value = a ? valoreOVuoto(a.quantitaG) : '100'
   valori.value = {
-    kcal: valoreOVuoto(a?.kcal),
+    kcal: kcalPerCampo(a?.kcal),
     proteineG: valoreOVuoto(a?.proteineG),
     grassiG: valoreOVuoto(a?.grassiG),
     carboidratiG: valoreOVuoto(a?.carboidratiG),
@@ -191,10 +194,16 @@ watch([quantitaG, () => valori.value.proteineG, () => valori.value.grassiG, () =
   }
 })
 
+function validatoreCampo(campo: CampoNutriente) {
+  if (campo.chiave === 'kcal') return erroreKcal
+  return campo.obbligatorio ? erroreNumeroDecimaleObbligatorio : erroreNumeroDecimale
+}
+
 function onCampoNutrienteInput(campo: CampoNutriente) {
-  const valida = campo.obbligatorio ? erroreNumeroDecimaleObbligatorio : erroreNumeroDecimale
+  const valida = validatoreCampo(campo)
+  const filtra = campo.chiave === 'kcal' ? filtraKcal : filtraDecimaleItaliano
   return async (valore: string | number) => {
-    const filtrato = filtraDecimaleItaliano(String(valore))
+    const filtrato = filtra(String(valore))
     if (filtrato === valori.value[campo.chiave]) {
       valori.value[campo.chiave] = `${filtrato}${MARCATORE_INVISIBILE}`
       await nextTick()
@@ -213,8 +222,7 @@ function valida(): boolean {
   assegna('categoria', erroreCategoriaAlimento(categoria.value))
   assegna('quantitaG', erroreQuantita(quantitaG.value))
   for (const campo of CAMPI_NUTRIENTI) {
-    const validatore = campo.obbligatorio ? erroreNumeroDecimaleObbligatorio : erroreNumeroDecimale
-    assegna(campo.chiave, validatore(valori.value[campo.chiave]))
+    assegna(campo.chiave, validatoreCampo(campo)(valori.value[campo.chiave]))
   }
   assegna('macro', erroreMacro())
 
@@ -272,7 +280,7 @@ async function onDuplica() {
     categoria.value = copia.categoria
     quantitaG.value = valoreOVuoto(copia.quantitaG)
     valori.value = {
-      kcal: valoreOVuoto(copia.kcal),
+      kcal: kcalPerCampo(copia.kcal),
       proteineG: valoreOVuoto(copia.proteineG),
       grassiG: valoreOVuoto(copia.grassiG),
       carboidratiG: valoreOVuoto(copia.carboidratiG),
@@ -374,7 +382,7 @@ const titolo = computed(() => (modo.value === 'create' ? 'Nuovo alimento' : nome
                     :model-value="valori[campo.chiave]"
                     @update:model-value="onCampoNutrienteInput(campo)($event)"
                     type="text"
-                    inputmode="decimal"
+                    :inputmode="campo.chiave === 'kcal' ? 'numeric' : 'decimal'"
                     :disabled="soloLettura"
                     :aria-invalid="!!errori[campo.chiave]"
                     :aria-describedby="errori[campo.chiave] ? `${campo.id}-errore` : undefined"

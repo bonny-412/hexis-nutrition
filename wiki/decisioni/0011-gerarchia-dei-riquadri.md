@@ -3,7 +3,7 @@ title: 0011 - Gerarchia dei riquadri (protagonista, strumenti, contesto)
 tags: [adr, ui, frontend, layout]
 stato: in-discussione
 creato: 2026-11-26
-aggiornato: 2026-11-26
+aggiornato: 2026-12-21
 fonti: [../log.md]
 ---
 
@@ -39,3 +39,10 @@ La testata petrolio (Dashboard e paziente) resta com'è: è l'identità della pa
 ## Stato
 
 `in-discussione`: provato da Andrea stasera mostrando l'app a Edoardo, l'amico che finanzia il progetto. Se regge, si estende ad Agenda, liste Pazienti/Piani, editor della visita e del piano.
+
+## Misure comuni (2026-12-21)
+
+- **Altezza dei controlli**: 32 px per pulsanti, campi, filtri a pillola e selettori a segmenti, così in una barra sono tutti allineati.
+- **Spazio interno delle card**: 14 px (`p-3.5`) per le barre di strumenti, 20 px (`p-5`) per i contenuti.
+- **Selezione** in tab e selettori: menta con testo petrolio (`--mint`, `--green-d`); il verde pieno è solo dell'azione principale.
+- **Link «Torna a…»**: allineato al bordo del titolo, con 8 px di stacco.

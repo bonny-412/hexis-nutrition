@@ -2,7 +2,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { FocusScope } from 'reka-ui'
-import { Apple, CalendarOff, CalendarPlus, ClipboardPlus, RotateCcw, Search, SearchX, StickyNote, UserPlus, Utensils } from '@lucide/vue'
+import { Apple, CalendarPlus, ClipboardPlus, Lock, RotateCcw, Search, SearchX, StickyNote, UserPlus, Utensils } from '@lucide/vue'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { cerca, type Paziente } from '@/api/pazienti'
@@ -21,7 +21,7 @@ const AZIONI: AzionePalette[] = [
   { id: 'nuovo-paziente', etichetta: 'Nuovo paziente', icona: UserPlus, href: '/pazienti/nuovo' },
   { id: 'nuovo-appuntamento', etichetta: 'Nuovo appuntamento', icona: CalendarPlus, href: '/agenda?nuovo=visita' },
   { id: 'nuovo-promemoria', etichetta: 'Nuovo promemoria', icona: StickyNote, href: '/agenda?nuovo=promemoria' },
-  { id: 'blocca-fascia-oraria', etichetta: 'Aggiungi indisponibilità', icona: CalendarOff, href: '/agenda?nuovo=blocco' },
+  { id: 'blocca-fascia-oraria', etichetta: 'Nuova indisponibilità', icona: Lock, href: '/agenda?nuovo=blocco' },
   { id: 'nuova-visita', etichetta: 'Nuova visita', icona: ClipboardPlus, href: '/pazienti/visite/nuova' },
   { id: 'nuovo-piano-alimentare', etichetta: 'Nuovo piano', alias: 'nuovo piano alimentare', icona: Utensils, href: '/piani-alimentari/nuovo' },
   { id: 'nuovo-alimento', etichetta: 'Nuovo alimento', icona: Apple, href: '/alimenti?azione=nuovo' },
@@ -181,7 +181,7 @@ function vediTuttiRisultati() {
   <Teleport to="body">
     <div
       v-if="aperta"
-      class="fixed inset-0 z-60 flex items-start justify-center bg-black/30 px-4 pt-24 backdrop-blur-[2px]"
+      class="fixed inset-0 z-60 flex items-start justify-center bg-black/10 px-4 pt-24 supports-backdrop-filter:backdrop-blur-xs"
       @click="chiudi"
     >
       <FocusScope

@@ -147,7 +147,7 @@ onMounted(() => {
   <AppShell>
     <!-- Link Torna Indietro -->
     <div>
-      <Button as-child variant="ghost-primary" size="sm" class="group font-semibold">
+      <Button as-child variant="ghost-primary" size="sm" class="group -ml-2.5 font-semibold">
         <router-link to="/pazienti">
           <ArrowLeft aria-hidden="true" class="transition-transform duration-150 motion-safe:group-hover:-translate-x-0.5" />
           Torna alla lista pazienti

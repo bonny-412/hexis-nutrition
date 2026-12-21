@@ -79,10 +79,10 @@ describe('AndamentoChart', () => {
     expect(wrapper.text()).toContain('Peso')
   })
 
-  it('mostra "Nessun dato disponibile" senza punti', () => {
+  it('mostra "Dati non disponibili" senza punti', () => {
     const wrapper = montaConAndamento({ punti: [], ultimo: null, delta: null })
 
-    expect(wrapper.text()).toContain('Nessun dato disponibile')
+    expect(wrapper.text()).toContain('Dati non disponibili')
   })
 
   it('non ripete valore e variazione: stanno nella riga di indicatori della scheda paziente', () => {

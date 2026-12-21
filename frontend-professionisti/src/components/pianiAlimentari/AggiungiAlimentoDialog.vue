@@ -13,6 +13,7 @@ import { formattaNumero } from '@/utils/visita'
 import {
   filtraDecimaleItaliano, numeroItaliano, numeroItalianoOpzionale,
   erroreNomeAlimento, erroreNumeroDecimaleObbligatorio, erroreNumeroDecimale, bloccaTastoNonNumerico,
+  bloccaTastoNonIntero, erroreKcal, filtraKcal,
 } from '@/utils/validators'
 
 const props = defineProps<{ open: boolean }>()
@@ -101,7 +102,7 @@ function aggiungiManuale() {
   const nuoviErrori: Record<string, string | undefined> = {
     nome: erroreNomeAlimento(manualeNome.value),
     grammi: erroreNumeroDecimaleObbligatorio(manualeGrammi.value),
-    kcal: erroreNumeroDecimaleObbligatorio(manualeKcal.value),
+    kcal: erroreKcal(manualeKcal.value),
     proteine: erroreNumeroDecimaleObbligatorio(manualeProteine.value),
     carboidrati: erroreNumeroDecimaleObbligatorio(manualeCarboidrati.value),
     grassi: erroreNumeroDecimaleObbligatorio(manualeGrassi.value),
@@ -199,9 +200,9 @@ function aggiungiManuale() {
           <label class="flex flex-col gap-1">
             <span class="text-[13px] font-medium text-(--fg2)">Kcal</span>
             <Input
-              data-test="manuale-kcal" type="text" inputmode="decimal" placeholder="Es. 372"
-              :model-value="manualeKcal" :aria-invalid="!!errori.kcal" @keydown="bloccaTastoNonNumerico"
-              @update:model-value="(v) => { manualeKcal = filtraDecimaleItaliano(String(v)); errori.kcal = undefined }"
+              data-test="manuale-kcal" type="text" inputmode="numeric" placeholder="Es. 372"
+              :model-value="manualeKcal" :aria-invalid="!!errori.kcal" @keydown="bloccaTastoNonIntero"
+              @update:model-value="(v) => { manualeKcal = filtraKcal(String(v)); errori.kcal = undefined }"
             />
             <span v-if="errori.kcal" class="text-xs font-medium text-(--danger)">{{ errori.kcal }}</span>
           </label>

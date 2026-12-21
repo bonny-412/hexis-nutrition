@@ -14,8 +14,8 @@ export type AzioneAppuntamento =
 <script setup lang="ts">
 import { computed } from 'vue'
 import {
-  CalendarClock,
   CalendarPlus,
+  CalendarX2,
   Check,
   FolderOpen,
   MoreHorizontal,
@@ -24,7 +24,6 @@ import {
   RotateCcw,
   Trash2,
   Video,
-  XCircle,
 } from '@lucide/vue'
 import type { Appuntamento } from '@/api/agenda'
 import { Button } from '@/components/ui/button'
@@ -49,7 +48,7 @@ const eBlocco = computed(() => props.appuntamento.tipo === 'BLOCCO')
 <template>
   <DropdownMenu>
     <DropdownMenuTrigger as-child>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="Azioni appuntamento" title="Azioni" data-test="appuntamento-menu">
+      <Button type="button" variant="ghost" size="icon" aria-label="Azioni appuntamento" title="Azioni" data-test="appuntamento-menu">
         <MoreHorizontal :size="16" />
       </Button>
     </DropdownMenuTrigger>
@@ -59,7 +58,7 @@ const eBlocco = computed(() => props.appuntamento.tipo === 'BLOCCO')
           <Play /> Avvia visita
         </DropdownMenuItem>
         <DropdownMenuItem class="cursor-pointer" data-test="azione-modifica" @click="emit('azione', 'MODIFICA')">
-          <CalendarClock /> Sposta / Modifica
+          <Pencil /> Modifica
         </DropdownMenuItem>
         <DropdownMenuItem v-if="appuntamento.linkVideo" class="cursor-pointer" data-test="azione-apri-video" @click="emit('azione', 'APRI_VIDEO')">
           <Video /> Apri videoconsulto
@@ -71,7 +70,7 @@ const eBlocco = computed(() => props.appuntamento.tipo === 'BLOCCO')
           data-test="azione-annulla"
           @click="emit('azione', 'ANNULLA')"
         >
-          <XCircle /> Annulla visita
+          <CalendarX2 /> Annulla appuntamento
         </DropdownMenuItem>
       </template>
 
@@ -91,7 +90,7 @@ const eBlocco = computed(() => props.appuntamento.tipo === 'BLOCCO')
           <Check /> Segna come fatto
         </DropdownMenuItem>
         <DropdownMenuItem v-else class="cursor-pointer" data-test="azione-da-fare" @click="emit('azione', 'DA_FARE')">
-          <RotateCcw /> Da fare
+          <RotateCcw /> Segna come da fare
         </DropdownMenuItem>
         <DropdownMenuItem class="cursor-pointer" data-test="azione-sposta-domani" @click="emit('azione', 'SPOSTA_DOMANI')">
           <CalendarPlus /> Sposta a domani

@@ -70,7 +70,7 @@ afterEach(() => {
 // Regressione: AlertDialogAction chiude il dialog (v-model:open = false) prima di eseguire il @click.
 // Se la chiusura azzera l'elemento scelto, la conferma non chiama mai il backend.
 describe('AgendaView — conferme', () => {
-  it('conferma l\'eliminazione di una fascia bloccata e chiama il backend con il suo id', async () => {
+  it('conferma l\'eliminazione di un\'indisponibilità e chiama il backend con il suo id', async () => {
     const wrapper = await montaAgenda()
 
     wrapper.getComponent(AgendaGiorno).vm.$emit('azione', blocco, 'ELIMINA')
@@ -87,6 +87,8 @@ describe('AgendaView — conferme', () => {
 
     wrapper.getComponent(AgendaGiorno).vm.$emit('azione', visita, 'ANNULLA')
     await flushPromises()
+    const impegno = document.querySelector('[data-test="annulla-impegno"]')?.textContent
+    expect(impegno).toMatch(/^Mario Rossi, .+ alle 10:00$/)
     clicca('Annulla appuntamento')
     await flushPromises()
 

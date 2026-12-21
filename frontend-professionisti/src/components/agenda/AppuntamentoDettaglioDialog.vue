@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CalendarClock, CalendarPlus, Check, FolderOpen, Pencil, Play, RotateCcw, Trash2, Video, XCircle } from '@lucide/vue'
+import { CalendarPlus, CalendarX2, Check, ChevronDown, FolderOpen, Pencil, Play, RotateCcw, Trash2, Video } from '@lucide/vue'
 import type { Appuntamento } from '@/api/agenda'
 import type { AzioneAppuntamento } from '@/components/agenda/AppuntamentoMenu.vue'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { etichettaTipo, nomePaziente, oraFine, titolo } from '@/utils/agendaStile'
 import { formattaDataBreve } from '@/utils/data'
 
@@ -89,7 +96,7 @@ function esegui(azione: AzioneAppuntamento) {
     <DialogContent class="sm:max-w-lg" data-test="appuntamento-dettaglio-dialog">
       <template v-if="a">
         <DialogHeader class="shrink-0">
-          <!-- Promemoria e fasce bloccate hanno un titolo fisso: il loro testo compare solo nel corpo, non due volte. -->
+          <!-- Promemoria e indisponibilità hanno un titolo fisso: il loro testo compare solo nel corpo, non due volte. -->
           <p v-if="eVisita" class="text-xs font-semibold text-(--fg3)" data-test="dettaglio-tipo">{{ etichettaTipo(a) }}</p>
           <DialogTitle class="font-heading text-xl italic" data-test="dettaglio-titolo">{{ titoloDialog }}</DialogTitle>
           <DialogDescription class="sr-only">Dettaglio dell'impegno selezionato in agenda.</DialogDescription>
@@ -124,21 +131,31 @@ function esegui(azione: AzioneAppuntamento) {
         </dl>
 
         <DialogFooter>
-          <Button v-if="a.pazienteId" type="button" variant="neutral" data-test="dettaglio-apri-cartella" @click="esegui('APRI_CARTELLA')"><FolderOpen /> Apri scheda paziente</Button>
+          <!-- In vista restano le due azioni di tutti i giorni; le altre stanno in "Altro", con quella distruttiva in fondo. -->
+          <DropdownMenu v-if="eProgrammata || ePromemoria">
+            <DropdownMenuTrigger as-child>
+              <Button type="button" variant="neutral" class="mr-auto" data-test="dettaglio-altro">Altro <ChevronDown /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" class="w-56">
+              <DropdownMenuItem v-if="a.pazienteId" class="cursor-pointer" data-test="dettaglio-apri-cartella" @select="esegui('APRI_CARTELLA')"><FolderOpen /> Apri scheda paziente</DropdownMenuItem>
+              <DropdownMenuItem v-if="eProgrammata && a.linkVideo" class="cursor-pointer" data-test="dettaglio-apri-video" @select="esegui('APRI_VIDEO')"><Video /> Apri videoconsulto</DropdownMenuItem>
+              <DropdownMenuItem v-if="ePromemoria" class="cursor-pointer" data-test="dettaglio-sposta-domani" @select="esegui('SPOSTA_DOMANI')"><CalendarPlus /> Sposta a domani</DropdownMenuItem>
+              <DropdownMenuSeparator v-if="a.pazienteId || ePromemoria || a.linkVideo" />
+              <DropdownMenuItem v-if="eProgrammata" variant="destructive" class="cursor-pointer text-(--danger) focus:text-(--danger)" data-test="dettaglio-annulla" @select="esegui('ANNULLA')"><CalendarX2 /> Annulla appuntamento</DropdownMenuItem>
+              <DropdownMenuItem v-else variant="destructive" class="cursor-pointer text-(--danger) focus:text-(--danger)" data-test="dettaglio-elimina" @select="esegui('ELIMINA')"><Trash2 /> Elimina promemoria</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button v-else-if="a.pazienteId" type="button" variant="neutral" data-test="dettaglio-apri-cartella" @click="esegui('APRI_CARTELLA')"><FolderOpen /> Apri scheda paziente</Button>
 
           <template v-if="eProgrammata">
-            <Button type="button" variant="destructive-neutral" data-test="dettaglio-annulla" @click="esegui('ANNULLA')"><XCircle /> Annulla visita</Button>
-            <Button v-if="a.linkVideo" type="button" variant="neutral" data-test="dettaglio-apri-video" @click="esegui('APRI_VIDEO')"><Video /> Apri videoconsulto</Button>
-            <Button type="button" variant="neutral" data-test="dettaglio-modifica" @click="esegui('MODIFICA')"><CalendarClock /> Sposta / Modifica</Button>
+            <Button type="button" variant="neutral" data-test="dettaglio-modifica" @click="esegui('MODIFICA')"><Pencil /> Modifica</Button>
             <Button type="button" data-test="dettaglio-avvia-visita" @click="esegui('AVVIA_VISITA')"><Play /> Avvia visita</Button>
           </template>
 
           <template v-else-if="ePromemoria">
-            <Button type="button" variant="destructive-neutral" data-test="dettaglio-elimina" @click="esegui('ELIMINA')"><Trash2 /> Elimina</Button>
-            <Button type="button" variant="neutral" data-test="dettaglio-sposta-domani" @click="esegui('SPOSTA_DOMANI')"><CalendarPlus /> Sposta a domani</Button>
             <Button type="button" variant="neutral" data-test="dettaglio-modifica" @click="esegui('MODIFICA')"><Pencil /> Modifica</Button>
             <Button v-if="!a.fatto" type="button" data-test="dettaglio-fatto" @click="esegui('FATTO')"><Check /> Segna come fatto</Button>
-            <Button v-else type="button" data-test="dettaglio-da-fare" @click="esegui('DA_FARE')"><RotateCcw /> Da fare</Button>
+            <Button v-else type="button" data-test="dettaglio-da-fare" @click="esegui('DA_FARE')"><RotateCcw /> Segna come da fare</Button>
           </template>
 
           <template v-else-if="eBlocco">

@@ -42,7 +42,7 @@ export const buttonVariants = cva(
         'icon-xs': 'size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*=size-])]:size-3',
         'icon-sm': 'size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg',
         'icon-lg': 'size-9',
-        'chip': 'h-auto gap-1.5 px-3 py-1.5',
+        'chip': 'h-8 gap-1.5 px-3',
       },
     },
     defaultVariants: {

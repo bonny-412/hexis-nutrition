@@ -95,7 +95,7 @@ const lineaAdessoPx = computed(() =>
 )
 
 function testoEvento(a: Appuntamento): string {
-  if (a.tipo === 'BLOCCO') return `${titolo(a)} · ${orarioBlocco(a)} · Bloccato`
+  if (a.tipo === 'BLOCCO') return `${a.testo ? `${a.testo} · ` : ''}${orarioBlocco(a)} · Indisponibilità`
   const base = `${a.oraInizio ?? ''} ${titolo(a)} · ${etichettaTipo(a)}`
   const paz = a.tipo === 'PROMEMORIA' ? nomePaziente(a) : ''
   return paz ? `${base} · ${paz}` : base

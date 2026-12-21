@@ -50,7 +50,7 @@ Le invarianti che l'API già controlla valgono anche per le scritture dirette ne
 
 - `alimenti`: `quantita_g > 0` (`chk_alimenti_quantita_positiva`); kcal, macronutrienti e micronutrienti `>= 0`. La somma dei macronutrienti entro la quantità (bug 02) **non** è un vincolo DB: alcuni alimenti BDA (zucchero, zucchero a velo, zucchero di canna, meringa) arrivano a 104,9 g su 100 g, perché la BDA esprime i carboidrati in monosaccaridi. Il controllo sta solo nell'API, sugli alimenti personalizzati.
 - `visite`: `peso_kg > 0`, `altezza_cm > 0`.
-- `piani_alimentari`: `data_fine >= data_inizio` se presente (`chk_piani_alimentari_intervallo`), `obiettivo_kcal > 0` se presente.
+- `piani_alimentari`: `data_fine >= data_inizio` se presente (`chk_piani_alimentari_intervallo`), `obiettivo_kcal > 0` se presente. Dal 2026-12-21 l'interfaccia mostra e accetta solo **kcal intere** (piani e alimenti); la colonna resta `NUMERIC(7,2)`.
 - `piano_alimento_righe`: `grammi > 0`, valori nutrizionali `>= 0`. `piano_giorno_macro_target`: target `>= 0`.
 - `appuntamenti`: `durata_minuti` tra 5 e 480 se presente; un `BLOCCO` ha sempre `data_fine >= data` e, se non è a giornate intere, orari presenti con la fine dopo l'inizio (`chk_appuntamenti_intervallo_blocco`).
 

@@ -59,7 +59,7 @@ const celle = computed(() => {
             type="button"
             class="flex size-6 flex-none cursor-pointer items-center justify-center rounded-full text-xs font-bold focus-visible:outline-2 focus-visible:outline-(--green)"
             :class="c.eOggi ? 'bg-(--green) text-(--on-green)' : 'text-(--fg)'"
-            :aria-label="`Apri il giorno ${c.iso}${c.festa ? `, ${c.festa}` : ''}${c.visite ? `, ${c.visite} ${c.visite === 1 ? 'visita' : 'visite'}` : ''}${c.promemoria ? `, ${c.promemoria} promemoria da fare` : ''}${c.blocchi ? `, ${c.blocchi} ${c.blocchi === 1 ? 'fascia bloccata' : 'fasce bloccate'}` : ''}`"
+            :aria-label="`Apri il giorno ${c.iso}${c.festa ? `, ${c.festa}` : ''}${c.visite ? `, ${c.visite} ${c.visite === 1 ? 'visita' : 'visite'}` : ''}${c.promemoria ? `, ${c.promemoria} promemoria da fare` : ''}${c.blocchi ? `, ${c.blocchi} indisponibilità` : ''}`"
             :data-test="`mese-giorno-${c.iso}`"
           >
             {{ c.numero }}

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { erroreDataFinePiano, erroreDataInizioPiano, erroreGrammiPorzione, erroreObiettivoKcal } from './validators'
+import {
+  bloccaTastoNonIntero, erroreDataFinePiano, erroreDataInizioPiano, erroreGrammiPorzione, erroreKcal, erroreObiettivoKcal,
+  filtraKcal, kcalPerCampo,
+} from './validators'
 
 // Regressioni del collaudo del 27/11/2026, gruppo 5.
 describe('validatori del piano', () => {
@@ -26,5 +29,38 @@ describe('validatori del piano', () => {
     expect(erroreGrammiPorzione('0,0')).toBe('La quantità deve essere maggiore di 0 g.')
     expect(erroreGrammiPorzione('')).toBe('Inserisci la quantità.')
     expect(erroreGrammiPorzione('62,5')).toBeUndefined()
+  })
+})
+
+describe('kcal intere', () => {
+  it('un valore incollato con i decimali perde i decimali, non unisce le cifre', () => {
+    expect(filtraKcal('350,5')).toBe('350')
+    expect(filtraKcal('2287.66')).toBe('2287')
+    expect(filtraKcal('2.287')).toBe('2287')
+    expect(filtraKcal('2.287,66')).toBe('2287')
+    expect(filtraKcal('12345')).toBe('1234')
+    expect(filtraKcal('abc')).toBe('')
+  })
+
+  it('i valori salvati con i decimali si arrotondano nel campo', () => {
+    expect(kcalPerCampo(2287.66)).toBe('2288')
+    expect(kcalPerCampo(0)).toBe('0')
+    expect(kcalPerCampo(null)).toBe('')
+  })
+
+  it('un decimale non è valido', () => {
+    expect(erroreKcal('350,5')).toBe('Inserisci un numero intero (es. 350).')
+    expect(erroreObiettivoKcal('2287,66')).toBe('Inserisci un numero intero (es. 350).')
+    expect(erroreKcal('0')).toBeUndefined()
+  })
+
+  it('virgola e punto non si possono digitare, le cifre e le scorciatoie sì', () => {
+    const premi = (key: string, extra = {}) => {
+      const evento = new KeyboardEvent('keydown', { key, cancelable: true, ...extra })
+      bloccaTastoNonIntero(evento)
+      return evento.defaultPrevented
+    }
+    expect([premi(','), premi('.'), premi('a')]).toEqual([true, true, true])
+    expect([premi('5'), premi('Backspace'), premi('v', { ctrlKey: true })]).toEqual([false, false, false])
   })
 })

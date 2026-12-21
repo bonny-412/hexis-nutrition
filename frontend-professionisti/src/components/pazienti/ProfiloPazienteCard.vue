@@ -81,7 +81,7 @@ const testi = computed(() => [
 </script>
 
 <template>
-  <aside class="rounded-2xl border border-(--bd) bg-(--surf) p-6" data-test="card-profilo">
+  <aside class="rounded-2xl border border-(--bd) bg-(--surf) p-5" data-test="card-profilo">
     <div class="mb-5 flex items-start justify-between gap-3">
       <div>
         <h3 class="font-heading text-lg italic text-(--fg)">Profilo</h3>

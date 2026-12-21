@@ -44,6 +44,8 @@ import {
   type TipoAppuntamento,
 } from '@/api/agenda'
 import { useNotificheStore } from '@/stores/notifiche'
+import { nomePaziente, titolo } from '@/utils/agendaStile'
+import { giornoPerEsteso } from '@/utils/data'
 import { aggiungiGiorni, intervalloVisibile, oggiIso, type FiltroAgenda, type VistaAgenda } from '@/utils/agenda'
 
 const router = useRouter()
@@ -340,6 +342,17 @@ function etichettaConflitto(c: Appuntamento): string {
   return c.oraInizio ? `${c.oraInizio} · ${descrizione}` : descrizione
 }
 
+/** "Anna Ferri, lunedì 21 dicembre alle 09:00": chi conferma deve sapere quale impegno sta togliendo. */
+function descrizioneImpegno(a: Appuntamento): string {
+  const nome = a.tipo === 'BLOCCO' || a.tipo === 'PROMEMORIA' ? a.testo : nomePaziente(a)
+  const piuGiorni = a.dataFine !== null && a.dataFine !== a.data
+  const quando = piuGiorni
+    ? `da ${giornoPerEsteso(a.data)} a ${giornoPerEsteso(a.dataFine!)}`
+    : `${giornoPerEsteso(a.data)}${a.oraInizio && !a.giornataIntera ? ` alle ${a.oraInizio}` : ''}`
+  const testo = `${nome || titolo(a)}, ${quando}`
+  return testo.charAt(0).toUpperCase() + testo.slice(1)
+}
+
 function titoloEliminazione(a: Appuntamento | null): string {
   return a?.tipo === 'PROMEMORIA' ? 'Eliminare il promemoria?' : "Eliminare l'indisponibilità?"
 }
@@ -350,7 +363,7 @@ function titoloEliminazione(a: Appuntamento | null): string {
     <div class="mb-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h1 class="font-heading text-3xl italic text-(--fg)">Agenda</h1>
-        <p class="mt-1 text-sm text-(--fg3)">Visite, videoconsulti, promemoria e fasce bloccate dello studio.</p>
+        <p class="mt-1 text-sm text-(--fg3)">Visite, videoconsulti, promemoria e indisponibilità dello studio.</p>
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
@@ -361,7 +374,7 @@ function titoloEliminazione(a: Appuntamento | null): string {
         <DropdownMenuContent align="end" class="w-52">
           <DropdownMenuItem class="cursor-pointer" data-test="aggiungi-appuntamento" @select="apriCreazione('VISITA_STUDIO')"><CalendarPlus /> Nuovo appuntamento</DropdownMenuItem>
           <DropdownMenuItem class="cursor-pointer" data-test="aggiungi-promemoria" @select="apriCreazione('PROMEMORIA')"><StickyNote /> Nuovo promemoria</DropdownMenuItem>
-          <DropdownMenuItem class="cursor-pointer" data-test="aggiungi-blocco" @select="apriCreazione('BLOCCO')"><Lock /> Aggiungi indisponibilità</DropdownMenuItem>
+          <DropdownMenuItem class="cursor-pointer" data-test="aggiungi-blocco" @select="apriCreazione('BLOCCO')"><Lock /> Nuova indisponibilità</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -444,7 +457,10 @@ function titoloEliminazione(a: Appuntamento | null): string {
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Annullare l'appuntamento?</AlertDialogTitle>
-          <AlertDialogDescription>L'appuntamento resterà in agenda come annullato e non occuperà più la fascia oraria.</AlertDialogDescription>
+          <AlertDialogDescription>
+            <span v-if="daAnnullare" class="block font-medium text-(--fg)" data-test="annulla-impegno">{{ descrizioneImpegno(daAnnullare) }}</span>
+            <span class="mt-1 block">Resterà in agenda come annullato e l'orario tornerà libero.</span>
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel variant="neutral"><ArrowLeft /> Indietro</AlertDialogCancel>
@@ -460,7 +476,10 @@ function titoloEliminazione(a: Appuntamento | null): string {
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{{ titoloEliminazione(daEliminare) }}</AlertDialogTitle>
-          <AlertDialogDescription>L'operazione non è reversibile.</AlertDialogDescription>
+          <AlertDialogDescription>
+            <span v-if="daEliminare" class="block font-medium text-(--fg)" data-test="elimina-impegno">{{ descrizioneImpegno(daEliminare) }}</span>
+            <span class="mt-1 block">L'operazione non è reversibile.</span>
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel variant="neutral"><X /> Annulla</AlertDialogCancel>
