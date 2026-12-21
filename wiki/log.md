@@ -1369,3 +1369,23 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 
 - 2FA: "Riconfigura" con l'obbligo (disattivazione con codice di recupero, chiude le altre sessioni, token nuovo, poi `/configura-accesso`), revisionato e corretto. Ricerche LIKE con `%` e `_` alla lettera (`TestoLike`) e test. Audit di sicurezza completo segnato in [domande-aperte](domande-aperte.md). Backend 446/446, vitest 502/502. Tutto in staging sulla cartella principale.
 - Google Calendar, collegamento sicuro (worktree `vigilant-matsumoto-faac92`): completati con revisione i Task 2, 3, 4a, 4b (Opus sui task di sicurezza). Rulings: con un collegamento senza `sub`, email diversa e nessun evento → "altro account"; errori temporanei durante la verifica dell'identità → "errore". Si riparte dal Task 5 (vedi [stato](stato.md)).
+
+## [2026-12-21] handoff | Google Calendar collegamento sicuro: Task 5–9 completi
+
+- Worktree `vigilant-matsumoto-faac92`: Task 5 (sospensione al reset, `conferma-account`), 6 (recupero `sub`, duplicati, revoca solo se sicura), 7 (pulizia dei dettagli, `PATCH /google-calendar`), 8 (frontend), 9 (wiki del worktree). Revisione per task, Opus su 5–7; correzioni minori fatte (attesa reale sul `FOR SHARE` provata da un test, `syncToken` e pulizia con aggiornamenti condizionati, nel dubbio niente revoca, professionisti in errore esclusi dal lotto).
+- Deciso: `PATCH` nei metodi CORS. Backend 450/450, vitest 407/407, vue-tsc pulito. Nessun commit.
+- Restano V1/V2 con Andrea, prova end-to-end, revisione finale, integrazione con master. Dettagli in [stato](stato.md#prossimo-passo-consigliato).
+
+## [2026-12-21] query | Google Calendar: verifiche V1 e V2 con l'account di prova
+
+- V1: il rinnovo del token restituisce un `id_token` con `sub`; `recuperaSub` usa solo quella strada (UserInfo tolto). Backend 447/447 nel worktree.
+- V2: la revoca del token nuovo invalida anche il vecchio (`invalid_grant`): la regola di revoca prudente del collegamento sicuro è necessaria. Token di prova revocati. Restano prova end-to-end, revisione finale e integrazione con master.
+
+## [2026-12-21] query | Google Calendar: prova end-to-end del collegamento sicuro
+
+- Con l'account di prova e il backend del worktree su `hexis_prova_google`: collegamento, pulizia dei dettagli («Visita – Mario Rossi» → «Visita», stesso evento), sospensione al reset e riattivazione, avvisi, tema scuro a 375 px, scollegamento. Tutto riuscito; tre osservazioni minori in [stato](stato.md#prossimo-passo-consigliato). Restano revisione finale e integrazione con master.
+
+## [2026-12-21] handoff | Google Calendar collegamento sicuro: fine sessione
+
+- Fatti oggi nel worktree `vigilant-matsumoto-faac92`: Task 5–9 con revisione, V1/V2 con l'account di prova (strada `id_token`, revoca che spegne tutta l'autorizzazione), prova end-to-end con Google vero, correzione delle tre osservazioni (rilettura con invii in corso, niente pulsanti durante lo scollegamento, logout e toast dopo il reset). Backend 447/447, vitest 408/408, vue-tsc pulito. Nessun commit.
+- Prossima sessione: rifare nel browser il controllo della riga «in invio» dopo la riattivazione (serve il consenso di Andrea), revisione finale su Opus, integrazione con master. Dettagli in [stato](stato.md#prossimo-passo-consigliato).
