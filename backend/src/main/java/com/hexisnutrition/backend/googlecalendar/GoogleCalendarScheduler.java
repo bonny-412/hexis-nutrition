@@ -2,6 +2,8 @@ package com.hexisnutrition.backend.googlecalendar;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -21,23 +23,29 @@ public class GoogleCalendarScheduler {
     private final GoogleCalendarProperties properties;
     private final GoogleInvio invio;
     private final GoogleLettura lettura;
+    private final GooglePuliziaDettagli puliziaDettagli;
     private final GoogleCollegamentoRepository collegamentoRepository;
     private final GoogleCollegamentoService collegamentoService;
     private final GoogleRichiestaCollegamentoRepository richiestaRepository;
     private final GoogleAvvisoRepository avvisoRepository;
+    private final GoogleRecuperoSub recuperoSub;
     private final TransactionTemplate tx;
 
     public GoogleCalendarScheduler(GoogleCalendarProperties properties, GoogleInvio invio,
                                    GoogleLettura lettura,
+                                   GooglePuliziaDettagli puliziaDettagli,
                                    GoogleCollegamentoRepository collegamentoRepository,
                                    GoogleCollegamentoService collegamentoService,
                                    GoogleRichiestaCollegamentoRepository richiestaRepository,
                                    GoogleAvvisoRepository avvisoRepository,
+                                   GoogleRecuperoSub recuperoSub,
                                    PlatformTransactionManager transactionManager) {
         this.avvisoRepository = avvisoRepository;
+        this.recuperoSub = recuperoSub;
         this.properties = properties;
         this.invio = invio;
         this.lettura = lettura;
+        this.puliziaDettagli = puliziaDettagli;
         this.collegamentoRepository = collegamentoRepository;
         this.collegamentoService = collegamentoService;
         this.richiestaRepository = richiestaRepository;
@@ -50,9 +58,27 @@ public class GoogleCalendarScheduler {
             return;
         }
         try {
+            lettura.leggiDovute();
+        } catch (RuntimeException e) {
+            log.error("Lettura dopo la riattivazione di Google Calendar fallita", e);
+        }
+        try {
             invio.inviaLotto();
         } catch (RuntimeException e) {
             log.error("Invio verso Google Calendar fallito", e);
+        }
+    }
+
+    /** Riscrive su Google, a lotti, gli eventi inviati con un livello di dettaglio diverso da quello impostato. */
+    @Scheduled(fixedDelay = 10_000)
+    public void pulisciDettagli() {
+        if (!properties.attiva()) {
+            return;
+        }
+        try {
+            puliziaDettagli.pulisciLotto();
+        } catch (RuntimeException e) {
+            log.error("Pulizia dei dettagli su Google Calendar fallita", e);
         }
     }
 
@@ -105,6 +131,24 @@ public class GoogleCalendarScheduler {
             tx.executeWithoutResult(s -> avvisoRepository.eliminaLettiPrimaDi(Instant.now().minus(30, ChronoUnit.DAYS)));
         } catch (RuntimeException e) {
             log.error("Pulizia degli avvisi Google letti fallita", e);
+        }
+    }
+
+    /**
+     * Recupero dei {@code sub} preesistenti: una volta all'avvio e poi ogni ora, ma solo finché c'è qualcosa da fare.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    @Scheduled(cron = "0 35 * * * *")
+    public void recuperaSub() {
+        if (!properties.attiva()) {
+            return;
+        }
+        try {
+            if (recuperoSub.daFare()) {
+                recuperoSub.recuperaTutti();
+            }
+        } catch (RuntimeException e) {
+            log.error("Recupero dei sub Google fallito", e);
         }
     }
 }

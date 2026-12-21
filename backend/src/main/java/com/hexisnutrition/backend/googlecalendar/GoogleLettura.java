@@ -12,6 +12,7 @@ import com.hexisnutrition.backend.pazienti.PazienteRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -22,7 +23,9 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Legge da Google le modifiche incrementali del calendario di un professionista e applica all'agenda gli
@@ -40,6 +43,7 @@ public class GoogleLettura {
     private static final int LUNGHEZZA_MASSIMA_ETICHETTA = 60;
 
     private final GoogleCollegamentoRepository collegamentoRepository;
+    private final JdbcTemplate jdbc;
     private final GoogleEventoRepository eventoRepository;
     private final GoogleAvvisoRepository avvisoRepository;
     private final AppuntamentoRepository appuntamentoRepository;
@@ -51,8 +55,10 @@ public class GoogleLettura {
     private final GoogleCalendarAllineamento allineamento;
     private final String urlFrontend;
     private final TransactionTemplate tx;
+    private final Set<UUID> inCorso = ConcurrentHashMap.newKeySet();
 
     public GoogleLettura(GoogleCollegamentoRepository collegamentoRepository,
+                         JdbcTemplate jdbc,
                          GoogleEventoRepository eventoRepository,
                          GoogleAvvisoRepository avvisoRepository,
                          AppuntamentoRepository appuntamentoRepository,
@@ -65,6 +71,7 @@ public class GoogleLettura {
                          PlatformTransactionManager transactionManager,
                          @Value("${app.frontend-professionisti.url}") String urlFrontend) {
         this.collegamentoRepository = collegamentoRepository;
+        this.jdbc = jdbc;
         this.eventoRepository = eventoRepository;
         this.avvisoRepository = avvisoRepository;
         this.appuntamentoRepository = appuntamentoRepository;
@@ -79,15 +86,45 @@ public class GoogleLettura {
     }
 
     /** Token in chiaro e sync token salvato, letti in una transazione breve. */
-    private record Partenza(String refreshToken, String syncToken) {
+    private record Partenza(String refreshToken, String syncToken, boolean dovuta) {
     }
 
+    /**
+     * Collegamenti riattivati: si legge subito, senza aspettare il giro dei due minuti, perché finché non si è letto
+     * non si invia. Se Google non risponde si riprova al giro dopo; un errore imprevisto non deve invece fermare
+     * l'invio per sempre.
+     */
+    public void leggiDovute() {
+        for (UUID professionistaId : collegamentoRepository.conLetturaDovuta()) {
+            try {
+                leggi(professionistaId);
+            } catch (RuntimeException e) {
+                log.error("Lettura dopo la riattivazione non riuscita per il professionista {}: l'invio riprende comunque",
+                        professionistaId, e);
+                tx.executeWithoutResult(s -> collegamentoRepository.letturaFatta(professionistaId));
+            }
+        }
+    }
+
+    /** Una sola lettura alla volta per professionista: il giro periodico e quello dopo una riattivazione si incrociano. */
     public void leggi(UUID professionistaId) {
+        if (!inCorso.add(professionistaId)) {
+            return;
+        }
+        try {
+            leggiUno(professionistaId);
+        } finally {
+            inCorso.remove(professionistaId);
+        }
+    }
+
+    private void leggiUno(UUID professionistaId) {
         Partenza partenza;
         try {
             partenza = tx.execute(s -> collegamentoRepository.findById(professionistaId)
                     .filter(c -> c.getStato() == StatoCollegamento.ATTIVO && c.getRefreshTokenCifrato() != null)
-                    .map(c -> new Partenza(cifratura.decifra(c.getRefreshTokenCifrato()), c.getSyncToken()))
+                    .map(c -> new Partenza(cifratura.decifra(c.getRefreshTokenCifrato()), c.getSyncToken(),
+                            c.isLetturaDovuta()))
                     .orElse(null));
         } catch (TokenIllegibileException e) {
             log.error("Token Google illeggibile per il professionista {}: collegamento da rifare", professionistaId, e);
@@ -124,6 +161,32 @@ public class GoogleLettura {
             return;
         }
 
+        try {
+            elaboraEventi(professionistaId, modifiche);
+        } catch (CollegamentoNonAttivoException e) {
+            // Sospeso (o scollegato) durante la lettura: gli eventi non applicati si rileggono alla riattivazione,
+            // quindi il sync token resta quello vecchio.
+            log.info("Lettura interrotta per il professionista {}: collegamento non più attivo", professionistaId);
+            return;
+        }
+
+        String nuovoToken = modifiche.nextSyncToken();
+        boolean dovuta = partenza.dovuta();
+        // Aggiornamento condizionato allo stato: un reset che conferma nel frattempo non puo' perdere contro questa scrittura.
+        tx.executeWithoutResult(s -> {
+            if (nuovoToken != null) {
+                collegamentoRepository.salvaLetturaConToken(professionistaId, nuovoToken, Instant.now());
+            } else {
+                collegamentoRepository.salvaLetturaSenzaToken(professionistaId, Instant.now());
+            }
+            // Solo se era dovuta già in partenza: una lettura iniziata prima della riattivazione non basta.
+            if (dovuta) {
+                collegamentoRepository.letturaFatta(professionistaId);
+            }
+        });
+    }
+
+    private void elaboraEventi(UUID professionistaId, ModificheGoogle modifiche) {
         for (EventoGoogle evento : modifiche.eventi()) {
             // Di un evento cancellato Google garantisce solo l'id: niente proprietà estese, quindi niente id Hexis.
             // Lo si riconosce dalla riga di google_eventi, cercata per id evento e professionista.
@@ -132,6 +195,8 @@ public class GoogleLettura {
             }
             try {
                 tx.executeWithoutResult(s -> elaboraEvento(professionistaId, evento));
+            } catch (CollegamentoNonAttivoException e) {
+                throw e;
             } catch (RuntimeException e) {
                 // Il token viene salvato comunque: l'evento altrimenti verrebbe riletto all'infinito.
                 log.error("Elaborazione dell'evento Google {} non riuscita", evento.id(), e);
@@ -139,14 +204,6 @@ public class GoogleLettura {
             }
         }
 
-        String nuovoToken = modifiche.nextSyncToken();
-        tx.executeWithoutResult(s -> collegamentoRepository.findById(professionistaId).ifPresent(c -> {
-            if (nuovoToken != null) {
-                c.setSyncToken(nuovoToken);
-            }
-            c.setUltimaLettura(Instant.now());
-            collegamentoRepository.save(c);
-        }));
     }
 
     /** Dopo un evento non elaborabile Hexis riscrive su Google il proprio stato, così i due lati tornano coerenti. */
@@ -174,6 +231,12 @@ public class GoogleLettura {
         // Lock di agenda per primo: la riga e l'appuntamento si leggono solo dopo, così non sono mai obsoleti
         // rispetto a una modifica di Hexis che teneva il lock (e ha già segnato la riga).
         appuntamentoRepository.bloccaAgenda("agenda:" + professionistaId);
+        // Il reset della password aspetta questa applicazione (FOR SHARE); quelle successive vedono SOSPESO.
+        List<String> stati = jdbc.queryForList(
+                "SELECT stato FROM google_collegamenti WHERE professionista_id = ? FOR SHARE", String.class, professionistaId);
+        if (stati.isEmpty() || !StatoCollegamento.ATTIVO.name().equals(stati.get(0))) {
+            throw new CollegamentoNonAttivoException();
+        }
         GoogleEvento riga = eventoRepository
                 .findByProfessionistaIdAndEventoGoogleId(professionistaId, evento.id()).orElse(null);
         if (riga == null || !stessoAppuntamento(riga, evento)) {
@@ -194,8 +257,8 @@ public class GoogleLettura {
         }
         Paziente paziente = app.getPazienteId() == null ? null
                 : pazienteRepository.findById(app.getPazienteId()).orElse(null);
-        // (b) stesso orario di quello che Hexis manderebbe: solo l'etag è cambiato.
-        EventoGoogle atteso = conversione.versoGoogle(app, paziente, urlFrontend);
+        // (b) stesso orario di quello che Hexis manderebbe (il livello di dettaglio non conta): solo l'etag è cambiato.
+        EventoGoogle atteso = conversione.versoGoogle(app, paziente, urlFrontend, DettagliGoogle.RIDOTTI);
         if (conversione.stessoOrario(evento, atteso)) {
             memorizza(riga, evento);
             return;
@@ -226,7 +289,7 @@ public class GoogleLettura {
                 memorizza(riga, evento);
                 // Hexis può tenere solo una parte della modifica (un promemoria dura sempre 15 minuti): se l'evento
                 // su Google resta diverso da quello che Hexis manderebbe, il job di invio lo riscrive.
-                if (!conversione.stessoOrario(evento, conversione.versoGoogle(app, paziente, urlFrontend))) {
+                if (!conversione.stessoOrario(evento, conversione.versoGoogle(app, paziente, urlFrontend, DettagliGoogle.RIDOTTI))) {
                     allineamento.segna(professionistaId, app.getId());
                 }
                 if (applicata.sovrapposta()) {

@@ -1370,6 +1370,13 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 - 2FA: "Riconfigura" con l'obbligo (disattivazione con codice di recupero, chiude le altre sessioni, token nuovo, poi `/configura-accesso`), revisionato e corretto. Ricerche LIKE con `%` e `_` alla lettera (`TestoLike`) e test. Audit di sicurezza completo segnato in [domande-aperte](domande-aperte.md). Backend 446/446, vitest 502/502. Tutto in staging sulla cartella principale.
 - Google Calendar, collegamento sicuro (worktree `vigilant-matsumoto-faac92`): completati con revisione i Task 2, 3, 4a, 4b (Opus sui task di sicurezza). Rulings: con un collegamento senza `sub`, email diversa e nessun evento → "altro account"; errori temporanei durante la verifica dell'identità → "errore". Si riparte dal Task 5 (vedi [stato](stato.md)).
 
+## [2026-12-21] ingest | Google Calendar: collegamento sicuro e dettagli ridotti
+
+- Fonte: [spec del 2026-12-12](../docs/superpowers/specs/2026-12-12-google-calendar-collegamento-sicuro-design.md), realizzata nei task 1-8 (backend e frontend, V43).
+- Aggiornate: [moduli/google-calendar](moduli/google-calendar.md) (sezioni nuove: collegamento in due tempi, sospensione, identità per `sub`, dettagli su Google, "Da fare prima di chiudere"; stato `SOSPESO`), [api-contracts](api-contracts.md) (`/collega` con `legame`, nuovi `/conferma`, `/conferma-account`, `PATCH /google-calendar`, `/ritorno` che registra soltanto, nuovi campi dello stato), [modello-dati](modello-dati.md) (colonne V43), [decisioni/0013](decisioni/0013-google-calendar.md) (nota datata: nome completo nel titolo e identità per email superati).
+- **Contraddizione corretta**: la riga "nel titolo il nome completo" della 0013 e della pagina modulo è obsoleta come predefinito, con rimando alla spec. La spec del 2026-12-10 ha in cima una nota "parzialmente superata".
+- Aperto: V1 e V2 con un account Google vero (le fa Andrea), prova end-to-end, revisione finale dell'intero branch, integrazione con master dopo il lavoro sui due fattori (V42). Niente committato.
+
 ## [2026-12-21] handoff | Google Calendar collegamento sicuro: Task 5–9 completi
 
 - Worktree `vigilant-matsumoto-faac92`: Task 5 (sospensione al reset, `conferma-account`), 6 (recupero `sub`, duplicati, revoca solo se sicura), 7 (pulizia dei dettagli, `PATCH /google-calendar`), 8 (frontend), 9 (wiki del worktree). Revisione per task, Opus su 5–7; correzioni minori fatte (attesa reale sul `FOR SHARE` provata da un test, `syncToken` e pulizia con aggiornamenti condizionati, nel dubbio niente revoca, professionisti in errore esclusi dal lotto).
@@ -1389,3 +1396,21 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 
 - Fatti oggi nel worktree `vigilant-matsumoto-faac92`: Task 5–9 con revisione, V1/V2 con l'account di prova (strada `id_token`, revoca che spegne tutta l'autorizzazione), prova end-to-end con Google vero, correzione delle tre osservazioni (rilettura con invii in corso, niente pulsanti durante lo scollegamento, logout e toast dopo il reset). Backend 447/447, vitest 408/408, vue-tsc pulito. Nessun commit.
 - Prossima sessione: rifare nel browser il controllo della riga «in invio» dopo la riattivazione (serve il consenso di Andrea), revisione finale su Opus, integrazione con master. Dettagli in [stato](stato.md#prossimo-passo-consigliato).
+
+## [2026-12-21] query | Google Calendar: la riga «in invio» sparisce da sola
+
+- Provata nel browser con Google vero la correzione rimasta scoperta: 10 s dopo «Conferma e riattiva» la riga sparisce senza ricaricare la pagina. Account di prova scollegato, ambiente smontato. Restano revisione finale e integrazione con master (vedi [stato](stato.md#prossimo-passo-consigliato)).
+
+## [2026-12-21] ingest | Da fare: gestione e controllo dei log online
+
+- Richiesta di Andrea in chat: capire come gestire i log online e come controllarli. Ampliata la voce sui log già presente in [domande-aperte](domande-aperte.md#da-fare-per-la-messa-online-da-discutere-2026-11-27). Nulla di deciso.
+
+## [2026-12-21] query | Google Calendar: revisione finale del collegamento sicuro
+
+- Revisione dell'intero lavoro su Opus: 0 critici, 2 importanti, 10 minori. Corretti i 2 importanti (riprodotti prima con un test) e 8 minori, nel worktree. Backend 451/451, vitest 413/413, vue-tsc pulito. Nessun commit.
+- Decise da Andrea e fatte le ultime due: segreto monouso nel ritorno da Google e lettura prima del primo invio dopo la riattivazione (backend 454/454, vitest 414/414). Resta l'integrazione con master (vedi [stato](stato.md#prossimo-passo-consigliato)).
+
+## [2026-12-21] handoff | Google Calendar collegamento sicuro integrato con il 2FA
+
+- Portata nella cartella principale la sola differenza del worktree e unita al 2FA; V43 dopo V42. Backend 550/550, vitest 522/522, vue-tsc pulito. In staging, nessun commit.
+- Nuova pagina [prove-a-mano](prove-a-mano.md) con 18 prove per Google Calendar e 2FA. Vedi [stato](stato.md#prossimo-passo-consigliato).

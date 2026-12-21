@@ -2,6 +2,11 @@ package com.hexisnutrition.backend.googlecalendar;
 
 import com.google.api.client.auth.oauth2.TokenResponseException;
 import com.google.api.client.googleapis.auth.oauth2.GoogleAuthorizationCodeTokenRequest;
+import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
+import com.google.api.client.googleapis.auth.oauth2.GoogleRefreshTokenRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import java.util.Optional;
 import com.google.api.client.googleapis.auth.oauth2.GoogleTokenResponse;
 import com.google.api.client.googleapis.json.GoogleJsonResponseException;
 import com.google.api.client.http.HttpRequestFactory;
@@ -54,6 +59,7 @@ public class GoogleCalendarClientImpl implements GoogleCalendarClient {
     private static final String NOME_APP = "Hexis";
     private static final String CHIAVE_ID = "hexisAppuntamentoId";
     private static final String URL_REVOCA = "https://oauth2.googleapis.com/revoke";
+    private static final Logger LOG = LoggerFactory.getLogger(GoogleCalendarClientImpl.class);
     private static final int TIMEOUT_MS = 20_000;
     private static final int PAGINA = 250;
 
@@ -85,10 +91,40 @@ public class GoogleCalendarClientImpl implements GoogleCalendarClient {
                 throw new IllegalStateException("Google non ha restituito un refresh token");
             }
             // Senza id_token (non dovrebbe succedere con lo scope "openid") l'email resta nulla: il chiamante revoca.
-            String email = risposta.getIdToken() == null ? null : risposta.parseIdToken().getPayload().getEmail();
-            return new RisultatoCollegamento(risposta.getRefreshToken(), email, risposta.getScope());
+            String email = null;
+            String sub = null;
+            if (risposta.getIdToken() != null) {
+                GoogleIdToken.Payload payload = risposta.parseIdToken().getPayload();
+                email = payload.getEmail();
+                sub = payload.getSubject();
+            }
+            return new RisultatoCollegamento(risposta.getRefreshToken(), email, risposta.getScope(), sub);
         } catch (IOException e) {
             throw traduci(null, e);
+        }
+    }
+
+    @Override
+    public Optional<String> recuperaSub(String refreshToken) {
+        try {
+            GoogleRefreshTokenRequest richiesta = new GoogleRefreshTokenRequest(transport, json, refreshToken,
+                    proprieta.clientId(), proprieta.clientSecret());
+            richiesta.setRequestInitializer(request -> {
+                request.setConnectTimeout(TIMEOUT_MS);
+                request.setReadTimeout(TIMEOUT_MS);
+            });
+            GoogleTokenResponse risposta = richiesta.execute();
+            if (risposta.getIdToken() != null) {
+                String sub = risposta.parseIdToken().getPayload().getSubject();
+                if (sub != null) {
+                    LOG.info("sub Google ottenuto dall'id_token del rinnovo");
+                    return Optional.of(sub);
+                }
+            }
+            // V1 (21/12/2026): Google mette l'id_token anche nel rinnovo; UserInfo non serve.
+            return Optional.empty();
+        } catch (IOException e) {
+            throw traduci(refreshToken, e);
         }
     }
 
@@ -138,6 +174,27 @@ public class GoogleCalendarClientImpl implements GoogleCalendarClient {
             int stato = stato(e);
             if (stato == 404 || stato == 410) {
                 throw new GoogleEventoNonTrovatoException("Evento " + eventoId + " non trovato su Google", e);
+            }
+            throw traduci(refreshToken, e);
+        }
+    }
+
+    @Override
+    public EventoGoogle aggiornaDettagli(String refreshToken, String eventoId, String etag, String titolo,
+                                         String descrizione) {
+        try {
+            // Corpo minimo: Google lascia intatti tutti gli altri campi (orario, promemoria, proprietà).
+            Event corpo = new Event().setSummary(titolo).setDescription(descrizione).setVisibility("private");
+            Calendar.Events.Patch patch = calendario(refreshToken).events().patch(CALENDARIO, eventoId, corpo);
+            patch.getRequestHeaders().setIfMatch(etag);
+            return daGoogle(patch.execute());
+        } catch (IOException e) {
+            int stato = stato(e);
+            if (stato == 404 || stato == 410) {
+                throw new GoogleEventoNonTrovatoException("Evento " + eventoId + " non trovato su Google", e);
+            }
+            if (stato == 412) {
+                throw new GoogleEventoModificatoException("Evento " + eventoId + " modificato su Google", e);
             }
             throw traduci(refreshToken, e);
         }
@@ -329,6 +386,7 @@ public class GoogleCalendarClientImpl implements GoogleCalendarClient {
         // "confirmed" sempre: aggiornando un id già cancellato su Google l'evento torna visibile.
         Event evento = new Event()
                 .setStatus("confirmed")
+                .setVisibility("private")
                 .setSummary(e.titolo())
                 .setDescription(e.descrizione())
                 .setColorId(e.colore())

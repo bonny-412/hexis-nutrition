@@ -27,6 +27,7 @@ import com.hexisnutrition.backend.sicurezza.ChiaveIllegibileException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -53,6 +54,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final EmailSender emailSender;
+    private final ApplicationEventPublisher eventi;
     private final String frontendUrl;
     /** Hash fisso: per un'email inesistente si fa comunque un confronto BCrypt, così i tempi non la tradiscono. */
     private final String hashFinto;
@@ -71,6 +73,7 @@ public class AuthService {
                         PasswordEncoder passwordEncoder,
                         JwtService jwtService,
                         EmailSender emailSender,
+                        ApplicationEventPublisher eventi,
                         @Value("${app.frontend-professionisti.url}") String frontendUrl,
                         PlatformTransactionManager transactionManager,
                         TentativiService tentativiService,
@@ -86,6 +89,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.emailSender = emailSender;
+        this.eventi = eventi;
         this.frontendUrl = frontendUrl;
         this.hashFinto = passwordEncoder.encode("password-finta-per-i-tempi");
         this.transazione = new TransactionTemplate(transactionManager);
@@ -345,10 +349,13 @@ public class AuthService {
             Professionista professionista = professionistaRepository.findById(proprietario.getProfessionistaId())
                     .orElseThrow(TokenNonValidoException::new);
             professionista.cambiaPassword(hash);
-            professionistaRepository.save(professionista);
+            // La nuova versione di sessione va scritta subito: se un collegamento Google si sta salvando si aspetta qui,
+            // e la sospensione qui sotto lo vede.
+            professionistaRepository.saveAndFlush(professionista);
             // Il reset dimentica i dispositivi ricordati e chiude le sfide aperte (spec §8).
             dispositivoRepository.deleteByProfessionistaId(professionista.getId());
             sfidaRepository.deleteByProfessionistaId(professionista.getId());
+            eventi.publishEvent(new PasswordReimpostata(professionista.getId()));
         } else {
             Paziente paziente = pazienteRepository.findById(proprietario.getPazienteId())
                     .orElseThrow(TokenNonValidoException::new);

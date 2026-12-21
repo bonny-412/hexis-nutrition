@@ -15,6 +15,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
@@ -31,17 +32,22 @@ class GoogleCalendarSchedulerTest extends AbstractGoogleCalendarTest {
     private GoogleInvio invioFinto;
     private GoogleLettura letturaFinta;
     private GoogleCollegamentoService collegamentoFinto;
+    private GoogleRecuperoSub recuperoFinto;
+    private GooglePuliziaDettagli puliziaFinta;
 
     @BeforeEach
     void preparazione() {
         invioFinto = mock(GoogleInvio.class);
         letturaFinta = mock(GoogleLettura.class);
         collegamentoFinto = mock(GoogleCollegamentoService.class);
+        recuperoFinto = mock(GoogleRecuperoSub.class);
+        puliziaFinta = mock(GooglePuliziaDettagli.class);
     }
 
     private GoogleCalendarScheduler scheduler(GoogleCalendarProperties props) {
-        return new GoogleCalendarScheduler(props, invioFinto, letturaFinta, collegamentoRepository, collegamentoFinto,
-                richiestaRepository, avvisoRepository, transactionManager);
+        return new GoogleCalendarScheduler(props, invioFinto, letturaFinta, puliziaFinta, collegamentoRepository,
+                collegamentoFinto,
+                richiestaRepository, avvisoRepository, recuperoFinto, transactionManager);
     }
 
     private GoogleCalendarScheduler acceso() {
@@ -50,6 +56,16 @@ class GoogleCalendarSchedulerTest extends AbstractGoogleCalendarTest {
 
     private GoogleCalendarScheduler spento() {
         return scheduler(new GoogleCalendarProperties(null, null, null, null));
+    }
+
+    @Test
+    void laPuliziaDeiDettagliGiraSoloConLaFunzioneAccesaENonEsceSeFallisce() {
+        spento().pulisciDettagli();
+        verifyNoInteractions(puliziaFinta);
+
+        doThrow(new IllegalStateException("guasto imprevisto")).when(puliziaFinta).pulisciLotto();
+        assertThatCode(() -> acceso().pulisciDettagli()).doesNotThrowAnyException();
+        verify(puliziaFinta).pulisciLotto();
     }
 
     // --- Lettura ---
@@ -73,8 +89,8 @@ class GoogleCalendarSchedulerTest extends AbstractGoogleCalendarTest {
     void seLElencoDeiCollegamentiNonSiLeggeIlJobNonEsceENonLeggeNessuno() {
         GoogleCollegamentoRepository repositoryGuasto = mock(GoogleCollegamentoRepository.class);
         doThrow(new IllegalStateException("database non raggiungibile")).when(repositoryGuasto).findAllByStato(any());
-        GoogleCalendarScheduler job = new GoogleCalendarScheduler(properties, invioFinto, letturaFinta, repositoryGuasto,
-                collegamentoFinto, richiestaRepository, avvisoRepository, transactionManager);
+        GoogleCalendarScheduler job = new GoogleCalendarScheduler(properties, invioFinto, letturaFinta, puliziaFinta, repositoryGuasto,
+                collegamentoFinto, richiestaRepository, avvisoRepository, recuperoFinto, transactionManager);
 
         assertThatCode(job::leggi).doesNotThrowAnyException();
         verifyNoInteractions(letturaFinta);
@@ -120,7 +136,7 @@ class GoogleCalendarSchedulerTest extends AbstractGoogleCalendarTest {
         Professionista anna = professionista("anna-job@test.it");
         collega(anna);
         richiestaRepository.save(new GoogleRichiestaCollegamento("scaduta", anna.getId(), "v",
-                Instant.now().minus(1, ChronoUnit.HOURS)));
+                Instant.now().minus(1, ChronoUnit.HOURS), "legame-hash", 0));
         GoogleAvviso lettoVecchio = avviso(anna, Instant.now().minus(60, ChronoUnit.DAYS),
                 Instant.now().minus(40, ChronoUnit.DAYS));
 
@@ -141,8 +157,8 @@ class GoogleCalendarSchedulerTest extends AbstractGoogleCalendarTest {
     void laPuliziaEliminaSoloRichiesteScaduteEAvvisiLettiDaPiuDi30Giorni() {
         Professionista anna = professionista("anna-job@test.it");
         Instant ora = Instant.now();
-        richiestaRepository.save(new GoogleRichiestaCollegamento("scaduta", anna.getId(), "v", ora.minus(1, ChronoUnit.MINUTES)));
-        richiestaRepository.save(new GoogleRichiestaCollegamento("valida", anna.getId(), "v", ora.plus(10, ChronoUnit.MINUTES)));
+        richiestaRepository.save(new GoogleRichiestaCollegamento("scaduta", anna.getId(), "v", ora.minus(1, ChronoUnit.MINUTES), "legame-hash", 0));
+        richiestaRepository.save(new GoogleRichiestaCollegamento("valida", anna.getId(), "v", ora.plus(10, ChronoUnit.MINUTES), "legame-hash", 0));
 
         GoogleAvviso lettoVecchio = avviso(anna, ora.minus(40, ChronoUnit.DAYS), ora.minus(31, ChronoUnit.DAYS));
         GoogleAvviso lettoRecente = avviso(anna, ora.minus(40, ChronoUnit.DAYS), ora.minus(29, ChronoUnit.DAYS));
@@ -162,5 +178,25 @@ class GoogleCalendarSchedulerTest extends AbstractGoogleCalendarTest {
         GoogleAvviso a = new GoogleAvviso(p.getId(), null, "Avviso", creato);
         a.setLettoIl(letto);
         return avvisoRepository.save(a);
+    }
+
+    // --- Recupero dei sub ---
+
+    @Test
+    void ilRecuperoDeiSubParteSoloSeCeQualcosaDaFareEResisteAgliErrori() {
+        when(recuperoFinto.daFare()).thenReturn(false);
+        acceso().recuperaSub();
+        verify(recuperoFinto, never()).recuperaTutti();
+
+        when(recuperoFinto.daFare()).thenReturn(true);
+        doThrow(new IllegalStateException("guasto")).when(recuperoFinto).recuperaTutti();
+        assertThatCode(() -> acceso().recuperaSub()).doesNotThrowAnyException();
+        verify(recuperoFinto).recuperaTutti();
+    }
+
+    @Test
+    void conLaFunzioneSpentaIlRecuperoDeiSubNonFaNulla() {
+        spento().recuperaSub();
+        verifyNoInteractions(recuperoFinto);
     }
 }

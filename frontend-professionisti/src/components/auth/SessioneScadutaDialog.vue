@@ -95,8 +95,9 @@ function esci() {
       <AlertDialogHeader>
         <AlertDialogTitle>Sessione scaduta</AlertDialogTitle>
         <AlertDialogDescription>
-          Per sicurezza l'accesso dura 8 ore. {{ sfida ? 'Inserisci il codice di verifica' : 'Inserisci di nuovo la password' }}: quello che hai scritto su questa pagina
-          resta com'è, e dopo potrai salvarlo.
+          Per sicurezza l'accesso dura 8 ore e si chiude quando la password viene cambiata.
+          {{ sfida ? 'Inserisci il codice di verifica' : 'Inserisci di nuovo la password' }}: quello che hai scritto su
+          questa pagina resta com'è, e dopo potrai salvarlo.
         </AlertDialogDescription>
       </AlertDialogHeader>
 

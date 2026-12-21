@@ -14,6 +14,9 @@ public interface GoogleAvvisoRepository extends JpaRepository<GoogleAvviso, UUID
 
     List<GoogleAvviso> findAllByProfessionistaIdAndLettoIlIsNullOrderByCreatoIlDesc(UUID professionistaId);
 
+    /** Esiste già un avviso con questo testo per il professionista (letto o no). */
+    boolean existsByProfessionistaIdAndTesto(UUID professionistaId, String testo);
+
     /** Segna come letti solo gli avvisi (ancora non letti) del professionista indicato. */
     @Modifying
     @Query("update GoogleAvviso a set a.lettoIl = :ora "

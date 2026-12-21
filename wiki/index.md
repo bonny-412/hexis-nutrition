@@ -9,6 +9,7 @@
 | [moduli/inviti-e-token](moduli/inviti-e-token.md) | `token_azione`: invito paziente e reset password | stabile |
 | [moduli/google-calendar](moduli/google-calendar.md) | Agenda su Google Calendar: collegamento OAuth, invio, lettura, rimbalzi, configurazione, limiti noti | stabile |
 | [moduli/accesso-due-fattori](moduli/accesso-due-fattori.md) | Accesso a due fattori: login in due passi, codici di recupero, dispositivi, obbligo, chiave `DUE_FATTORI_KEY`, recupero manuale e rotazione | stabile |
+| [prove-a-mano](prove-a-mano.md) | Prove nel browser da fare: Google Calendar e accesso a due fattori | in-discussione |
 | [glossario](glossario.md) | Terminologia di dominio | in-discussione |
 | [domande-aperte](domande-aperte.md) | Punti da chiarire | stabile |
 | [collaudo-bug](collaudo-bug.md) | 22 bug del collaudo del 27 novembre 2026, da discutere prima della messa online | in-discussione |

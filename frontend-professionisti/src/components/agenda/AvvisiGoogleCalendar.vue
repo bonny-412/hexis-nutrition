@@ -12,11 +12,19 @@ import { Button } from '@/components/ui/button'
 // In testa all'Agenda: collegamento da rifare e modifiche fatte su Google che Hexis non ha potuto applicare.
 // Se la funzione è spenta o la lettura fallisce non si mostra nulla: sono avvisi accessori, non devono disturbare l'agenda.
 const daRifare = ref(false)
+const sospeso = ref(false)
 const avvisi = ref<AvvisoGoogle[]>([])
 const inCorso = ref(false)
 const segnalaErroreConnessione = useErroreConnessione()
 
-const haContenuto = computed(() => daRifare.value || avvisi.value.length > 0)
+const haContenuto = computed(() => daRifare.value || sospeso.value || avvisi.value.length > 0)
+
+// Senza appuntamento l'avviso riguarda il collegamento (per esempio un account già usato altrove), non una modifica.
+const titoloAvvisi = computed(() => {
+  const n = avvisi.value.length
+  if (avvisi.value.some((a) => a.appuntamentoId === null)) return n === 1 ? 'Avviso su Google Calendar' : `${n} avvisi su Google Calendar`
+  return n === 1 ? 'Una modifica fatta su Google' : `${n} modifiche fatte su Google`
+})
 
 async function carica() {
   // Gli avvisi si chiedono solo a funzione attiva: a funzione spenta l'endpoint risponde 404.
@@ -24,10 +32,12 @@ async function carica() {
   if (stato.status === 'rejected') {
     segnalaErroreConnessione(stato.reason)
     daRifare.value = false
+    sospeso.value = false
     avvisi.value = []
     return
   }
   daRifare.value = stato.value.disponibile && stato.value.stato === 'DA_RIFARE'
+  sospeso.value = stato.value.disponibile && stato.value.stato === 'SOSPESO'
   if (!stato.value.disponibile) {
     avvisi.value = []
     return
@@ -70,9 +80,20 @@ async function haCapito() {
       </AlertDescription>
     </Alert>
 
+    <Alert v-if="sospeso" variant="warning" data-test="avviso-sospeso">
+      <TriangleAlert aria-hidden="true" />
+      <AlertTitle>L'invio a Google Calendar è sospeso</AlertTitle>
+      <AlertDescription>
+        <p>Gli appuntamenti non vengono inviati a Google finché non riattivi il collegamento.</p>
+        <RouterLink to="/impostazioni" class="font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">
+          Vai alle impostazioni per riattivarlo
+        </RouterLink>
+      </AlertDescription>
+    </Alert>
+
     <Alert v-if="avvisi.length > 0" role="status" data-test="avvisi-lista">
       <CalendarSync aria-hidden="true" />
-      <AlertTitle>{{ avvisi.length === 1 ? 'Una modifica fatta su Google' : `${avvisi.length} modifiche fatte su Google` }}</AlertTitle>
+      <AlertTitle>{{ titoloAvvisi }}</AlertTitle>
       <AlertDescription class="w-full">
         <ul class="flex w-full flex-col gap-1.5">
           <li v-for="avviso in avvisi" :key="avviso.id" data-test="avviso-google">{{ avviso.testo }}</li>

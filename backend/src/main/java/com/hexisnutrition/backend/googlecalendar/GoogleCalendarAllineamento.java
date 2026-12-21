@@ -45,7 +45,7 @@ public class GoogleCalendarAllineamento {
 
     private boolean collegato(UUID professionistaId) {
         return collegamentoRepository.findById(professionistaId)
-                .map(c -> EnumSet.of(StatoCollegamento.ATTIVO, StatoCollegamento.DA_RIFARE).contains(c.getStato()))
+                .map(c -> EnumSet.of(StatoCollegamento.ATTIVO, StatoCollegamento.DA_RIFARE, StatoCollegamento.SOSPESO).contains(c.getStato()))
                 .orElse(false);
     }
 

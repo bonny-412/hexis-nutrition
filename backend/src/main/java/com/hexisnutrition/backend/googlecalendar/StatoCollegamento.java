@@ -6,5 +6,7 @@ public enum StatoCollegamento {
     /** Accesso revocato o scaduto: serve ricollegare. */
     DA_RIFARE,
     /** Scollegamento in corso: i job di invio e di lettura saltano il professionista. */
-    SCOLLEGANDO
+    SCOLLEGANDO,
+    /** Sospeso per sicurezza (reset password, revoca): serve un nuovo consenso per riattivarlo. */
+    SOSPESO
 }

@@ -97,6 +97,9 @@ class GoogleSegnareTest extends AbstractGoogleCalendarTest {
 
     @Test
     void cambiareIlNomeDelPazienteSegnaIlSuoiAppuntamentiFuturiEIlTitoloSiAggiorna() {
+        GoogleCollegamento c = collegamento(prof);
+        c.setDettagli(DettagliGoogle.COMPLETI);
+        collegamentoRepository.save(c);
         UUID id = creaVisita(prof, paziente, giorno, "10:00", 30);
         invio.inviaLotto();
         String token = "refresh-" + prof.getId();

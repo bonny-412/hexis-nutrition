@@ -11,13 +11,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** Converte un appuntamento di Hexis nell'evento Google corrispondente (nessun dato clinico). */
+/**
+ * Converte un appuntamento di Hexis nell'evento Google corrispondente (nessun dato clinico). Con dettagli RIDOTTI
+ * titolo e descrizione non portano nomi, testi né link di videochiamata: solo il tipo e il link all'agenda di Hexis.
+ */
 @Component
 public class ConversioneEventi {
 
     private static final int DURATA_PROMEMORIA_MINUTI = 15;
 
-    public EventoGoogle versoGoogle(Appuntamento a, Paziente pazienteONull, String urlFrontend) {
+    public EventoGoogle versoGoogle(Appuntamento a, Paziente pazienteONull, String urlFrontend,
+                                DettagliGoogle dettagli) {
+        boolean ridotti = dettagli == DettagliGoogle.RIDOTTI;
         TipoAppuntamento tipo = a.getTipo();
         String nomePaziente = pazienteONull == null ? null
                 : (pazienteONull.getNome() + " " + pazienteONull.getCognome()).trim();
@@ -35,16 +40,16 @@ public class ConversioneEventi {
         switch (tipo) {
             case VISITA_STUDIO, VIDEOCONSULTO -> {
                 String prefisso = tipo == TipoAppuntamento.VISITA_STUDIO ? "Visita" : "Videoconsulto";
-                titolo = nomePaziente == null || nomePaziente.isEmpty() ? prefisso : prefisso + " – " + nomePaziente;
+                titolo = ridotti || nomePaziente == null || nomePaziente.isEmpty() ? prefisso : prefisso + " – " + nomePaziente;
                 inizio = a.getData().atTime(a.getOraInizio());
                 fine = inizio.plusMinutes(a.getDurataMinuti());
-                if (tipo == TipoAppuntamento.VIDEOCONSULTO && a.getLinkVideo() != null && !a.getLinkVideo().isBlank()) {
+                if (!ridotti && tipo == TipoAppuntamento.VIDEOCONSULTO && a.getLinkVideo() != null && !a.getLinkVideo().isBlank()) {
                     righe.add(a.getLinkVideo());
                 }
                 promemoria = promemoria(a);
             }
             case PROMEMORIA -> {
-                titolo = haTesto ? a.getTesto() : "Promemoria";
+                titolo = haTesto && !ridotti ? a.getTesto() : "Promemoria";
                 if (a.getOraInizio() == null || a.isGiornataIntera()) {
                     giornoInizio = a.getData();
                     giornoFineEsclusivo = a.getData().plusDays(1);
@@ -52,13 +57,13 @@ public class ConversioneEventi {
                     inizio = a.getData().atTime(a.getOraInizio());
                     fine = inizio.plusMinutes(DURATA_PROMEMORIA_MINUTI);
                 }
-                if (haTesto) {
+                if (haTesto && !ridotti) {
                     righe.add(a.getTesto());
                 }
                 promemoria = promemoria(a);
             }
             case BLOCCO -> {
-                titolo = haTesto ? "Bloccato – " + a.getTesto() : "Bloccato";
+                titolo = haTesto && !ridotti ? "Bloccato – " + a.getTesto() : "Bloccato";
                 LocalDate dataFine = a.getDataFine() != null ? a.getDataFine() : a.getData();
                 if (a.isGiornataIntera() || a.getOraInizio() == null || a.getOraFine() == null) {
                     giornoInizio = a.getData();
@@ -67,7 +72,7 @@ public class ConversioneEventi {
                     inizio = a.getData().atTime(a.getOraInizio());
                     fine = dataFine.atTime(a.getOraFine());
                 }
-                if (haTesto) {
+                if (haTesto && !ridotti) {
                     righe.add(a.getTesto());
                 }
             }

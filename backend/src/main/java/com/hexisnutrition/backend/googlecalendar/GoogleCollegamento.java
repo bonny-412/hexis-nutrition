@@ -48,6 +48,25 @@ public class GoogleCollegamento {
     @Column(name = "scollegando_dal")
     private Instant scollegandoDal;
 
+    /** Identificativo stabile dell'account Google (claim {@code sub}); unico fra i collegamenti. */
+    @Column(name = "google_sub")
+    private String googleSub;
+
+    @Column(name = "sospeso_dal")
+    private Instant sospesoDal;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "motivo_sospensione")
+    private MotivoSospensione motivoSospensione;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private DettagliGoogle dettagli;
+
+    /** Dopo una riattivazione: prima si legge da Google, poi si riprende a inviare. */
+    @Column(name = "lettura_dovuta", nullable = false)
+    private boolean letturaDovuta;
+
     protected GoogleCollegamento() {
     }
 
@@ -57,6 +76,7 @@ public class GoogleCollegamento {
         this.refreshTokenCifrato = refreshTokenCifrato;
         this.stato = StatoCollegamento.ATTIVO;
         this.collegatoIl = collegatoIl;
+        this.dettagli = DettagliGoogle.RIDOTTI;
     }
 
     public UUID getProfessionistaId() { return professionistaId; }
@@ -81,6 +101,21 @@ public class GoogleCollegamento {
 
     public Instant getScollegandoDal() { return scollegandoDal; }
     public void setScollegandoDal(Instant scollegandoDal) { this.scollegandoDal = scollegandoDal; }
+
+    public String getGoogleSub() { return googleSub; }
+    public void setGoogleSub(String googleSub) { this.googleSub = googleSub; }
+
+    public Instant getSospesoDal() { return sospesoDal; }
+    public void setSospesoDal(Instant sospesoDal) { this.sospesoDal = sospesoDal; }
+
+    public MotivoSospensione getMotivoSospensione() { return motivoSospensione; }
+    public void setMotivoSospensione(MotivoSospensione motivoSospensione) { this.motivoSospensione = motivoSospensione; }
+
+    public DettagliGoogle getDettagli() { return dettagli; }
+    public void setDettagli(DettagliGoogle dettagli) { this.dettagli = dettagli; }
+
+    public boolean isLetturaDovuta() { return letturaDovuta; }
+    public void setLetturaDovuta(boolean letturaDovuta) { this.letturaDovuta = letturaDovuta; }
 
     public Instant getCollegatoIl() { return collegatoIl; }
     public void setCollegatoIl(Instant collegatoIl) { this.collegatoIl = collegatoIl; }

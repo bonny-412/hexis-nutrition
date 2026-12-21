@@ -9,9 +9,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ArrowLeft, Loader2 } from '@lucide/vue'
 import AccessoLayout from '@/components/auth/AccessoLayout.vue'
+import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 const token = typeof route.query.token === 'string' ? route.query.token : ''
 
 const nuovaPassword = ref('')
@@ -52,6 +54,10 @@ async function onSubmit() {
   inCorso.value = true
   try {
     await resetPassword(token, nuovaPassword.value)
+    // Il reset chiude tutte le sessioni: un accesso salvato in questo browser non vale più. Senza toglierlo,
+    // il login rimanderebbe alla Dashboard e comparirebbe "Sessione scaduta".
+    auth.logout()
+    toast.success('Password aggiornata. Accedi con quella nuova.')
     router.push({ name: 'login' })
   } catch (e) {
     if (e instanceof ApiError && e.status === 400) {

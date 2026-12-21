@@ -117,6 +117,12 @@ public abstract class AbstractGoogleCalendarTest extends AbstractIntegrationTest
                 a, null, true, testo, null, null, null), false).id();
     }
 
+    /** Il segreto che il ritorno da Google consegna al browser, nel frammento dell'indirizzo. */
+    protected static String segreto(String indirizzo) {
+        int i = indirizzo.indexOf("#ritorno=");
+        return i < 0 ? "nessun-ritorno" : indirizzo.substring(i + "#ritorno=".length());
+    }
+
     // --- Ispezione ---
 
     protected GoogleEvento riga(UUID appuntamentoId) {

@@ -60,7 +60,7 @@ function leggiCodice(testo: string): string | undefined {
 }
 
 interface ApiRequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
   /**
    * Chiave che identifica una creazione: se la stessa richiesta arriva due volte (risposta persa e nuovo

@@ -1,5 +1,7 @@
 # Google Calendar — design
 
+> **Parzialmente superata il 2026-12-21** da [2026-12-12-google-calendar-collegamento-sicuro-design.md](2026-12-12-google-calendar-collegamento-sicuro-design.md): collegamento OAuth in due tempi con conferma autenticata, identità per `sub` invece che per email, stato `SOSPESO`, e **dettagli ridotti** come predefinito (il nome completo del paziente nel titolo vale solo con i dettagli completi). Il resto resta valido. Testo qui sotto invariato.
+
 Data: 2026-12-10. Terza e ultima delle richieste di Edoardo ([fonte](../../../wiki/sorgenti/2026-11-26-richieste-di-edoardo.md)). Discussione: [domande-aperte](../../../wiki/domande-aperte.md#richieste-di-edoardo-da-discutere-2026-11-27), [stato](../../../wiki/stato.md#prossimo-passo-consigliato).
 
 ## Perché

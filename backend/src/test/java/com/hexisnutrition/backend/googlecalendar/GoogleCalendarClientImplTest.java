@@ -13,10 +13,13 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class GoogleCalendarClientImplTest {
 
-    record Richiesta(String metodo, String url, String corpo) {
+    record Richiesta(String metodo, String url, String corpo, String ifMatch) {
     }
 
     /** Trasporto che registra le richieste e risponde con lo script (il token OAuth è sempre concesso). */
@@ -43,7 +46,8 @@ class GoogleCalendarClientImplTest {
             return new MockLowLevelHttpRequest(url) {
                 @Override
                 public LowLevelHttpResponse execute() throws IOException {
-                    Richiesta r = new Richiesta(metodo, url, getStreamingContent() == null ? "" : getContentAsString());
+                    Richiesta r = new Richiesta(metodo, url, getStreamingContent() == null ? "" : getContentAsString(),
+                            getFirstHeaderValue("If-Match"));
                     if (url.contains("/token") && scriptToken != null) {
                         return scriptToken.apply(r);
                     }
@@ -295,5 +299,99 @@ class GoogleCalendarClientImplTest {
 
         assertThat(risultato.refreshToken()).isEqualTo("RT");
         assertThat(risultato.email()).as("il servizio revoca il token quando manca l'email").isNull();
+    }
+
+    // --- sub, patch dei dettagli, visibility ---
+
+    private static String idToken(String sub) {
+        Base64.Encoder b64 = Base64.getUrlEncoder().withoutPadding();
+        String intestazione = b64.encodeToString("{\"alg\":\"none\"}".getBytes(StandardCharsets.UTF_8));
+        String corpo = b64.encodeToString(("{\"sub\":\"" + sub + "\",\"email\":\"a@gmail.test\"}")
+                .getBytes(StandardCharsets.UTF_8));
+        return intestazione + "." + corpo + ".c2ln";
+    }
+
+    @Test
+    void inserisciEAggiorna_impostanoVisibilityPrivate() throws Exception {
+        trasporto.script = r -> risposta(200, eventoJson("idfisso", "\"e1\"", ESTREMI_ORARIO));
+
+        client.inserisci("rt", "idfisso", visita(LocalDateTime.of(2027, 7, 15, 10, 0)));
+        client.aggiorna("rt", "idfisso", visita(LocalDateTime.of(2027, 7, 15, 10, 0)));
+
+        assertThat(JSON.readTree(trasporto.verso("POST").get(0).corpo()).get("visibility").asText())
+                .isEqualTo("private");
+        assertThat(JSON.readTree(trasporto.verso("PUT").get(0).corpo()).get("visibility").asText())
+                .isEqualTo("private");
+    }
+
+    @Test
+    void aggiornaDettagli_mandaSoloSummaryDescriptionVisibilityConIfMatch() throws Exception {
+        trasporto.script = r -> risposta(200, eventoJson("idfisso", "\"e2\"", ESTREMI_ORARIO));
+
+        EventoGoogle risultato = client.aggiornaDettagli("rt", "idfisso", "\"e1\"", "Nuovo titolo", "Nuova descrizione");
+
+        assertThat(risultato.etag()).isEqualTo("\"e2\"");
+        assertThat(trasporto.verso("PATCH")).hasSize(1);
+        Richiesta r = trasporto.verso("PATCH").get(0);
+        assertThat(r.url()).endsWith("/events/idfisso");
+        assertThat(r.ifMatch()).isEqualTo("\"e1\"");
+        JsonNode corpo = JSON.readTree(r.corpo());
+        assertThat(corpo.get("summary").asText()).isEqualTo("Nuovo titolo");
+        assertThat(corpo.get("description").asText()).isEqualTo("Nuova descrizione");
+        assertThat(corpo.get("visibility").asText()).isEqualTo("private");
+        assertThat(corpo.has("start")).isFalse();
+        assertThat(corpo.has("end")).isFalse();
+        assertThat(corpo.has("status")).isFalse();
+        assertThat(corpo.has("reminders")).isFalse();
+        assertThat(corpo.has("extendedProperties")).isFalse();
+    }
+
+    @Test
+    void aggiornaDettagli_412_lanciaEventoModificato() {
+        trasporto.script = r -> risposta(412, "{\"error\":{\"code\":412,\"message\":\"Precondition Failed\"}}");
+        assertThatThrownBy(() -> client.aggiornaDettagli("rt", "x", "\"e1\"", "t", "d"))
+                .isInstanceOf(GoogleEventoModificatoException.class);
+    }
+
+    @Test
+    void aggiornaDettagli_404_lanciaNonTrovato() {
+        trasporto.script = r -> risposta(404, "{\"error\":{\"code\":404,\"message\":\"Not Found\"}}");
+        assertThatThrownBy(() -> client.aggiornaDettagli("rt", "x", "\"e1\"", "t", "d"))
+                .isInstanceOf(GoogleEventoNonTrovatoException.class);
+    }
+
+    @Test
+    void scambiaCodice_restituisceIlSub() {
+        trasporto.scriptToken = r -> risposta(200, "{\"access_token\":\"at\",\"expires_in\":3600,"
+                + "\"token_type\":\"Bearer\",\"refresh_token\":\"RT\",\"scope\":\"openid email\","
+                + "\"id_token\":\"" + idToken("sub-123") + "\"}");
+
+        GoogleCalendarClient.RisultatoCollegamento risultato = client.scambiaCodice("codice", "verifier");
+
+        assertThat(risultato.sub()).isEqualTo("sub-123");
+        assertThat(risultato.email()).isEqualTo("a@gmail.test");
+    }
+
+    @Test
+    void recuperaSub_dallIdTokenDelRinnovo() {
+        trasporto.scriptToken = r -> risposta(200, "{\"access_token\":\"at\",\"expires_in\":3600,"
+                + "\"token_type\":\"Bearer\",\"id_token\":\"" + idToken("sub-rinnovo") + "\"}");
+
+        assertThat(client.recuperaSub("rt")).contains("sub-rinnovo");
+        assertThat(trasporto.verso("GET")).as("niente UserInfo se l'id_token c'è").isEmpty();
+    }
+
+    @Test
+    void recuperaSub_senzaIdToken_vuotoSenzaAltreChiamate() {
+        trasporto.scriptToken = r -> risposta(200, "{\"access_token\":\"at\",\"expires_in\":3600,\"token_type\":\"Bearer\"}");
+
+        assertThat(client.recuperaSub("rt")).isEqualTo(Optional.empty());
+        assertThat(trasporto.verso("GET")).as("niente UserInfo").isEmpty();
+    }
+
+    @Test
+    void recuperaSub_invalidGrant_lanciaAccessoRevocato() {
+        trasporto.scriptToken = r -> risposta(400, "{\"error\":\"invalid_grant\"}");
+        assertThatThrownBy(() -> client.recuperaSub("rt")).isInstanceOf(GoogleAccessoRevocatoException.class);
     }
 }

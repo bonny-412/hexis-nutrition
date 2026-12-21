@@ -5,7 +5,7 @@ spring:
     scheduling:
       # Più di un thread: un job lento (es. invio push) non deve fermare gli altri job pianificati.
       pool:
-        size: 3
+        size: 5
   datasource:
     url: jdbc:postgresql://localhost:5432/hexis
     username: hexis

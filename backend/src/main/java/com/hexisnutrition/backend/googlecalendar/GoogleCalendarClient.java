@@ -8,8 +8,9 @@ package com.hexisnutrition.backend.googlecalendar;
  */
 public interface GoogleCalendarClient {
 
-    /** {@code scope}: i permessi effettivamente concessi (separati da spazio), che l'utente può aver ridotto. */
-    record RisultatoCollegamento(String refreshToken, String email, String scope) {
+    /** {@code scope}: i permessi effettivamente concessi (separati da spazio), che l'utente può aver ridotto.
+     * {@code sub}: l'identificativo stabile dell'account Google (dall'id_token); può essere nullo. */
+    record RisultatoCollegamento(String refreshToken, String email, String scope, String sub) {
     }
 
     /** Scambia il codice OAuth (con PKCE) con il refresh token; l'email viene dall'id_token. */
@@ -23,6 +24,20 @@ public interface GoogleCalendarClient {
 
     /** {@code events.update} completo, sempre "confirmed". 404 e 410 → {@link GoogleEventoNonTrovatoException}. */
     EventoGoogle aggiorna(String refreshToken, String eventoId, EventoGoogle evento);
+
+    /**
+     * {@code events.patch} con {@code If-Match: etag}: cambia solo titolo e descrizione (e {@code visibility}
+     * "private"), senza toccare orario, promemoria o proprietà. 404 e 410 → {@link GoogleEventoNonTrovatoException};
+     * 412 (etag non più valido) → {@link GoogleEventoModificatoException}.
+     */
+    EventoGoogle aggiornaDettagli(String refreshToken, String eventoId, String etag, String titolo,
+                                  String descrizione);
+
+    /**
+     * Recupera il {@code sub} dell'account rinnovando il token, dall'id_token della risposta (strada verificata in V1,
+     * 21/12/2026). Vuoto se la risposta non lo contiene. {@code invalid_grant} → {@link GoogleAccessoRevocatoException}.
+     */
+    java.util.Optional<String> recuperaSub(String refreshToken);
 
     /** 404 e 410 valgono come riuscito. */
     void cancella(String refreshToken, String eventoId);

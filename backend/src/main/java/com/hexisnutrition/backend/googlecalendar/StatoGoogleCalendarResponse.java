@@ -8,5 +8,8 @@ import java.time.Instant;
  */
 public record StatoGoogleCalendarResponse(boolean disponibile, boolean collegato, String email,
                                           StatoCollegamento stato, Instant ultimoInvio, Instant ultimaLettura,
-                                          long inAttesa, long conErrore) {
+                                          long inAttesa, long conErrore,
+                                          Instant sospesoDal, MotivoSospensione motivoSospensione,
+                                          DettagliGoogle dettagli, long dettagliDaAggiornare,
+                                          long dettagliNonRaggiungibili) {
 }

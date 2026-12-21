@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
@@ -18,24 +19,46 @@ import java.util.function.UnaryOperator;
  */
 public class FakeGoogleCalendarClient implements GoogleCalendarClient {
 
-    public enum Operazione { SCAMBIA_CODICE, INSERISCI, AGGIORNA, CANCELLA, LEGGI, MODIFICHE, REVOCA }
+    public enum Operazione { SCAMBIA_CODICE, INSERISCI, AGGIORNA, AGGIORNA_DETTAGLI, RECUPERA_SUB, CANCELLA, LEGGI, MODIFICHE, REVOCA }
 
-    private record Guasto(RuntimeException errore, boolean dopoAverApplicato) {
+    /** {@code saltare}: quante chiamate dell'operazione riescono prima che il guasto scatti. */
+    private record Guasto(RuntimeException errore, boolean dopoAverApplicato, int saltare) {
+        Guasto(RuntimeException errore, boolean dopoAverApplicato) {
+            this(errore, dopoAverApplicato, 0);
+        }
     }
 
     private final Map<String, Map<String, EventoGoogle>> calendari = new HashMap<>();
     private final Map<String, List<EventoGoogle>> daLeggere = new HashMap<>();
     private final Map<String, ModificheGoogle> modificheProgrammate = new HashMap<>();
     private final Map<Operazione, Deque<Guasto>> guasti = new HashMap<>();
+    /** Eventi cancellati per calendario: {@code leggi} li restituisce con {@code cancellato=true}, come Google. */
+    private final Map<String, Map<String, EventoGoogle>> cancellati = new HashMap<>();
+    /** {@code visibility} per evento (chiave: token + id), impostata a "private" da ogni scrittura di Hexis. */
+    private final Map<String, String> visibilita = new HashMap<>();
+    private final Map<String, String> subProgrammati = new HashMap<>();
+    private final Deque<Integer> etagCambiati = new ArrayDeque<>();
     private final List<String> chiamate = new ArrayList<>();
     private final List<String> tokenRevocati = new ArrayList<>();
     private Consumer<EventoGoogle> durantInserimento;
+    private Runnable durantScambio;
+    private Runnable durantAggiorna;
+    private Runnable durantLeggi;
+    private final Map<String, RuntimeException> dettagliSempreInErrore = new HashMap<>();
     private RisultatoCollegamento prossimoRisultato;
     private String ultimoVerifier;
     private int contatoreEtag;
 
     public synchronized void reset() {
         calendari.clear();
+        cancellati.clear();
+        visibilita.clear();
+        subProgrammati.clear();
+        etagCambiati.clear();
+        durantScambio = null;
+        durantAggiorna = null;
+        durantLeggi = null;
+        dettagliSempreInErrore.clear();
         daLeggere.clear();
         modificheProgrammate.clear();
         guasti.clear();
@@ -53,6 +76,11 @@ public class FakeGoogleCalendarClient implements GoogleCalendarClient {
         guasti.computeIfAbsent(op, k -> new ArrayDeque<>()).add(new Guasto(errore, false));
     }
 
+    /** Le prossime {@code riuscite} chiamate dell'operazione vanno a buon fine, quella dopo lancia l'errore. */
+    public synchronized void fallisciDopo(Operazione op, int riuscite, RuntimeException errore) {
+        guasti.computeIfAbsent(op, k -> new ArrayDeque<>()).add(new Guasto(errore, false, riuscite));
+    }
+
     /** La prossima chiamata applica l'effetto su Google e poi lancia l'errore (es. timeout dopo l'inserimento). */
     public synchronized void fallisciDopoAverApplicato(Operazione op, RuntimeException errore) {
         guasti.computeIfAbsent(op, k -> new ArrayDeque<>()).add(new Guasto(errore, true));
@@ -66,6 +94,38 @@ public class FakeGoogleCalendarClient implements GoogleCalendarClient {
     /** La prossima lettura delle modifiche di quel calendario restituisce questo risultato invece del flusso. */
     public synchronized void programmaModifiche(String token, ModificheGoogle modifiche) {
         modificheProgrammate.put(token, modifiche);
+    }
+
+    /** Eseguito dentro il prossimo {@code scambiaCodice}, fuori dai lock del fake (per sincronizzare i test con i latch). */
+    public synchronized void durantScambio(Runnable azione) {
+        this.durantScambio = azione;
+    }
+
+    /** Eseguito dentro il prossimo {@code aggiorna}, prima di scrivere, fuori dai lock del fake. */
+    public synchronized void durantePrimoAggiorna(Runnable azione) {
+        this.durantAggiorna = azione;
+    }
+
+    /** Eseguito dentro la prossima {@code leggi}, prima di leggere, fuori dai lock del fake. */
+    public synchronized void duranteProssimaLettura(Runnable azione) {
+        this.durantLeggi = azione;
+    }
+
+    /** Ogni {@code aggiornaDettagli} di quel calendario lancia l'errore, finché non si fa {@code reset}. */
+    public synchronized void fallisciSempreAggiornaDettagli(String token, RuntimeException errore) {
+        dettagliSempreInErrore.put(token, errore);
+    }
+
+    /** I prossimi {@code n} {@code aggiornaDettagli} trovano l'evento già cambiato su Google: 412 anche con l'etag giusto. */
+    public synchronized void fallisciConEtagCambiato(int n) {
+        for (int i = 0; i < n; i++) {
+            etagCambiati.add(i);
+        }
+    }
+
+    /** {@code recuperaSub(token)} restituisce questo {@code sub}; senza programmazione restituisce vuoto. */
+    public synchronized void programmaSub(String token, String sub) {
+        subProgrammati.put(token, sub);
     }
 
     public synchronized void programmaRisultatoCollegamento(RisultatoCollegamento risultato) {
@@ -93,7 +153,9 @@ public class FakeGoogleCalendarClient implements GoogleCalendarClient {
         if (attuale == null) {
             throw new IllegalStateException("Evento inesistente nel fake: " + eventoId);
         }
-        flusso(token).add(conMeta(attuale, eventoId, aggiornato, true));
+        EventoGoogle cancellato = conMeta(attuale, eventoId, aggiornato, true);
+        cancellati.computeIfAbsent(token, k -> new HashMap<>()).put(eventoId, cancellato);
+        flusso(token).add(cancellato);
     }
 
     /** Un evento "nato altrove" (o con id nascosto falsificato) che compare nel calendario e nel flusso. */
@@ -108,6 +170,11 @@ public class FakeGoogleCalendarClient implements GoogleCalendarClient {
 
     public synchronized EventoGoogle evento(String token, String eventoId) {
         return calendario(token).get(eventoId);
+    }
+
+    /** La {@code visibility} dell'evento ("private" dopo ogni scrittura di Hexis), o nulla se l'evento non c'è. */
+    public synchronized String visibility(String token, String eventoId) {
+        return visibilita.get(token + "|" + eventoId);
     }
 
     public synchronized List<EventoGoogle> eventi(String token) {
@@ -130,6 +197,14 @@ public class FakeGoogleCalendarClient implements GoogleCalendarClient {
 
     @Override
     public RisultatoCollegamento scambiaCodice(String code, String codeVerifier) {
+        Runnable azione;
+        synchronized (this) {
+            azione = durantScambio;
+            durantScambio = null;
+        }
+        if (azione != null) {
+            azione.run();
+        }
         synchronized (this) {
             chiamate.add("scambia:" + code);
             ultimoVerifier = codeVerifier;
@@ -176,7 +251,19 @@ public class FakeGoogleCalendarClient implements GoogleCalendarClient {
     }
 
     @Override
-    public synchronized EventoGoogle aggiorna(String refreshToken, String eventoId, EventoGoogle evento) {
+    public EventoGoogle aggiorna(String refreshToken, String eventoId, EventoGoogle evento) {
+        Runnable azione;
+        synchronized (this) {
+            azione = durantAggiorna;
+            durantAggiorna = null;
+        }
+        if (azione != null) {
+            azione.run();
+        }
+        return aggiornaInterno(refreshToken, eventoId, evento);
+    }
+
+    private synchronized EventoGoogle aggiornaInterno(String refreshToken, String eventoId, EventoGoogle evento) {
         chiamate.add("aggiorna:" + eventoId);
         Guasto g = prossimoGuasto(Operazione.AGGIORNA);
         if (g != null && !g.dopoAverApplicato()) {
@@ -193,6 +280,49 @@ public class FakeGoogleCalendarClient implements GoogleCalendarClient {
     }
 
     @Override
+    public synchronized EventoGoogle aggiornaDettagli(String refreshToken, String eventoId, String etag,
+                                                      String titolo, String descrizione) {
+        chiamate.add("aggiornaDettagli:" + eventoId);
+        RuntimeException sempre = dettagliSempreInErrore.get(refreshToken);
+        if (sempre != null) {
+            throw sempre;
+        }
+        Guasto g = prossimoGuasto(Operazione.AGGIORNA_DETTAGLI);
+        if (g != null && !g.dopoAverApplicato()) {
+            throw g.errore();
+        }
+        EventoGoogle attuale = calendario(refreshToken).get(eventoId);
+        if (attuale == null) {
+            throw new GoogleEventoNonTrovatoException("Evento " + eventoId + " non trovato su Google");
+        }
+        if (!etagCambiati.isEmpty() || !attuale.etag().equals(etag)) {
+            etagCambiati.poll();
+            throw new GoogleEventoModificatoException("Evento " + eventoId + " modificato su Google");
+        }
+        // Come events.patch: cambiano solo titolo e descrizione (e visibility), il resto resta com'è.
+        EventoGoogle nuovo = new EventoGoogle(eventoId, "etag-" + (++contatoreEtag), Instant.now(), false,
+                attuale.hexisAppuntamentoId(), titolo, descrizione, attuale.inizio(), attuale.fine(),
+                attuale.giornoInizio(), attuale.giornoFineEsclusivo(), attuale.promemoriaMinuti(), attuale.colore());
+        calendario(refreshToken).put(eventoId, nuovo);
+        visibilita.put(refreshToken + "|" + eventoId, "private");
+        flusso(refreshToken).add(nuovo);
+        if (g != null) {
+            throw g.errore();
+        }
+        return nuovo;
+    }
+
+    @Override
+    public synchronized Optional<String> recuperaSub(String refreshToken) {
+        chiamate.add("recuperaSub");
+        Guasto g = prossimoGuasto(Operazione.RECUPERA_SUB);
+        if (g != null) {
+            throw g.errore();
+        }
+        return Optional.ofNullable(subProgrammati.get(refreshToken));
+    }
+
+    @Override
     public synchronized void cancella(String refreshToken, String eventoId) {
         chiamate.add("cancella:" + eventoId);
         Guasto g = prossimoGuasto(Operazione.CANCELLA);
@@ -201,7 +331,9 @@ public class FakeGoogleCalendarClient implements GoogleCalendarClient {
         }
         EventoGoogle rimosso = calendario(refreshToken).remove(eventoId);
         if (rimosso != null) {
-            flusso(refreshToken).add(conMeta(rimosso, eventoId, Instant.now(), true));
+            EventoGoogle cancellato = conMeta(rimosso, eventoId, Instant.now(), true);
+            cancellati.computeIfAbsent(refreshToken, k -> new HashMap<>()).put(eventoId, cancellato);
+            flusso(refreshToken).add(cancellato);
         }
         if (g != null) {
             throw g.errore();
@@ -209,7 +341,19 @@ public class FakeGoogleCalendarClient implements GoogleCalendarClient {
     }
 
     @Override
-    public synchronized EventoGoogle leggi(String refreshToken, String eventoId) {
+    public EventoGoogle leggi(String refreshToken, String eventoId) {
+        Runnable azione;
+        synchronized (this) {
+            azione = durantLeggi;
+            durantLeggi = null;
+        }
+        if (azione != null) {
+            azione.run();
+        }
+        return leggiInterno(refreshToken, eventoId);
+    }
+
+    private synchronized EventoGoogle leggiInterno(String refreshToken, String eventoId) {
         chiamate.add("leggi:" + eventoId);
         Guasto g = prossimoGuasto(Operazione.LEGGI);
         if (g != null) {
@@ -217,6 +361,11 @@ public class FakeGoogleCalendarClient implements GoogleCalendarClient {
         }
         EventoGoogle e = calendario(refreshToken).get(eventoId);
         if (e == null) {
+            // Come Google: un evento cancellato si legge ancora, con status "cancelled".
+            EventoGoogle eliminato = cancellati.getOrDefault(refreshToken, Map.of()).get(eventoId);
+            if (eliminato != null) {
+                return eliminato;
+            }
             throw new GoogleEventoNonTrovatoException("Evento " + eventoId + " non trovato su Google");
         }
         return e;
@@ -254,6 +403,8 @@ public class FakeGoogleCalendarClient implements GoogleCalendarClient {
     private EventoGoogle scrivi(String token, String eventoId, EventoGoogle evento) {
         EventoGoogle nuovo = conMeta(evento, eventoId, Instant.now(), false);
         calendario(token).put(eventoId, nuovo);
+        cancellati.computeIfAbsent(token, k -> new HashMap<>()).remove(eventoId);
+        visibilita.put(token + "|" + eventoId, "private");
         flusso(token).add(nuovo);
         return nuovo;
     }
@@ -266,7 +417,7 @@ public class FakeGoogleCalendarClient implements GoogleCalendarClient {
         }
         return new EventoGoogle(id, "etag-" + (++contatoreEtag), aggiornato, cancellato, e.hexisAppuntamentoId(),
                 e.titolo(), e.descrizione(), e.inizio(), e.fine(), e.giornoInizio(), e.giornoFineEsclusivo(),
-                e.promemoriaMinuti());
+                e.promemoriaMinuti(), e.colore());
     }
 
     private Map<String, EventoGoogle> calendario(String token) {
@@ -279,6 +430,12 @@ public class FakeGoogleCalendarClient implements GoogleCalendarClient {
 
     private Guasto prossimoGuasto(Operazione op) {
         Deque<Guasto> coda = guasti.get(op);
+        Guasto testa = coda == null ? null : coda.peek();
+        if (testa != null && testa.saltare() > 0) {
+            coda.poll();
+            coda.addFirst(new Guasto(testa.errore(), testa.dopoAverApplicato(), testa.saltare() - 1));
+            return null;
+        }
         return coda == null ? null : coda.poll();
     }
 }

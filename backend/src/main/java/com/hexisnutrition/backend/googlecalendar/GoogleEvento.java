@@ -2,6 +2,8 @@ package com.hexisnutrition.backend.googlecalendar;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.DynamicUpdate;
@@ -56,6 +58,15 @@ public class GoogleEvento {
     @Column(name = "orario_visto")
     private String orarioVisto;
 
+    /** Livello di dettaglio dell'ultimo invio riuscito; nullo se l'evento non è mai stato scritto. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "dettagli_inviati")
+    private DettagliGoogle dettagliInviati;
+
+    /** Quando la pulizia dell'evento su Google è stata saltata (collegamento non utilizzabile). */
+    @Column(name = "pulizia_saltata_il")
+    private Instant puliziaSaltataIl;
+
     protected GoogleEvento() {
     }
 
@@ -92,6 +103,12 @@ public class GoogleEvento {
     public void setProssimoTentativo(Instant prossimoTentativo) { this.prossimoTentativo = prossimoTentativo; }
 
     public String getUltimoErrore() { return ultimoErrore; }
+
+    public DettagliGoogle getDettagliInviati() { return dettagliInviati; }
+    public void setDettagliInviati(DettagliGoogle dettagliInviati) { this.dettagliInviati = dettagliInviati; }
+
+    public Instant getPuliziaSaltataIl() { return puliziaSaltataIl; }
+    public void setPuliziaSaltataIl(Instant puliziaSaltataIl) { this.puliziaSaltataIl = puliziaSaltataIl; }
 
     public String getOrarioVisto() { return orarioVisto; }
     public void setUltimoErrore(String ultimoErrore) { this.ultimoErrore = ultimoErrore; }

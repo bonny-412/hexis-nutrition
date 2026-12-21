@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -23,6 +24,10 @@ function creaRouter() {
 }
 
 describe('ResetPasswordView', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
   it('segnala se le due password non coincidono, senza chiamare l\'API', async () => {
     const router = creaRouter()
     router.push('/reset-password?token=abc')

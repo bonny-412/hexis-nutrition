@@ -1,5 +1,6 @@
 package com.hexisnutrition.backend.googlecalendar;
 
+import com.hexisnutrition.backend.auth.StatoSessione;
 import com.hexisnutrition.backend.agenda.AppuntamentoRequest;
 import com.hexisnutrition.backend.agenda.StatoAppuntamento;
 import com.hexisnutrition.backend.agenda.TipoAppuntamento;
@@ -35,6 +36,12 @@ class GoogleInvioTest extends AbstractGoogleCalendarTest {
         paziente = paziente(prof, "Mario", "Bianchi");
     }
 
+    private void impostaDettagli(DettagliGoogle dettagli) {
+        GoogleCollegamento c = collegamento(prof);
+        c.setDettagli(dettagli);
+        collegamentoRepository.save(c);
+    }
+
     private String idAtteso(UUID appuntamentoId) {
         return GoogleInvio.idEvento(appuntamentoId, collegamento(prof).getCollegatoIl());
     }
@@ -43,6 +50,7 @@ class GoogleInvioTest extends AbstractGoogleCalendarTest {
 
     @Test
     void laVisitaSegnataVieneInseritaConIdDeterministicoTitoloOrariERicordo() {
+        impostaDettagli(DettagliGoogle.COMPLETI);
         UUID id = creaVisita(prof, paziente, giorno, "10:00", 60);
 
         invio.inviaLotto();
@@ -68,6 +76,7 @@ class GoogleInvioTest extends AbstractGoogleCalendarTest {
 
     @Test
     void ilVideoconsultoHaIlLinkNellaDescrizioneEUnaModificaEUnUpdateSuLoStessoId() {
+        impostaDettagli(DettagliGoogle.COMPLETI);
         UUID id = agendaService.crea(prof.getId(), new AppuntamentoRequest(TipoAppuntamento.VIDEOCONSULTO,
                 paziente.getId(), giorno, LocalTime.of(15, 0), 30, null, null, null, null,
                 "https://meet.example.com/abc-defg-hij", false, null), false).id();
@@ -93,6 +102,7 @@ class GoogleInvioTest extends AbstractGoogleCalendarTest {
 
     @Test
     void ilPromemoriaSenzaOrarioEUnEventoDiGiornataIntera() {
+        impostaDettagli(DettagliGoogle.COMPLETI);
         UUID id = creaPromemoria(prof, giorno, null, "Richiamare Rossi");
 
         invio.inviaLotto();
@@ -117,6 +127,7 @@ class GoogleInvioTest extends AbstractGoogleCalendarTest {
 
     @Test
     void ilBloccoAGiornateInterePortaLaFineEsclusivaDataFinePiuUno() {
+        impostaDettagli(DettagliGoogle.COMPLETI);
         LocalDate fine = giorno.plusDays(2);
         UUID id = creaBloccoGiornate(prof, giorno, fine, null);
 
@@ -131,6 +142,7 @@ class GoogleInvioTest extends AbstractGoogleCalendarTest {
 
     @Test
     void ilBloccoAOrariVaDaDataEOraADataFineEOraFineEIlTestoStaNelTitolo() {
+        impostaDettagli(DettagliGoogle.COMPLETI);
         UUID id = agendaService.crea(prof.getId(), new AppuntamentoRequest(TipoAppuntamento.BLOCCO, null, giorno,
                 LocalTime.of(9, 0), null, giorno.plusDays(1), LocalTime.of(12, 0), false, "Congresso", null, null, null),
                 false).id();
@@ -141,6 +153,28 @@ class GoogleInvioTest extends AbstractGoogleCalendarTest {
         assertThat(evento.titolo()).isEqualTo("Bloccato – Congresso");
         assertThat(evento.inizio()).isEqualTo(LocalDateTime.of(giorno, LocalTime.of(9, 0)));
         assertThat(evento.fine()).isEqualTo(LocalDateTime.of(giorno.plusDays(1), LocalTime.of(12, 0)));
+    }
+
+    @Test
+    void invioRiuscito_scriveDettagliInviati() {
+        UUID id = creaVisita(prof, paziente, giorno, "10:00", 60);
+
+        invio.inviaLotto();
+
+        assertThat(collegamento(prof).getDettagli()).isEqualTo(DettagliGoogle.RIDOTTI);
+        assertThat(riga(id).getDettagliInviati()).isEqualTo(DettagliGoogle.RIDOTTI);
+        assertThat(fake.evento(token, idAtteso(id)).titolo()).isEqualTo("Visita");
+    }
+
+    @Test
+    void invioConCollegamentoCompleti_titoloConNome() {
+        impostaDettagli(DettagliGoogle.COMPLETI);
+        UUID id = creaVisita(prof, paziente, giorno, "10:00", 60);
+
+        invio.inviaLotto();
+
+        assertThat(fake.evento(token, idAtteso(id)).titolo()).isEqualTo("Visita – Mario Bianchi");
+        assertThat(riga(id).getDettagliInviati()).isEqualTo(DettagliGoogle.COMPLETI);
     }
 
     // --- Modifiche concorrenti ---
@@ -330,23 +364,31 @@ class GoogleInvioTest extends AbstractGoogleCalendarTest {
                 .as("il primo inserimento fallisce, quello dell'altro professionista no").isEqualTo(1);
     }
 
+    private int sv(Professionista p) {
+        return professionistaRepository.statoSessione(p.getId()).map(StatoSessione::versione).orElseThrow();
+    }
+
     @Test
     void unRicollegamentoAUnAltroAccountDuranteUnInvioVieneRifiutatoENonAnnullaLaVisita() {
         UUID id = creaVisita(prof, paziente, giorno, "10:00", 60);
+        // Identità nota: con il sub già salvato "altro account" si riconosce senza leggere eventi.
+        jdbc.update("UPDATE google_collegamenti SET google_sub = 'sub-collegato' WHERE professionista_id = ?", prof.getId());
         String[] esito = new String[1];
         fake.durantePrimoInserimento(e -> {
-            String url = collegamentoService.avviaCollegamento(prof.getId());
-            String state = UriComponentsBuilder.fromUriString(url).build().getQueryParams().getFirst("state");
+            GoogleCollegamentoService.AvvioCollegamento avvio = collegamentoService.avviaCollegamento(prof.getId(), sv(prof));
+            String state = UriComponentsBuilder.fromUriString(avvio.url()).build().getQueryParams().getFirst("state");
             fake.programmaRisultatoCollegamento(new GoogleCalendarClient.RisultatoCollegamento("rt-altro",
-                    "altro@gmail.test", "openid email https://www.googleapis.com/auth/calendar.events"));
-            esito[0] = collegamentoService.completaCollegamento("codice", state, null);
+                    "altro@gmail.test", "openid email https://www.googleapis.com/auth/calendar.events", "sub-altro"));
+            String segreto = segreto(collegamentoService.registraRitorno("codice", state, null));
+            esito[0] = collegamentoService.confermaCollegamento(prof.getId(), avvio.legame(), segreto, sv(prof)).codice();
         });
 
         invio.inviaLotto();
         invio.inviaLotto();
 
-        assertThat(esito[0]).endsWith("google=account");
-        assertThat(fake.tokenRevocati()).contains("rt-altro");
+        assertThat(esito[0]).isEqualTo("account");
+        assertThat(fake.tokenRevocati()).as("sub nuovo di nessuno e nessuna identità da verificare: la revoca è sicura")
+                .containsExactly("rt-altro");
         assertThat(collegamento(prof).getEmailGoogle()).isEqualTo("anna@gmail.test");
         assertThat(appuntamentoRepository.findById(id).orElseThrow().getStato()).isEqualTo(StatoAppuntamento.PROGRAMMATA);
         assertThat(riga(id).getEventoGoogleId()).isEqualTo(idAtteso(id));

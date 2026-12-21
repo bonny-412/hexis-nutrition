@@ -72,7 +72,7 @@ public class GoogleInvio {
      */
     private record Preparazione(UUID appuntamentoId, UUID professionistaId, long versione, int tentativi,
                                 String eventoGoogleId, boolean giaInviato, String refreshToken, Instant collegatoIl,
-                                EventoGoogle evento) {
+                                DettagliGoogle dettagli, EventoGoogle evento) {
     }
 
     /** Stato di un lotto: professionisti da saltare e se l'errore di configurazione è già stato registrato. */
@@ -176,6 +176,7 @@ public class GoogleInvio {
         }
         GoogleCollegamento collegamento = collegamentoRepository.findById(riga.getProfessionistaId()).orElse(null);
         if (collegamento == null || collegamento.getStato() != StatoCollegamento.ATTIVO
+                || collegamento.isLetturaDovuta()
                 || collegamento.getRefreshTokenCifrato() == null) {
             return null;
         }
@@ -186,13 +187,14 @@ public class GoogleInvio {
         if (daMostrare) {
             Paziente paziente = a.getPazienteId() == null ? null
                     : pazienteRepository.findById(a.getPazienteId()).orElse(null);
-            evento = conversione.versoGoogle(a, paziente, urlFrontend);
+            evento = conversione.versoGoogle(a, paziente, urlFrontend, collegamento.getDettagli());
         }
         boolean giaInviato = riga.getEventoGoogleId() != null;
         String eventoId = giaInviato ? riga.getEventoGoogleId()
                 : idEvento(appuntamentoId, collegamento.getCollegatoIl());
         return new Preparazione(appuntamentoId, riga.getProfessionistaId(), riga.getVersione(), riga.getTentativi(),
-                eventoId, giaInviato, token, collegamento.getCollegatoIl(), evento);
+                eventoId, giaInviato, token, collegamento.getCollegatoIl(),
+                collegamento.getDettagli(), evento);
     }
 
     private void salvaEsito(Preparazione p, EventoGoogle risposta) {
@@ -202,7 +204,7 @@ public class GoogleInvio {
         }
         // Scritture mirate: la riga può essere stata segnata di nuovo (o cancellata) mentre si inviava.
         if (eventoRepository.salvaEsito(p.appuntamentoId(), risposta.id(), risposta.etag(), risposta.aggiornato(),
-                ConversioneEventi.impronta(risposta)) == 0) {
+                ConversioneEventi.impronta(risposta), p.dettagli()) == 0) {
             return;
         }
         eventoRepository.spegniDaAllineare(p.appuntamentoId(), p.versione());
