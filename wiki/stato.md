@@ -820,9 +820,9 @@ Sessione senza codice. Andrea riporta la conversazione del 26 novembre con Edoar
 
 ## Prossimo passo consigliato
 
-**Aggiornato il 22 dicembre 2026, sera tardi — nuova veste conclusa, da committare** (sostituisce la voce sotto su git e punto di ripresa; i vincoli di Andrea restano validi).
+**Aggiornato il 22 dicembre 2026, sera tardi — nuova veste conclusa e committata** (sostituisce la voce sotto su git e punto di ripresa; i vincoli di Andrea restano validi).
 
-- **Git**: il lavoro precedente è committato (`a76174e`). Tutta la nuova veste è **fuori dallo staging, da committare**.
+- **Git**: tutto committato da Andrea (`ecee61b`).
 - **Fatto**: Nuova visita senza doppio scroll (da 1280 px il riepilogo scorre con la pagina, sotto è un pannello sopra la pagina); barra laterale compressa in automatico tra 1024 e 1279 px finché non si sceglie; nessuno scroll laterale della pagina o delle tabelle Pazienti, Piani ed editor nelle misure provate; kcal del giorno uguali tra lista e tessera; gli altri difetti sono elencati nel [piano](../docs/superpowers/plans/2026-12-22-nuova-veste.md).
 - **Verifiche**: vitest 750/750, vue-tsc pulito, browser su `hexis_test` a 1440, 1280, 1024, 768 e 375 px; chiaro e scuro (29 schermate); pagine di accesso, stampa, due fattori, sessione scaduta e dispositivi veri non rifatti nella prova finale. Backend non toccato.
 - **Caratteri**: titoli e numeri in Archivo senza corsivo, Fraunces solo per «Hexis» ([0009](decisioni/0009-palette-verde-petrolio-lime.md)). Anche nella stampa del piano.
@@ -831,9 +831,9 @@ Sessione senza codice. Andrea riporta la conversazione del 26 novembre con Edoar
 - **Scheda paziente**: indicatori e curva nella fascia, piani sotto lo stesso asse (`PercorsoPaziente.vue`, `PercorsoCurva.vue`, regole in [0011](decisioni/0011-gerarchia-dei-riquadri.md)); in Panoramica restano i grafici di BMI e Composizione.
 - **Pazienti, Piani, Alimenti**: ricerca e filtri senza card; colonna del tempo provata e scartata ([0011](decisioni/0011-gerarchia-dei-riquadri.md)).
 - **Test nuovi** (chiesti da Andrea): `GiornataTimeline`, `PercorsoPaziente`, `PercorsoCurva`, 24 in tutto.
-- **Da dove ripartire**: il piano è concluso; dopo il commit, scegliere il prossimo lavoro con Andrea.
+- **Da dove ripartire**: il piano è concluso; scegliere il prossimo lavoro con Andrea.
 - **Difetti lasciati**: elenco nel [piano](../docs/superpowers/plans/2026-12-22-nuova-veste.md#stato).
-- **Pulizia**: i worktree `agenda-studio`, `eventi-google` e `ritocchi` si possono eliminare con l'ok di Andrea; chiedere anche per `lista-pazienti-paginata` e `piano-alimentare`.
+- **Pulizia**: eliminati i cinque worktree (`agenda-studio`, `eventi-google`, `ritocchi`, `lista-pazienti-paginata`, `piano-alimentare`), già integrati in `master`. Le indicazioni sui worktree nelle voci sotto sono superate.
 
 **Aggiornato il 22 dicembre 2026, notte — handoff: nuova veste confermata, implementazione da iniziare** (si aggiunge alle due voci sotto; quella sulla direzione «da confermare» è **superata** su questo punto).
 
