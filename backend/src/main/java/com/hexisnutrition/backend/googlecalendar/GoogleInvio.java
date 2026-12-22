@@ -204,7 +204,7 @@ public class GoogleInvio {
         }
         // Scritture mirate: la riga può essere stata segnata di nuovo (o cancellata) mentre si inviava.
         if (eventoRepository.salvaEsito(p.appuntamentoId(), risposta.id(), risposta.etag(), risposta.aggiornato(),
-                ConversioneEventi.impronta(risposta), p.dettagli()) == 0) {
+                ConversioneEventi.impronta(risposta), p.dettagli(), ConversioneEventi.FORMATO_ATTUALE) == 0) {
             return;
         }
         eventoRepository.spegniDaAllineare(p.appuntamentoId(), p.versione());

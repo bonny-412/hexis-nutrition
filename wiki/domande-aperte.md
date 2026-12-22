@@ -3,7 +3,7 @@ title: Domande aperte
 tags: [domande-aperte]
 stato: stabile
 creato: 2026-08-08
-aggiornato: 2026-12-21
+aggiornato: 2026-12-22
 fonti: [sorgenti/2026-11-27-collaudo-bug.md, docs/superpowers/specs/2026-11-27-blocco-su-piu-giorni-design.md, sorgenti/2026-11-27-webapp-mac-e-privacy.md, sorgenti/2026-11-27-da-fare-dominio-docker-admin.md, sorgenti/2026-11-27-da-fare-gdpr-log-email.md, sorgenti/2026-11-26-richieste-di-edoardo.md, sorgenti/2026-11-26-accordo-con-edoardo.md, sorgenti/2026-08-08-scope-e-stack-iniziali.md, sorgenti/2026-08-08-brainstorming-fondamenta-e-scope-funzionale.md, sorgenti/2026-08-09-migrazione-a-repo-unico.md, log.md#2026-08-31-handoff--bug-fix-controlli-pazientenuovoview--ux-maiuscola-errori-live, log.md#2026-09-01-handoff--pagina-nuovo-paziente-eta-componente-visita-e-data-nascita-obbligatoria]
 ---
 
@@ -25,6 +25,7 @@ fonti: [sorgenti/2026-11-27-collaudo-bug.md, docs/superpowers/specs/2026-11-27-b
 - **Verifiche legali prima della vendita** (2026-11-17): (1) la licenza della banca dati BDA-IEO consente l'uso in un prodotto commerciale? (2) i calcoli clinici (plicometria, indici) fanno rientrare Hexis nel regolamento europeo sui dispositivi medici (MDR)? (3) adempimenti GDPR per dati sanitari e ruoli di titolare e responsabile del trattamento. Nessuna è stata verificata.
 - **Accordo con Edoardo** (2026-11-17, aggiornato il 2026-11-27): concordati **30 €/h** e **100 h** per la prima parte, e il primo rilascio solo per l'area del professionista. Ancora da chiarire: cosa copre "la prima parte" (il fatto finora o tutto fino alla messa online); se il lavoro successivo si paga sempre a 30 €/h; quota o partecipazione alle vendite; proprietà del codice; manutenzione e assistenza; tempi di pagamento; uscita di uno dei due. Vedi [stato](stato.md), sessioni del 17 e del 27 novembre 2026.
 - **Messa online dell'area professionista** (2026-11-27): ora è il prossimo traguardo. Provider, dominio, GDPR e collaudo sono le domande sul deploy già elencate sopra, diventate prioritarie.
+- **Comportamenti notati nel giro di design** (2026-12-22): il Confronto visite parte dalla prima visita, meglio dalle ultime due? «Cerca ovunque» trova solo pazienti e azioni: rinominarlo o estenderlo? La BIA accetta un file che poi non viene salvato: togliere il riquadro finché non è pronta?
 
 ## Da fare per la messa online, da discutere (2026-11-27)
 

@@ -1438,3 +1438,25 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 
 - Aggiunto il [piano dei ritocchi](../docs/superpowers/plans/2026-12-21-ritocchi-schermate.md): otto punti dopo aver rivisto login, editor, nuova visita, tema scuro, stampa ed elenchi.
 - I tre piani sono in esecuzione con agenti in `.claude/worktrees/` (`agenda-studio`, `eventi-google`, `ritocchi`): quel codice non è in questo repo né nel commit. Punto di ripresa in [stato](stato.md#prossimo-passo-consigliato).
+
+## [2026-12-22] handoff | Nuova agenda, eventi Google V44 e ritocchi finiti
+
+- Uniti i tre worktree nella cartella principale, in staging e senza commit. Backend 571/571, vitest 726/726, vue-tsc pulito.
+- **Agenda**: nuova [decisione 0015](decisioni/0015-ridisegno-agenda.md), con le scelte prese durante l'implementazione.
+- **Google**: formato 2 degli eventi, migrazione V44; aggiornati [google-calendar](moduli/google-calendar.md) e [modello-dati](modello-dati.md). Quattro [prove a mano](prove-a-mano.md) nuove (19–22).
+- **Ritocchi**: «Filtri» sulla riga della ricerca, riquadro con le misure che mancano all'ultima visita, data su massa grassa e magra quando non vengono dall'ultima visita, `?statoAccount=` ignorato con l'area paziente spenta.
+- **Dal giro nel browser**: corretti barra dell'agenda su telefono e tablet, etichetta dell'ora corrente, pulsante degli elenchi vuoti di Pazienti e Piani.
+- **Secondo giro**: quattro rifiniture su agenda e Dashboard, import mancante in `OrdinamentoSchede`, controlli mancanti fatti (stampa, sola lettura, tastiera, Mese scuro, Piani, «Nuova visita»). Vitest 726/726.
+- **Terzo giro**: piano concluso leggibile (`classiSolaLettura`) e tabelle Piani e Pazienti che non escono più dal riquadro da 1280 px, misurate a 1280, 1440 e 1600. Vitest 726/726.
+
+## [2026-12-22] handoff | Giro di design e bozzetti, direzione da confermare
+
+- Giro di tutta l'app con `frontend-design` su computer, tablet e telefono, poi circa 70 bozzetti di schermate e stati, con il vincolo di Andrea che le funzioni restino le stesse. Nessuna modifica al codice.
+- Nuovi [direzione e difetti](../docs/ui-review-2026-12-22-direzione.md) e [inventario delle funzioni](../docs/ui-review-2026-12-22-inventario-funzioni.md); immagini e galleria in `.superpowers/giro-design/`, non versionate.
+- Ritirata la barra laterale chiara del primo passaggio: scura, come chiedeva Andrea. Aggiunto l'header fisso.
+- In attesa di Andrea: conferma della direzione e delle tre aggiunte. Punto di ripresa in [stato](stato.md#prossimo-passo-consigliato).
+
+## [2026-12-22] handoff | Nuova veste confermata, piano scritto
+
+- Andrea conferma la direzione con tutte e tre le aggiunte. Cambia due cose rispetto ai bozzetti: barra laterale staccata e header restano come oggi. Chiede campi della stessa dimensione in Nuova visita e nessun doppio scroll.
+- Scritto il [piano](../docs/superpowers/plans/2026-12-22-nuova-veste.md). Nessuna modifica al codice. Punto di ripresa in [stato](stato.md#prossimo-passo-consigliato).

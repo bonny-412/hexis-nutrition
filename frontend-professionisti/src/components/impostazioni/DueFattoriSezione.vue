@@ -45,6 +45,8 @@ const testoRimasti = computed(() => {
 })
 
 const attivando = ref(false)
+// Solo nello stato iniziale il pulsante sta a destra del testo (da 640 px).
+const azioneADestra = computed(() => !attivando.value && !attivo.value)
 // Finché i codici di recupero appena generati non sono salvati, lasciare la pagina chiede conferma.
 const codiciDaSalvare = ref(false)
 const { aperta: confermaUscitaAperta, esciSenzaSalvare } = useConfermaUscita(() => codiciDaSalvare.value)
@@ -184,8 +186,8 @@ async function disattivaDueFattori() {
 </script>
 
 <template>
-  <Card v-if="p?.dueFattoriDisponibile" data-test="due-fattori-sezione" class="bg-(--surf) shadow-none ring-(--bd)">
-    <CardHeader>
+  <Card v-if="p?.dueFattoriDisponibile" data-test="due-fattori-sezione" class="bg-(--surf) shadow-none ring-(--bd)" :class="{ 'sm:flex-row sm:items-center': azioneADestra }">
+    <CardHeader :class="{ 'sm:flex-1': azioneADestra }">
       <div class="flex items-start gap-3.5">
         <span class="flex size-10 flex-none items-center justify-center rounded-xl bg-(--mint) text-(--green-d)" aria-hidden="true">
           <ShieldCheck :size="20" :stroke-width="1.8" />
@@ -211,7 +213,7 @@ async function disattivaDueFattori() {
         @codici-da-salvare="codiciDaSalvare = $event"
       />
 
-      <div v-else-if="!attivo" class="flex flex-col items-start gap-2">
+      <div v-else-if="!attivo" class="flex flex-col items-start gap-2 sm:items-end">
         <Button type="button" data-test="due-fattori-attiva" @click="attivando = true"><ShieldCheck /> Attiva</Button>
         <p v-if="obbligatorio" class="text-xs text-(--fg3)">Il tuo account richiede l'accesso a due fattori.</p>
       </div>

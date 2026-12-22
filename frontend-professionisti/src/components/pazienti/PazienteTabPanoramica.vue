@@ -3,7 +3,8 @@ import { computed } from 'vue'
 import type { Paziente, Visita } from '@/api/pazienti'
 import type { AndamentoPaziente } from '@/utils/andamento'
 import { formattaDataItalianaConMese } from '@/utils/data'
-import { Stethoscope, ClipboardPlus } from '@lucide/vue'
+import { haCirconferenze } from '@/utils/visita'
+import { Stethoscope, ClipboardPlus, Pencil } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import StatoVuoto from '@/components/StatoVuoto.vue'
 import AndamentoChart from './AndamentoChart.vue'
@@ -29,6 +30,15 @@ const ultimaVisita = computed<Visita | null>(() =>
 const didascaliaUltimaVisita = computed(() =>
   ultimaVisita.value ? `Ultima visita, ${formattaDataItalianaConMese(ultimaVisita.value.dataVisita)}` : undefined,
 )
+// Solo le misure dell'ultima visita: le visite precedenti possono averle, il testo parla di questa.
+const haPlicometria = computed(() => !!ultimaVisita.value?.plicometria)
+const conCirconferenze = computed(() => haCirconferenze(ultimaVisita.value))
+const misureMancanti = computed(() => {
+  if (!ultimaVisita.value) return null
+  if (!haPlicometria.value && !conCirconferenze.value) return 'mancano plicometria e circonferenze'
+  if (!haPlicometria.value) return 'manca la plicometria'
+  return conCirconferenze.value ? null : 'mancano le circonferenze'
+})
 </script>
 
 <template>
@@ -60,33 +70,59 @@ const didascaliaUltimaVisita = computed(() =>
       </div>
 
       <div v-else class="space-y-4">
-        <!-- Con una sola visita un grafico è un punto isolato: i valori sono già nella riga di indicatori in alto. -->
+        <!-- Con una sola visita un grafico è un punto isolato: i valori sono già nella riga di indicatori in alto.
+             Se mancano anche delle misure, la frase sta nel riquadro unico in fondo. -->
         <p
-          v-if="visite.length === 1"
+          v-if="visite.length === 1 && !misureMancanti"
           data-test="andamento-una-visita"
           class="rounded-2xl border border-dashed border-(--bd2) px-5 py-3 text-sm text-(--fg3)"
         >
           I grafici dell'andamento compaiono dalla seconda visita.
         </p>
-        <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div v-if="visite.length > 1" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <AndamentoChart titolo="Peso" unita="kg" :andamento="andamento.peso" colore="var(--chart-1)" :decimali="2" />
           <!-- Peso e BMI sono grafici a una serie affiancati: stesso petrolio, il titolo basta a distinguerli. -->
           <AndamentoChart titolo="BMI" unita="" :andamento="andamento.bmi" colore="var(--chart-1)" />
 
           <ComposizioneChart :grasso="andamento.percentualeGrassoCorporeo" :magra="andamento.massaMagra" />
+        </div>
+
+        <div
+          v-if="haPlicometria || conCirconferenze"
+          class="grid grid-cols-1 gap-4 sm:items-start"
+          :class="{ 'sm:grid-cols-2': haPlicometria && conCirconferenze }"
+        >
+          <PlicometriaCard v-if="haPlicometria" :visita="ultimaVisita" :didascalia="didascaliaUltimaVisita" />
+
+          <CirconferenzeCard v-if="conCirconferenze" :visita="ultimaVisita" :didascalia="didascaliaUltimaVisita" />
+        </div>
+
+        <!-- Un solo riquadro per ciò che non c'è, invece di una card vuota per ogni misura. -->
+        <div
+          v-if="misureMancanti"
+          data-test="misure-mancanti"
+          class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border border-dashed border-(--bd2) px-5 py-4"
+        >
+          <div class="min-w-0 flex-1 basis-64 space-y-1">
+            <p class="text-sm font-semibold text-(--fg)">
+              Nella visita del {{ formattaDataItalianaConMese(ultimaVisita!.dataVisita) }} {{ misureMancanti }}.
+            </p>
+            <p v-if="visite.length === 1" class="text-sm text-(--fg3)">I grafici dell'andamento compaiono dalla seconda visita.</p>
+            <p class="text-xs text-(--fg3)">
+              <span class="font-semibold text-(--fg2)">BIA</span> · la bioimpedenziometria non è ancora supportata.
+            </p>
+          </div>
+          <Button v-if="!paziente.archiviato" as-child variant="neutral" size="sm">
+            <router-link :to="`/pazienti/${paziente.id}/visite/${ultimaVisita!.id}/modifica`">
+              <Pencil :size="14" /> Completa la visita
+            </router-link>
+          </Button>
+        </div>
+        <!-- La BIA non è ancora supportata: una riga, non una card vuota accanto ai dati veri. -->
+        <p v-else class="rounded-xl border border-dashed border-(--bd2) px-4 py-2.5 text-xs text-(--fg3)">
+          <span class="font-semibold text-(--fg2)">BIA</span> · la bioimpedenziometria non è ancora supportata.
+        </p>
       </div>
-
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-start">
-
-        <PlicometriaCard :visita="ultimaVisita" :didascalia="didascaliaUltimaVisita" />
-
-        <CirconferenzeCard :visita="ultimaVisita" :didascalia="didascaliaUltimaVisita" />
-      </div>
-      <!-- La BIA non è ancora supportata: una riga, non una card vuota accanto ai dati veri. -->
-      <p class="rounded-xl border border-dashed border-(--bd2) px-4 py-2.5 text-xs text-(--fg3)">
-        <span class="font-semibold text-(--fg2)">BIA</span> · la bioimpedenziometria non è ancora supportata.
-      </p>
-    </div>
     </div>
 
     <!-- Colonna laterale: profilo del paziente, indipendente dalle visite -->

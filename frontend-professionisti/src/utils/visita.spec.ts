@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ETICHETTE_OBIETTIVO, categoriaBmi, formattaNumero } from './visita'
+import { ETICHETTE_OBIETTIVO, categoriaBmi, formattaNumero, haCirconferenze } from './visita'
+import type { Visita } from '@/api/pazienti'
 
 describe('ETICHETTE_OBIETTIVO', () => {
   it('associa un\'etichetta leggibile a ogni valore di obiettivo', () => {
@@ -41,5 +42,24 @@ describe('formattaNumero', () => {
   it('rispetta il numero di decimali richiesto', () => {
     expect(formattaNumero(18.25, 2)).toBe('18,25')
     expect(formattaNumero(80, 0)).toBe('80')
+  })
+})
+
+describe('haCirconferenze', () => {
+  const conCirconferenze = (circonferenze: Record<string, unknown>) => ({ circonferenze }) as unknown as Visita
+
+  it('è falso senza visita o con tutte le misure vuote', () => {
+    expect(haCirconferenze(null)).toBe(false)
+    expect(haCirconferenze(undefined)).toBe(false)
+    expect(haCirconferenze(conCirconferenze({ vitaCm: null, cosciaCm: null }))).toBe(false)
+  })
+
+  it('è vero con almeno una misura, del tronco o degli arti', () => {
+    expect(haCirconferenze(conCirconferenze({ vitaCm: 80 }))).toBe(true)
+    expect(haCirconferenze(conCirconferenze({ vitaCm: null, polpaccioDominanteCm: 36 }))).toBe(true)
+  })
+
+  it('ignora i campi che la card non mostra e quelli assenti', () => {
+    expect(haCirconferenze(conCirconferenze({ id: 'c1' }))).toBe(false)
   })
 })

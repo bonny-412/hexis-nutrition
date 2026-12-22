@@ -3,7 +3,7 @@ title: 0009 - Palette "Verde petrolio + Lime"
 tags: [adr, ui, palette, frontend]
 stato: in-discussione
 creato: 2026-11-16
-aggiornato: 2026-11-25
+aggiornato: 2026-12-22
 fonti: [../../frontend-professionisti/src/assets/main.css, ../stato.md, ../log.md]
 ---
 
@@ -24,6 +24,7 @@ Il dietologo che userà l'app ha scelto, da una conversazione con ChatGPT, la pa
 - **Etichette dei campi** in minuscolo (13 px, peso medio) in tutta l'app. Dal 2026-11-16 anche intestazioni di tabella, titoli delle card dei grafici e dei blocchi della scheda paziente sono in minuscolo; restano in maiuscolo solo giorni del calendario, sidebar e piccole etichette del profilo paziente.
 - **Tipografia nelle tabelle**: Fraunces solo per i titoli di pagina e di card; nomi di pazienti e alimenti nelle righe in Figtree. I nomi della BDA (in maiuscolo) si mostrano con `nomeAlimentoLeggibile` (`utils/testo.ts`): "Acciughe o alici".
 - **Tema scuro "Notte di petrolio"** (2026-11-16, terza versione, provata dal vivo nel browser prima di applicarla): fondo quasi nero con poco verde (`--bg` `#0B1413`, `--surf` `#121D1C`), sidebar più scura della pagina (`--side` `#060E0D`) come l'isola scura del tema chiaro, un solo petrolio per i primari (`--green` `#3DBFAE` con testo scuro `#04201C`), blocchi hero in petrolio profondo (`--hero` `#0E3A35`) invece del petrolio pieno che abbagliava, voce attiva della sidebar con tinta petrolio invece del lime (che diventava kaki). Il tema chiaro non è cambiato.
+- **Impegni in agenda (dal 2026-12-22)**: fondo pieno per tipo con i token `--ev-*` (visita verde, videoconsulto blu, promemoria ambra, indisponibilità grigia), senza barra laterale: vedi [0015](0015-ridisegno-agenda.md). Sostituisce la prima frase del punto seguente; in Giorno le sovrapposizioni fino a tre sono affiancate.
 - **Calendario**: il videoconsulto ha il bordo sinistro verde scuro (`--fg`), per distinguerlo dalla visita in studio. Gli appuntamenti sovrapposti nella vista Settimana si sfalsano a cascata (`stileCorsia` in `utils/agenda.ts`) invece di dividersi la colonna.
 - **Grafici** (2026-11-16, i quattro verdi erano indistinguibili): `--chart-1` petrolio `#087F74` (peso, proteine), `--chart-2` viola `#7559C4` (BMI, grassi), `--chart-3` ocra `#C27C12` (% grasso, carboidrati), `--chart-4` blu `#3A6CC2` (massa magra); in scuro `#3DBFAE` / `#AE97EE` / `#E5B04A` / `#82A6EE`. Nel confronto tra visite la visita A è grigia (`--fg4`), la B petrolio.
 - **Logo e favicon** (2026-11-16): la H passa dal verde bosco `#236545` al petrolio chiaro `#4FB3A7`, la foglia dalla salvia `#85C49A` al lime `#C7F36B`; il logo vive su fondo scuro (sidebar, pannello login). La favicon e il logo del login da mobile stanno in una tessera verde scuro `#183C3A`, leggibile su fondi chiari e scuri. Originale salvato fuori dal repo solo per la sessione: si recupera da git.

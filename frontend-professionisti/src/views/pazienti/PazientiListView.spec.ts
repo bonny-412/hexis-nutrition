@@ -142,8 +142,7 @@ describe('PazientiListView', () => {
     vi.mocked(pazientiApi.cerca).mockResolvedValue(paginaCon([pazienteEsempio]))
     const wrapper = await montaView()
 
-    const toggleFiltri = wrapper.findAll('button').find((b) => b.text().includes('Filtri avanzati'))
-    await toggleFiltri?.trigger('click')
+    await wrapper.get('[data-test="filtri-avanzati-toggle"]').trigger('click')
     await flushPromises()
     vi.mocked(pazientiApi.cerca).mockClear()
 
@@ -157,8 +156,7 @@ describe('PazientiListView', () => {
   it('il toggle "Mostra pazienti archiviati" richiama cerca() con archiviato:true e nasconde Invita', async () => {
     vi.mocked(pazientiApi.cerca).mockResolvedValueOnce(paginaCon([pazienteEsempio]))
     const wrapper = await montaView()
-    const toggleFiltri = wrapper.findAll('button').find((b) => b.text().includes('Filtri avanzati'))
-    await toggleFiltri?.trigger('click')
+    await wrapper.get('[data-test="filtri-avanzati-toggle"]').trigger('click')
     await flushPromises()
 
     vi.mocked(pazientiApi.cerca).mockResolvedValueOnce(paginaCon([{ ...pazienteEsempio, archiviato: true }]))
@@ -174,8 +172,7 @@ describe('PazientiListView', () => {
     vi.mocked(pazientiApi.cerca).mockResolvedValue(paginaCon([pazienteEsempio]))
     const wrapper = await montaView()
     await wrapper.find('input[type="search"]').setValue('marco')
-    const toggleFiltri = wrapper.findAll('button').find((b) => b.text().includes('Filtri avanzati'))
-    await toggleFiltri?.trigger('click')
+    await wrapper.get('[data-test="filtri-avanzati-toggle"]').trigger('click')
     await flushPromises()
 
     const pulisci = wrapper.findAll('button').find((b) => b.text() === 'Pulisci filtri')
@@ -315,8 +312,7 @@ describe('PazientiListView', () => {
     vi.mocked(pazientiApi.cerca).mockResolvedValue(paginaCon([{ ...pazienteEsempio, archiviato: true }]))
     vi.mocked(pazientiApi.deArchivia).mockResolvedValue(undefined)
     const wrapper = await montaView(true)
-    const toggleFiltri = wrapper.findAll('button').find((b) => b.text().includes('Filtri avanzati'))
-    await toggleFiltri?.trigger('click')
+    await wrapper.get('[data-test="filtri-avanzati-toggle"]').trigger('click')
     await flushPromises()
     await wrapper.find('#filtro-mostra-archiviati').trigger('click')
     await flushPromises()
@@ -337,8 +333,7 @@ describe('PazientiListView', () => {
     vi.mocked(pazientiApi.cerca).mockResolvedValue(paginaCon([{ ...pazienteEsempio, archiviato: true }]))
     vi.mocked(pazientiApi.deArchivia).mockRejectedValue(new Error('500'))
     const wrapper = await montaView(true)
-    const toggleFiltri = wrapper.findAll('button').find((b) => b.text().includes('Filtri avanzati'))
-    await toggleFiltri?.trigger('click')
+    await wrapper.get('[data-test="filtri-avanzati-toggle"]').trigger('click')
     await flushPromises()
     await wrapper.find('#filtro-mostra-archiviati').trigger('click')
     await flushPromises()
@@ -404,5 +399,62 @@ describe('PazientiListView', () => {
     expect(pazientiApi.cerca).toHaveBeenLastCalledWith(expect.objectContaining({ pagina: 0 }))
     expect(wrapper.text()).toContain('Luca Verdi')
     wrapper.unmount()
+  })
+
+  it('il pulsante "Filtri" sta sulla riga della ricerca, conta i filtri attivi e dice se il pannello è aperto', async () => {
+    vi.mocked(pazientiApi.cerca).mockResolvedValue(paginaCon([pazienteEsempio]))
+    const wrapper = await montaView()
+    const filtri = wrapper.get('[data-test="filtri-avanzati-toggle"]')
+
+    expect(filtri.element.parentElement?.querySelector('input[type="search"]')).not.toBeNull()
+    expect(filtri.text()).toBe('Filtri')
+    expect(filtri.attributes('aria-label')).toBeUndefined()
+    expect(filtri.attributes('aria-expanded')).toBe('false')
+
+    await filtri.trigger('click')
+    expect(filtri.attributes('aria-expanded')).toBe('true')
+    const picker = wrapper.findAllComponents(DatePicker)
+    picker.find((c) => c.props('id') === 'data-ultima-visita-da')?.vm.$emit('update:modelValue', '1990-01-01')
+    picker.find((c) => c.props('id') === 'data-ultima-visita-a')?.vm.$emit('update:modelValue', '1990-02-01')
+    await flushPromises()
+    await filtri.trigger('click')
+
+    // Pannello chiuso: il numero resta leggibile sul pulsante.
+    expect(filtri.attributes('aria-expanded')).toBe('false')
+    expect(filtri.text()).toBe('Filtri · 2')
+    expect(filtri.attributes('aria-label')).toBe('Filtri, 2 attivi')
+    expect(wrapper.text()).not.toContain('Nessuno attivo')
+  })
+
+  it('in vista schede toglie il riquadro esterno, in tabella lo tiene solo dove si vede la tabella', async () => {
+    vi.mocked(pazientiApi.cerca).mockResolvedValue(paginaCon([pazienteEsempio]))
+    const tabella = await montaView()
+    const inTabella = tabella.get('[data-test="riquadro-elenco"]').classes()
+    expect(inTabella).toContain('md:border')
+    expect(inTabella).not.toContain('border')
+    const elenco = tabella.get('[data-test="schede-pazienti"]').classes()
+    expect(elenco).not.toContain('p-3')
+    expect(elenco).not.toContain('bg-(--bg)')
+    tabella.unmount()
+
+    localStorage.setItem('hexis.vista.pazienti', 'schede')
+    const wrapper = await montaView()
+    localStorage.removeItem('hexis.vista.pazienti')
+    expect(wrapper.get('[data-test="riquadro-elenco"]').classes().filter((c) => /border|bg-|rounded/.test(c))).toEqual([])
+    // La paginazione, senza il contenitore attorno, ha il suo riquadro.
+    expect(wrapper.get('[data-test="paginazione"]').classes()).toEqual(expect.arrayContaining(['border', 'rounded-2xl']))
+  })
+
+  it.each([
+    ['errore', () => vi.mocked(pazientiApi.cerca).mockRejectedValue(new Error('500'))],
+    ['elenco vuoto', () => vi.mocked(pazientiApi.cerca).mockResolvedValue(paginaCon([]))],
+    ['caricamento', () => vi.mocked(pazientiApi.cerca).mockReturnValue(new Promise(() => {}))],
+  ])('anche in vista schede %s tiene il riquadro', async (_, prepara) => {
+    prepara()
+    localStorage.setItem('hexis.vista.pazienti', 'schede')
+    const wrapper = await montaView()
+    localStorage.removeItem('hexis.vista.pazienti')
+
+    expect(wrapper.get('[data-test="riquadro-elenco"]').classes()).toEqual(expect.arrayContaining(['border', 'rounded-2xl', 'bg-(--surf)']))
   })
 })

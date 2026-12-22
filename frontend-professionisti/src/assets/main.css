@@ -6,17 +6,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Fascia bloccata dell'agenda: righe diagonali sottili, il segno comune di "non disponibile".
-   Usa i token del tema, quindi vale anche al buio. */
-@utility tratteggio-blocco {
-  background-color: var(--soft);
-  background-image: repeating-linear-gradient(
-    135deg,
-    color-mix(in oklab, var(--fg4) 28%, transparent) 0 1px,
-    transparent 1px 7px
-  );
-}
-
 :root {
   /* Palette "Verde petrolio + Lime": petrolio #087F74 (pulsanti), lime #C7F36B (solo segnali),
      sfondo #F5F8F6, verde scuro #183C3A (testo e sidebar). Errori in rosso lampone (#B82E47) e avvisi in ambra (#855600 su #FFF4D9), scelti per stare con petrolio e lime. */
@@ -28,6 +17,17 @@
   --soft: #FAFCFB;
   --hover: #E8F0ED;
   --agenda-domenica: #EDF3F0;
+  /* Impegni dell'agenda, per tipo: fondo e testo (contrasto oltre 4,5). */
+  --ev-studio: #CFEAE5;
+  --ev-studio-fg: #06524B;
+  --ev-video: #DDE7F8;
+  --ev-video-fg: #234A8C;
+  --ev-promemoria: #FFF4D9;
+  --ev-promemoria-fg: #6E4700;
+  --ev-chiusura: #E8F0ED;
+  --ev-chiusura-fg: #183C3A;
+  --ev-passato: #EEF3F1;
+  --ev-passato-fg: #506B68;
   --fg: #183C3A;
   --fg2: #4A6663;
   --fg3: #506B68;
@@ -127,6 +127,16 @@
   --soft: #1A2926;
   --hover: #1E2E2B;
   --agenda-domenica: #0F1A18;
+  --ev-studio: #17443E;
+  --ev-studio-fg: #A5E8DD;
+  --ev-video: #22355A;
+  --ev-video-fg: #BCD0F7;
+  --ev-promemoria: #3A3014;
+  --ev-promemoria-fg: #EFD283;
+  --ev-chiusura: #2A3B37;
+  --ev-chiusura-fg: #E4EDEB;
+  --ev-passato: #1E2E2B;
+  --ev-passato-fg: #A7B9B5;
 
   /* Testi */
   --fg: #E4EDEB;

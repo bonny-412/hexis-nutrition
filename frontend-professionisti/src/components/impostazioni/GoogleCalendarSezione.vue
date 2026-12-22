@@ -63,6 +63,8 @@ let riletturaSenzaProgressi = 0
 let finePrimaLettura: () => void = () => {}
 const primaLettura = new Promise<void>((risolvi) => { finePrimaLettura = risolvi })
 
+// Da non collegato, da 640 px: pulsante a destra del testo e nota sotto il testo. Gli altri stati restano in colonna.
+const daCollegare = computed(() => !caricamento.value && !errore.value && stato.value?.stato !== 'SCOLLEGANDO' && stato.value?.collegato === false)
 const scollegando = computed(() => stato.value?.stato === 'SCOLLEGANDO')
 const daRifare = computed(() => stato.value?.stato === 'DA_RIFARE')
 const sospeso = computed(() => stato.value?.stato === 'SOSPESO')
@@ -329,7 +331,11 @@ const testoDaRifare = computed(() => {
 </script>
 
 <template>
-  <Card data-test="google-calendar-sezione" class="bg-(--surf) shadow-none ring-(--bd)">
+  <Card
+    data-test="google-calendar-sezione"
+    class="bg-(--surf) shadow-none ring-(--bd)"
+    :class="{ 'sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-y-1': daCollegare }"
+  >
     <CardHeader>
       <div class="flex items-start gap-3.5">
         <span class="flex size-10 flex-none items-center justify-center rounded-xl bg-(--mint) text-(--green-d)" aria-hidden="true">
@@ -346,7 +352,8 @@ const testoDaRifare = computed(() => {
       </div>
     </CardHeader>
 
-    <CardContent>
+    <!-- `contents`: pulsante e nota diventano celle della griglia della scheda. -->
+    <CardContent :class="{ 'sm:contents': daCollegare }">
       <CaricamentoLista v-if="caricamento" etichetta="Caricamento di Google Calendar" :righe="1" />
 
       <div v-else-if="errore" class="flex flex-wrap items-center gap-3">
@@ -360,13 +367,13 @@ const testoDaRifare = computed(() => {
         Scollegamento in corso: gli appuntamenti vengono tolti da Google.
       </p>
 
-      <div v-else-if="stato && !stato.collegato" class="flex flex-col items-start gap-2">
-        <Button type="button" :disabled="inCorso" data-test="google-collega" @click="collega">
+      <div v-else-if="stato && !stato.collegato" class="flex flex-col items-start gap-2 sm:contents">
+        <Button type="button" class="sm:col-start-2 sm:row-start-1 sm:mr-4" :disabled="inCorso" data-test="google-collega" @click="collega">
           <LoaderCircle v-if="inCorso" class="animate-spin motion-reduce:animate-none" />
           <Link2 v-else />
           Collega Google Calendar
         </Button>
-        <p class="text-xs text-(--fg3)">Ti porteremo su Google per il consenso: lascia spuntato l'accesso al calendario.</p>
+        <p class="text-xs text-(--fg3) sm:col-start-1 sm:row-start-2 sm:pr-4 sm:pl-17.5">Ti porteremo su Google per il consenso: lascia spuntato l'accesso al calendario.</p>
       </div>
 
       <div v-else-if="daRifare" class="flex flex-col gap-3">
@@ -458,7 +465,7 @@ const testoDaRifare = computed(() => {
           <div class="flex items-center justify-between gap-4">
             <div class="min-w-0">
               <p class="text-sm font-medium text-(--fg)">Dettagli su Google</p>
-              <Label for="google-dettagli-switch" class="mt-0.5 font-normal text-(--fg2)">Mostra nome del paziente e note</Label>
+              <Label for="google-dettagli-switch" class="mt-0.5 font-normal text-(--fg2)">Mostra nome del paziente, testo dei promemoria e link del videoconsulto</Label>
             </div>
             <Switch
               id="google-dettagli-switch"

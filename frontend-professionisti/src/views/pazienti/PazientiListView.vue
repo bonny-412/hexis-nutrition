@@ -19,7 +19,6 @@ import PazienteStatoAccount from '@/components/pazienti/PazienteStatoAccount.vue
 import { AREA_PAZIENTE_ATTIVA } from '@/config/funzioni'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -32,11 +31,12 @@ import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
 import { formattaDataItalianaConMese, isoATimestamp } from '@/utils/data'
 import { ETICHETTE_OBIETTIVO } from '@/utils/visita'
 import { classiAvatarPaziente, inizialiPaziente } from '@/utils/paziente'
-import { useVistaLista } from '@/composables/useVistaLista'
+import { haElementiInElenco, useVistaLista } from '@/composables/useVistaLista'
+import PulsanteFiltri from '@/components/liste/PulsanteFiltri.vue'
 import VistaListaToggle from '@/components/liste/VistaListaToggle.vue'
 import OrdinamentoSchede from '@/components/liste/OrdinamentoSchede.vue'
 
-const { vista, classiTabella, classiSchede } = useVistaLista('pazienti')
+const { vista, classiTabella, classiSchede, classiRiquadro, classiPaginazione } = useVistaLista('pazienti')
 
 const OPZIONI_ORDINAMENTO: { valore: CampoOrdinamento; etichetta: string }[] = [
   { valore: 'cognome', etichetta: 'Cognome' },
@@ -187,7 +187,9 @@ const route = useRoute()
 const router = useRouter()
 
 watch(() => route.query.statoAccount, (statoQuery) => {
-  statoAccount.value = chipStatoAccount.find((chip) => chip.valore === statoQuery)?.valore ?? 'TUTTI'
+  // Con l'area paziente spenta i chip non ci sono: un filtro dall'indirizzo non si vedrebbe.
+  const chip = AREA_PAZIENTE_ATTIVA ? chipStatoAccount.find((c) => c.valore === statoQuery) : undefined
+  statoAccount.value = chip?.valore ?? 'TUTTI'
   mostraArchiviati.value = false
   pagina.value = 0
 }, { immediate: true })
@@ -322,6 +324,8 @@ async function onDeArchivia(paziente: Paziente) {
   }
 }
 
+const conElementi = computed(() => haElementiInElenco(errore.value, caricamentoIniziale.value, paginaDati.value))
+
 const conteggioTesto = computed(() => {
   if (!paginaDati.value) return ''
   const { totaleElementi, paginaCorrente, dimensionePagina, contenuto } = paginaDati.value
@@ -351,8 +355,9 @@ const conteggioTesto = computed(() => {
           type="search"
           aria-label="Cerca per nome, email o codice fiscale"
           autocomplete="off" placeholder="Cerca per nome, email o codice fiscale…"
-          class="min-w-70 flex-1"
+          class="min-w-40 flex-1 sm:min-w-70"
         />
+        <PulsanteFiltri v-model:aperto="filtriAvanzatiAperti" :attivi="filtriAvanzatiAttivi" />
         <div v-if="AREA_PAZIENTE_ATTIVA" class="flex flex-wrap gap-1.5">
           <Button
             v-for="chip in chipStatoAccount"
@@ -367,23 +372,6 @@ const conteggioTesto = computed(() => {
           </Button>
         </div>
       </div>
-
-      <div class="my-3 h-px bg-(--div)" />
-
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        class="-ml-2 gap-2 text-xs font-bold text-(--fg2) aria-expanded:bg-transparent"
-        :aria-expanded="filtriAvanzatiAperti"
-        @click="filtriAvanzatiAperti = !filtriAvanzatiAperti"
-      >
-        <ChevronRight :size="14" class="transition-transform" :class="{ 'rotate-90': filtriAvanzatiAperti }" />
-        Filtri avanzati
-        <Badge :variant="filtriAvanzatiAttivi > 0 ? 'secondary' : 'outline'">
-          {{ filtriAvanzatiAttivi > 0 ? `${filtriAvanzatiAttivi} attivi` : 'Nessuno attivo' }}
-        </Badge>
-      </Button>
 
       <div v-if="filtriAvanzatiAperti" class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-2.5">
         <div class="flex flex-col gap-1.5">
@@ -438,7 +426,7 @@ const conteggioTesto = computed(() => {
       <VistaListaToggle v-model="vista" />
     </div>
 
-    <section class="overflow-clip rounded-2xl border border-(--bd) bg-(--surf)">
+    <section data-test="riquadro-elenco" :class="classiRiquadro(conElementi)">
       <ErroreLista v-if="errore" messaggio="Non è stato possibile caricare i pazienti." @riprova="carica" />
       <CaricamentoLista v-else-if="caricamentoIniziale" etichetta="Caricamento i pazienti" />
 
@@ -446,7 +434,7 @@ const conteggioTesto = computed(() => {
         <!-- Schede: sempre su mobile, su desktop se scelte con l'interruttore. -->
         <ul
           data-test="schede-pazienti"
-          class="grid grid-cols-1 gap-3 bg-(--bg) p-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+          class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
           :class="[classiSchede(), { 'pointer-events-none opacity-60': aggiornamentoInCorso }]"
         >
           <li
@@ -561,7 +549,8 @@ const conteggioTesto = computed(() => {
             </TableHeader>
             <TableBody>
               <TableRow v-for="paziente in paginaDati.contenuto" :key="paziente.id" class="hover:bg-(--soft)">
-                <TableCell>
+                <!-- Da xl la tabella non scorre di lato: paziente e piano si dividono lo spazio che resta e i nomi lunghi si troncano. -->
+                <TableCell class="xl:w-1/2 xl:max-w-0">
                   <div class="flex items-center gap-2.5">
                     <span
                       class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold"
@@ -569,12 +558,12 @@ const conteggioTesto = computed(() => {
                     >
                       {{ inizialiPaziente(paziente.nome, paziente.cognome) }}
                     </span>
-                    <div>
+                    <div class="min-w-0">
                       <!-- Nome non cliccabile: la scheda si apre dall'icona cartella, come nella tabella dei piani. -->
-                      <div class="font-semibold text-(--fg)">{{ paziente.nome }} {{ paziente.cognome }}</div>
+                      <div class="truncate font-semibold text-(--fg)" :title="`${paziente.nome} ${paziente.cognome}`">{{ paziente.nome }} {{ paziente.cognome }}</div>
                       <!-- Solo l'email: col codice fiscale la tabella non entrava a 1280 px (serve per l'intestazione fissa).
                         Il CF resta cercabile e compare passando il mouse. -->
-                      <div class="text-xs text-(--fg3)" :title="`Codice fiscale: ${paziente.codiceFiscale}`">{{ paziente.email }}</div>
+                      <div class="truncate text-xs text-(--fg3)" :title="`${paziente.email} · Codice fiscale: ${paziente.codiceFiscale}`">{{ paziente.email }}</div>
                     </div>
                   </div>
                 </TableCell>
@@ -601,10 +590,10 @@ const conteggioTesto = computed(() => {
                   </template>
                   <span v-else class="text-(--fg3)">—</span>
                 </TableCell>
-                <TableCell>
+                <TableCell class="xl:w-1/2 xl:max-w-0">
                   <template v-if="paziente.pianoNome">
-                    <div class="font-semibold" :class="CLASSE_TESTO_STATO_PIANO[paziente.pianoStato!]">{{ paziente.pianoNome }}</div>
-                    <div class="text-xs text-(--fg3)">{{ notaPiano(paziente) }}</div>
+                    <div class="truncate font-semibold" :title="paziente.pianoNome" :class="CLASSE_TESTO_STATO_PIANO[paziente.pianoStato!]">{{ paziente.pianoNome }}</div>
+                    <div class="truncate text-xs text-(--fg3)">{{ notaPiano(paziente) }}</div>
                   </template>
                   <span v-else class="text-(--fg3)">—</span>
                 </TableCell>
@@ -631,13 +620,18 @@ const conteggioTesto = computed(() => {
       </template>
 
       <StatoVuoto v-else-if="!filtriAttivi" :icona="Users" titolo="Nessun paziente presente" :testo="AREA_PAZIENTE_ATTIVA ? 'Inizia aggiungendo il primo paziente per consultare la sua scheda o invitarlo.' : 'Inizia aggiungendo il primo paziente per consultare la sua scheda.'" livello="h2">
-        <Button as-child class="active:not-aria-[haspopup]:translate-y-0.5"><UserPlus /> <router-link to="/pazienti/nuovo">Nuovo paziente</router-link></Button>
+        <Button as-child class="active:not-aria-[haspopup]:translate-y-0.5"><router-link to="/pazienti/nuovo"><UserPlus /> Nuovo paziente</router-link></Button>
       </StatoVuoto>
       <StatoVuoto v-else :icona="SearchX" titolo="Nessun risultato trovato" testo="Prova a modificare o resettare i filtri applicati." livello="h2">
         <Button type="button" variant="neutral" @click="pulisciFiltri"><FilterX /> Pulisci filtri</Button>
       </StatoVuoto>
 
-      <div v-if="paginaDati && !errore" class="flex items-center justify-between gap-3 border-t border-(--div) bg-(--soft) px-4.5 py-3">
+      <div
+        v-if="paginaDati && !errore"
+        data-test="paginazione"
+        class="flex items-center justify-between gap-3 bg-(--soft) px-4.5 py-3"
+        :class="classiPaginazione(conElementi)"
+      >
         <span class="text-xs text-(--fg3)">{{ conteggioTesto }}</span>
         <!-- Con una pagina sola i pulsanti sarebbero entrambi disattivati: resta solo il conteggio. -->
         <div v-if="paginaDati.totalePagine > 1" class="flex gap-2">

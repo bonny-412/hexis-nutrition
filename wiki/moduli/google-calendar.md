@@ -3,7 +3,7 @@ title: Google Calendar
 tags: [modulo, agenda, google-calendar, oauth]
 stato: stabile
 creato: 2026-12-10
-aggiornato: 2026-12-21
+aggiornato: 2026-12-22
 fonti: [../../docs/superpowers/specs/2026-12-10-google-calendar-design.md, ../../docs/superpowers/specs/2026-12-12-google-calendar-collegamento-sicuro-design.md, ../decisioni/0013-google-calendar.md]
 ---
 
@@ -14,6 +14,15 @@ Package `com.hexisnutrition.backend.googlecalendar` (migrazioni `V39__google_cal
 > **Dal 2026-12-21**: collegamento in due tempi con conferma autenticata, sospensione del collegamento, identità per `sub` e **dettagli ridotti** sul calendario. Design: [spec del 2026-12-12](../../docs/superpowers/specs/2026-12-12-google-calendar-collegamento-sicuro-design.md). Dove le sezioni sotto descrivono il vecchio comportamento (ritorno che collega da solo, nome del paziente nel titolo, identità per email) vale la spec; lo dicono le note e le sezioni nuove qui di seguito. Cosa resta aperto: [Verifiche fatte e da fare](#verifiche-fatte-e-da-fare-2026-12-21).
 
 ## Cosa compare su Google
+
+> **Formato 2 (V44, 2026-12-22)**, prevale sulla tabella e sui colori qui sotto:
+>
+> - il blocco si chiama `Indisponibilità` (o `Indisponibilità – testo` con i dettagli completi), non più `Bloccato`;
+> - il link del videoconsulto sta nel **luogo**, solo con i dettagli completi; con i ridotti il luogo si svuota;
+> - il promemoria risulta «disponibile» e non occupa il calendario;
+> - il videoconsulto è Mirtillo (`9`, blu) invece di Pavone.
+>
+> Gli eventi già inviati sono a `formato_inviato = 1`: li aggiorna `GooglePuliziaDettagli` in sottofondo, **solo da oggi in avanti**, con `events.patch` e `If-Match`, senza segnarli da allineare. Quindi **al primo avvio** luogo, colore e disponibilità messi a mano su Google in quegli eventi vengono sovrascritti.
 
 La tabella descrive i **dettagli completi** (scelta esplicita del professionista). Dal 2026-12-21 il predefinito è **ridotto**: vedi [Dettagli su Google](#dettagli-su-google-dal-2026-12-21).
 
@@ -150,6 +159,7 @@ Unito a master il 2026-12-21, dopo la V42 dei due fattori. Il reset della passwo
 
 ## Limiti noti
 
+- **Dettagli completi → ridotti → completi con una risposta di Google persa**: l'evento può restare ridotto fino alla modifica successiva. È il lato sicuro: mai un nome di troppo.
 - **Invio e lettura sullo stesso evento nello stesso istante** prendono i lock in ordine opposto (evento e collegamento): PostgreSQL può annullare una delle due transazioni. L'invio si riprova; se cade la lettura, Hexis riscrive il proprio orario. Finestra di millisecondi, trovato nella revisione del 2026-12-21 e non corretto.
 
 - Duplicati, aggiornamenti persi, token illeggibile, errori di configurazione, scollegamento durante un invio e log non sanificato: **risolti** il 2026-12-10 (id deterministici, scritture mirate, V40, `conErrore`).

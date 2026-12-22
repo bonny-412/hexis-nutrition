@@ -42,6 +42,16 @@ describe('AppuntamentoDettaglioDialog', () => {
     wrapper.unmount()
   })
 
+  it('dice «da concludere» accanto al tipo della visita finita ancora programmata', async () => {
+    const passata = await monta({ ...visita, data: '2020-01-10' })
+    expect(cerca('tipo')!.textContent).toBe('Videoconsulto · da concludere')
+    passata.unmount()
+    document.body.innerHTML = ''
+    const futura = await monta({ ...visita, data: '2999-01-10' })
+    expect(cerca('tipo')!.textContent).toBe('Videoconsulto')
+    futura.unmount()
+  })
+
   it('una visita conclusa offre solo la scheda del paziente', async () => {
     const wrapper = await monta({ ...visita, stato: 'CONCLUSA' })
     expect(cerca('altro')).toBeNull()

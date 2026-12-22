@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T extends string">
 import type { AcceptableValue } from 'reka-ui'
 import { ArrowDown, ArrowUp } from '@lucide/vue'
+import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 // Nella vista a schede non ci sono intestazioni di colonna: l'ordinamento passa da qui.
@@ -34,7 +35,7 @@ function invertiDirezione() {
     </Select>
     <Button
       type="button"
-      variant="outline"
+      variant="neutral"
       size="icon"
       :disabled="!ordinaPer"
       :aria-label="direzione === 'asc' ? 'Ordine crescente, passa a decrescente' : 'Ordine decrescente, passa a crescente'"

@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.http.MediaType;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -246,6 +248,18 @@ class GoogleSospensioneTest extends AbstractGoogleCalendarTest {
                     } catch (TimeoutException atteso) {
                         resetInAttesa.set(true);
                     }
+                    // Il FOR SHARE dell'evento successivo può passare davanti al reset ancora in attesa: si aspetta il
+                    // suo commit prima di lasciare proseguire la lettura.
+                    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                        @Override
+                        public void afterCompletion(int status) {
+                            try {
+                                reset.get().get(10, TimeUnit.SECONDS);
+                            } catch (Exception e) {
+                                throw new IllegalStateException("Il reset non ha chiuso", e);
+                            }
+                        }
+                    });
                 }
                 return esito;
             }).when(agendaSpia).applicaOrarioDaGoogle(any(), any(), any());

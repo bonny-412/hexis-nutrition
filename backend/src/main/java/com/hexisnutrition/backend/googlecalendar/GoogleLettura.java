@@ -231,7 +231,8 @@ public class GoogleLettura {
         // Lock di agenda per primo: la riga e l'appuntamento si leggono solo dopo, così non sono mai obsoleti
         // rispetto a una modifica di Hexis che teneva il lock (e ha già segnato la riga).
         appuntamentoRepository.bloccaAgenda("agenda:" + professionistaId);
-        // Il reset della password aspetta questa applicazione (FOR SHARE); quelle successive vedono SOSPESO.
+        // Il reset della password aspetta questa applicazione (FOR SHARE). Quelle successive vedono SOSPESO solo dopo
+        // il commit del reset: finché è in attesa del lock possono ancora passare davanti.
         List<String> stati = jdbc.queryForList(
                 "SELECT stato FROM google_collegamenti WHERE professionista_id = ? FOR SHARE", String.class, professionistaId);
         if (stati.isEmpty() || !StatoCollegamento.ATTIVO.name().equals(stati.get(0))) {
@@ -365,7 +366,7 @@ public class GoogleLettura {
         }
         boolean haTesto = app.getTesto() != null && !app.getTesto().isBlank();
         if (app.getTipo() == TipoAppuntamento.BLOCCO) {
-            return haTesto ? "Blocco \"" + accorcia(app.getTesto()) + "\"" : "Blocco";
+            return haTesto ? "Indisponibilità \"" + accorcia(app.getTesto()) + "\"" : "Indisponibilità";
         }
         return haTesto ? "Promemoria \"" + accorcia(app.getTesto()) + "\"" : "Promemoria";
     }
@@ -381,7 +382,7 @@ public class GoogleLettura {
      * cambia solo la fine. {@code prima} è l'evento che Hexis manderebbe prima di applicare la modifica.
      */
     private static String cambio(Appuntamento app, EventoGoogle prima, OrarioDaGoogle dopo) {
-        String finale = app.getTipo().isVisita() ? "a" : "o";
+        String finale = femminile(app) ? "a" : "o";
         LocalDateTime inizioPrima = prima.inizio() != null ? prima.inizio()
                 : prima.giornoInizio() == null ? null : prima.giornoInizio().atStartOfDay();
         LocalDateTime finePrima = prima.fine() != null ? prima.fine()
@@ -403,7 +404,12 @@ public class GoogleLettura {
     }
 
     private static String rimesso(Appuntamento app) {
-        return app.getTipo().isVisita() ? "rimessa" : "rimesso";
+        return femminile(app) ? "rimessa" : "rimesso";
+    }
+
+    /** Le etichette "Visita" e "Indisponibilità" sono femminili, "Promemoria" no. */
+    private static boolean femminile(Appuntamento app) {
+        return app.getTipo().isVisita() || app.getTipo() == TipoAppuntamento.BLOCCO;
     }
 
     /**

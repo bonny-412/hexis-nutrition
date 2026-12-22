@@ -42,6 +42,7 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -180,11 +181,17 @@ public class GoogleCalendarClientImpl implements GoogleCalendarClient {
     }
 
     @Override
-    public EventoGoogle aggiornaDettagli(String refreshToken, String eventoId, String etag, String titolo,
-                                         String descrizione) {
+    public EventoGoogle aggiornaDettagli(String refreshToken, String eventoId, String etag, EventoGoogle voluto) {
         try {
             // Corpo minimo: Google lascia intatti tutti gli altri campi (orario, promemoria, proprietà).
-            Event corpo = new Event().setSummary(titolo).setDescription(descrizione).setVisibility("private");
+            // Un campo nullo non viene inviato: per svuotare descrizione e luogo serve la stringa vuota.
+            Event corpo = new Event()
+                    .setSummary(voluto.titolo())
+                    .setDescription(Objects.requireNonNullElse(voluto.descrizione(), ""))
+                    .setVisibility("private")
+                    .setColorId(voluto.colore())
+                    .setLocation(Objects.requireNonNullElse(voluto.luogo(), ""))
+                    .setTransparency(trasparenza(voluto));
             Calendar.Events.Patch patch = calendario(refreshToken).events().patch(CALENDARIO, eventoId, corpo);
             patch.getRequestHeaders().setIfMatch(etag);
             return daGoogle(patch.execute());
@@ -390,6 +397,8 @@ public class GoogleCalendarClientImpl implements GoogleCalendarClient {
                 .setSummary(e.titolo())
                 .setDescription(e.descrizione())
                 .setColorId(e.colore())
+                .setLocation(e.luogo())
+                .setTransparency(trasparenza(e))
                 .setExtendedProperties(new Event.ExtendedProperties()
                         .setPrivate(Map.of(CHIAVE_ID, e.hexisAppuntamentoId())));
         if (e.inizio() != null) {
@@ -405,6 +414,10 @@ public class GoogleCalendarClientImpl implements GoogleCalendarClient {
         }
         evento.setReminders(promemoria);
         return evento;
+    }
+
+    private static String trasparenza(EventoGoogle e) {
+        return e.disponibile() ? "transparent" : "opaque";
     }
 
     private static EventDateTime conOrario(LocalDateTime orario) {

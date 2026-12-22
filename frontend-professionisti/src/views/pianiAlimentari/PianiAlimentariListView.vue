@@ -22,12 +22,13 @@ import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
 import { formattaDataItalianaConMese, isoATimestamp, timestampAIso } from '@/utils/data'
 import { inizialiPaziente } from '@/utils/paziente'
 import { formattaNumero } from '@/utils/visita'
-import { useVistaLista } from '@/composables/useVistaLista'
+import { haElementiInElenco, useVistaLista } from '@/composables/useVistaLista'
+import PulsanteFiltri from '@/components/liste/PulsanteFiltri.vue'
 import VistaListaToggle from '@/components/liste/VistaListaToggle.vue'
 import OrdinamentoSchede from '@/components/liste/OrdinamentoSchede.vue'
 import { TONI_STATO } from '@/utils/toniStato'
 
-const { vista, classiTabella, classiSchede } = useVistaLista('piani')
+const { vista, classiTabella, classiSchede, classiRiquadro, classiPaginazione } = useVistaLista('piani')
 
 type CampoOrdinamento = NonNullable<CriteriRicercaPianiAlimentari['ordinaPer']>
 
@@ -246,6 +247,8 @@ async function onElimina(riga: PianoAlimentareRigaLista) {
   }
 }
 
+const conElementi = computed(() => haElementiInElenco(errore.value, caricamentoIniziale.value, paginaDati.value))
+
 const conteggioTesto = computed(() => {
   if (!paginaDati.value) return ''
   const { totaleElementi, paginaCorrente, dimensionePagina, contenuto } = paginaDati.value
@@ -270,7 +273,8 @@ const conteggioTesto = computed(() => {
 
     <section class="mb-3.5 rounded-2xl border border-(--bd) bg-(--surf) p-3.5">
       <div class="flex flex-wrap items-center gap-2.5">
-        <Input v-model="ricercaInput" type="search" autocomplete="off" aria-label="Cerca paziente o piano" placeholder="Cerca paziente o piano…" class="min-w-70 flex-1" />
+        <Input v-model="ricercaInput" type="search" autocomplete="off" aria-label="Cerca paziente o piano" placeholder="Cerca paziente o piano…" class="min-w-40 flex-1 sm:min-w-70" />
+        <PulsanteFiltri v-model:aperto="filtriAvanzatiAperti" :attivi="filtriAvanzatiAttivi" />
         <div class="flex flex-wrap gap-1.5">
           <Button
             v-for="chip in CHIP_STATI" :key="chip.valore" type="button" variant="chip" size="chip" :data-test="`chip-stato-${chip.valore}`"
@@ -281,24 +285,6 @@ const conteggioTesto = computed(() => {
           </Button>
         </div>
       </div>
-
-      <div class="my-3 h-px bg-(--div)" />
-
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        data-test="filtri-avanzati-toggle"
-        class="-ml-2 gap-2 text-xs font-bold text-(--fg2) aria-expanded:bg-transparent"
-        :aria-expanded="filtriAvanzatiAperti"
-        @click="filtriAvanzatiAperti = !filtriAvanzatiAperti"
-      >
-        <ChevronRight :size="14" class="transition-transform" :class="{ 'rotate-90': filtriAvanzatiAperti }" />
-        Filtri avanzati
-        <Badge :variant="filtriAvanzatiAttivi > 0 ? 'secondary' : 'outline'">
-          {{ filtriAvanzatiAttivi > 0 ? `${filtriAvanzatiAttivi} attivi` : 'Nessuno attivo' }}
-        </Badge>
-      </Button>
 
       <div v-if="filtriAvanzatiAperti" class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-2.5">
         <div class="flex flex-col gap-1.5">
@@ -334,7 +320,7 @@ const conteggioTesto = computed(() => {
       <VistaListaToggle v-model="vista" />
     </div>
 
-    <section class="overflow-clip rounded-2xl border border-(--bd) bg-(--surf)">
+    <section data-test="riquadro-elenco" :class="classiRiquadro(conElementi)">
       <ErroreLista v-if="errore" messaggio="Non è stato possibile caricare i piani alimentari." @riprova="carica" />
       <CaricamentoLista v-else-if="caricamentoIniziale" etichetta="Caricamento i piani alimentari" />
 
@@ -342,7 +328,7 @@ const conteggioTesto = computed(() => {
         <!-- Schede: sempre su mobile, su desktop se scelte con l'interruttore. -->
         <ul
           data-test="schede-piani"
-          class="grid grid-cols-1 gap-3 bg-(--bg) p-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+          class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
           :class="[classiSchede(), { 'pointer-events-none opacity-60': aggiornamentoInCorso }]"
         >
           <li
@@ -425,20 +411,21 @@ const conteggioTesto = computed(() => {
             </TableHeader>
             <TableBody>
               <TableRow v-for="riga in paginaDati.contenuto" :key="riga.id" class="hover:bg-(--soft)">
-                <TableCell>
+                <!-- Da xl la tabella non scorre di lato: paziente e piano si dividono lo spazio che resta e i nomi lunghi si troncano. -->
+                <TableCell class="xl:w-1/2 xl:max-w-0">
                   <div class="flex items-center gap-2.5">
                     <span class="flex h-9 w-9 flex-none items-center justify-center rounded-full text-[13px] font-semibold" :class="CLASSI_STATO[riga.stato]">
                       {{ inizialiPaziente(riga.pazienteNome ?? '', riga.pazienteCognome ?? '') || '—' }}
                     </span>
                     <!-- Nome ed email come nella lista pazienti. -->
                     <div class="min-w-0">
-                      <div class="font-semibold text-(--fg)">{{ riga.pazienteNomeCompleto }}</div>
-                      <div v-if="riga.pazienteEmail" class="text-xs text-(--fg3)">{{ riga.pazienteEmail }}</div>
+                      <div class="truncate font-semibold text-(--fg)" :title="riga.pazienteNomeCompleto ?? undefined">{{ riga.pazienteNomeCompleto }}</div>
+                      <div v-if="riga.pazienteEmail" class="truncate text-xs text-(--fg3)" :title="riga.pazienteEmail">{{ riga.pazienteEmail }}</div>
                     </div>
                   </div>
                 </TableCell>
-                <TableCell>
-                  <div class="font-semibold text-(--fg)">{{ riga.nome }}</div>
+                <TableCell class="xl:w-1/2 xl:max-w-0">
+                  <div class="truncate font-semibold text-(--fg)" :title="riga.nome">{{ riga.nome }}</div>
                   <div class="text-xs text-(--fg3)">{{ ETICHETTE_MODALITA[riga.modalita] }}</div>
                 </TableCell>
                 <TableCell><Badge :class="CLASSI_STATO[riga.stato]">{{ ETICHETTE_STATO[riga.stato] }}</Badge></TableCell>
@@ -461,13 +448,18 @@ const conteggioTesto = computed(() => {
       </template>
 
       <StatoVuoto v-else-if="!filtriAttivi" :icona="Utensils" titolo="Nessun piano presente" testo="Inizia creando il primo piano alimentare per un tuo paziente." livello="h2">
-        <Button as-child class="active:not-aria-[haspopup]:translate-y-0.5"><Plus /> <router-link to="/piani-alimentari/nuovo">Nuovo piano</router-link></Button>
+        <Button as-child class="active:not-aria-[haspopup]:translate-y-0.5"><router-link to="/piani-alimentari/nuovo"><Plus /> Nuovo piano</router-link></Button>
       </StatoVuoto>
       <StatoVuoto v-else :icona="SearchX" titolo="Nessun risultato trovato" testo="Prova a modificare o resettare i filtri applicati." livello="h2">
         <Button type="button" variant="neutral" @click="pulisciFiltri"><FilterX /> Pulisci filtri</Button>
       </StatoVuoto>
 
-      <div v-if="paginaDati && !errore" class="flex items-center justify-between gap-3 border-t border-(--div) bg-(--soft) px-4.5 py-3">
+      <div
+        v-if="paginaDati && !errore"
+        data-test="paginazione"
+        class="flex items-center justify-between gap-3 bg-(--soft) px-4.5 py-3"
+        :class="classiPaginazione(conElementi)"
+      >
         <span class="text-xs text-(--fg3)">{{ conteggioTesto }}</span>
         <!-- Con una pagina sola i pulsanti sarebbero entrambi disattivati: resta solo il conteggio. -->
         <div v-if="paginaDati.totalePagine > 1" class="flex gap-2">

@@ -632,6 +632,23 @@ class GoogleLetturaTest extends AbstractGoogleCalendarTest {
         assertThat(app(id).getOraInizio()).isEqualTo(LocalTime.of(10, 0));
     }
 
+    @Test
+    void lAvvisoDiUnIndisponibilitaRifiutataEAlFemminile() {
+        UUID id = creaBloccoGiornate(prof, giorno, giorno, "Ferie");
+        inviaEConsuma(prof);
+        // Da giornata intera a orari a cavallo di due giorni con fine prima dell'inizio: Hexis non può tenerla.
+        fake.modificaSuGoogle(token, idGoogle(id), Instant.now(), e -> conOrario(e,
+                LocalDateTime.of(giorno.plusDays(1), LocalTime.of(10, 0)),
+                LocalDateTime.of(giorno.plusDays(1), LocalTime.of(10, 0))));
+
+        lettura.leggi(prof.getId());
+
+        assertThat(avvisoRepository.findAll()).singleElement().satisfies(a -> assertThat(a.getTesto())
+                .startsWith("Indisponibilità \"Ferie\" ")
+                .contains("ata su Google")
+                .contains("rimessa"));
+    }
+
     // --- Promemoria ridimensionati su Google (dubbio 2 del 2026-12-11) ---
 
     @Test

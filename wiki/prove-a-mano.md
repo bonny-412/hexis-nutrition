@@ -3,7 +3,7 @@ title: Prove a mano — Google Calendar e accesso a due fattori
 tags: [prove, google-calendar, due-fattori]
 stato: in-discussione
 creato: 2026-12-21
-aggiornato: 2026-12-21
+aggiornato: 2026-12-22
 fonti: [../docs/superpowers/specs/2026-12-12-google-calendar-collegamento-sicuro-design.md, ../docs/superpowers/specs/2026-12-12-accesso-due-fattori-design.md]
 ---
 
@@ -13,8 +13,9 @@ Le fa Andrea nel browser, dopo l'integrazione del 2026-12-21. Segna `[x]` quando
 
 ## Prima di iniziare
 
+- Dal 2026-12-22 il backend applica anche la **V44** (formato degli eventi Google).
 - Il backend applica la **V43** a `hexis` al primo avvio. Non cancella visite né collegamenti; annulla solo i consensi Google lasciati a metà.
-- **I dettagli su Google partono ridotti.** Se il tuo profilo è già collegato, gli eventi che mostrano il nome del paziente diventano generici («Visita») entro pochi minuti. Per riavere i nomi: Impostazioni, «Mostra nome del paziente e note».
+- **I dettagli su Google partono ridotti.** Se il tuo profilo è già collegato, gli eventi che mostrano il nome del paziente diventano generici («Visita») entro pochi minuti. Per riavere i nomi: Impostazioni, «Mostra nome del paziente, testo dei promemoria e link del videoconsulto».
 - Per il 2FA serve `DUE_FATTORI_KEY` in STS (`openssl rand -base64 32`, diversa da `GOOGLE_TOKEN_KEY`). Dopo la prima attivazione non va più tolta né cambiata: senza, il backend non parte.
 - Usa l'account Google di prova.
 
@@ -52,3 +53,14 @@ Riavvia il backend con `DUE_FATTORI_OBBLIGATORIO=true`; alla fine toglilo.
 | [ ] 16 | Entra con il 2FA disattivato | Si arriva alla pagina «Attiva l'accesso a due fattori» e il resto dell'app non si apre finché non è attivo |
 | [ ] 17 | Apri Hexis anche in un secondo browser. Nel primo, Impostazioni, «Riconfigura» con password e codice di recupero | Il primo passa subito alla nuova configurazione con un QR nuovo; il secondo deve rifare l'accesso |
 | [ ] 18 | Completa la configurazione | Vale solo la nuova voce nell'app di autenticazione; i vecchi codici di recupero sono rifiutati |
+
+## Formato nuovo degli eventi Google (V44, 2026-12-22)
+
+Mai provato con Google vero.
+
+| | Prova | Risultato atteso |
+|---|---|---|
+| [ ] 19 | Con i dettagli completi, crea una visita, un videoconsulto con link, un promemoria con orario e un'indisponibilità | Titoli con nome o testo, colori verde, blu, giallo e grigio; il link del videoconsulto è nel luogo e si apre dal telefono; il promemoria risulta «disponibile» |
+| [ ] 20 | Passa ai dettagli ridotti | Nomi, testi e luogo spariscono, anche da un videoconsulto già passato |
+| [ ] 21 | Con eventi inviati prima della V44, avvia il backend e aspetta qualche minuto | Gli eventi da oggi in avanti prendono colori e titoli nuovi; quelli passati restano com'erano |
+| [ ] 22 | Prima di avviare con la V44, cancella a mano su Google un evento futuro | Non ricompare su Google; in Hexis la visita risulta annullata |

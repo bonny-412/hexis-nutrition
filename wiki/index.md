@@ -27,3 +27,4 @@
 | [decisioni/0012-primo-rilascio-solo-area-professionista](decisioni/0012-primo-rilascio-solo-area-professionista.md) | Primo rilascio solo area professionista: chat e lato paziente (web e Flutter) rimandati | stabile |
 | [decisioni/0013-google-calendar](decisioni/0013-google-calendar.md) | Google Calendar: OAuth sul calendario principale, "da allineare" + job, ritorno solo per eventi nati in Hexis | stabile |
 | [decisioni/0014-accesso-due-fattori](decisioni/0014-accesso-due-fattori.md) | Accesso a due fattori: TOTP, sfida nel database, limiti ai tentativi, chiave dedicata, obbligo con interruttore | stabile |
+| [decisioni/0015-ridisegno-agenda](decisioni/0015-ridisegno-agenda.md) | Agenda ridisegnata: un riquadro, colori pieni per tipo, menu «Filtra», «Libero», scelte prese durante l'implementazione | stabile |

@@ -91,4 +91,46 @@ describe('PianiAlimentariListView', () => {
     expect(wrapper.text()).not.toContain('Nessun risultato trovato')
     expect(wrapper.findAll('a').some((a) => a.attributes('href') === '/piani-alimentari/nuovo' && a.text() === 'Nuovo piano')).toBe(true)
   })
+
+  it('il pulsante "Filtri" sta sulla riga della ricerca e dice se il pannello è aperto', async () => {
+    const router = await creaRouter()
+    const wrapper = montaView(router)
+    await vi.waitFor(() => expect(api.cerca).toHaveBeenCalled())
+    const filtri = wrapper.get('[data-test="filtri-avanzati-toggle"]')
+
+    expect(filtri.element.parentElement?.querySelector('input[type="search"]')).not.toBeNull()
+    expect(filtri.text()).toBe('Filtri')
+    expect(filtri.attributes('aria-label')).toBeUndefined()
+    expect(filtri.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.text()).not.toContain('Nessuno attivo')
+    await filtri.trigger('click')
+    expect(filtri.attributes('aria-expanded')).toBe('true')
+    wrapper.unmount()
+  })
+
+  it('i filtri arrivati dall\'indirizzo si leggono sul pulsante anche a pannello chiuso', async () => {
+    const router = await creaRouter('/piani-alimentari?dataFineDa=2026-11-25&dataFineA=2026-12-02')
+    const wrapper = montaView(router)
+    await vi.waitFor(() => expect(api.cerca).toHaveBeenCalled())
+    const filtri = wrapper.get('[data-test="filtri-avanzati-toggle"]')
+    await filtri.trigger('click')
+
+    expect(filtri.attributes('aria-expanded')).toBe('false')
+    expect(filtri.text()).toBe('Filtri · 2')
+    expect(filtri.attributes('aria-label')).toBe('Filtri, 2 attivi')
+    wrapper.unmount()
+  })
+
+  it('in vista schede toglie il riquadro esterno e la paginazione ha il suo', async () => {
+    localStorage.setItem('hexis.vista.piani', 'schede')
+    const router = await creaRouter()
+    const wrapper = montaView(router)
+    localStorage.removeItem('hexis.vista.piani')
+    await vi.waitFor(() => expect(wrapper.find('[data-test="schede-piani"]').exists()).toBe(true))
+
+    expect(wrapper.get('[data-test="riquadro-elenco"]').classes().filter((c) => /border|bg-|rounded/.test(c))).toEqual([])
+    expect(wrapper.get('[data-test="schede-piani"]').classes()).not.toContain('p-3')
+    expect(wrapper.get('[data-test="paginazione"]').classes()).toEqual(expect.arrayContaining(['border', 'rounded-2xl']))
+    wrapper.unmount()
+  })
 })

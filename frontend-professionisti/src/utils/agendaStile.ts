@@ -1,5 +1,8 @@
+import type { Component } from 'vue'
+import { Lock, StickyNote, Video } from '@lucide/vue'
 import type { Appuntamento } from '@/api/agenda'
-import { minutiDaOra } from '@/utils/agenda'
+import { aggiungiGiorni, minutiDaOra } from '@/utils/agenda'
+import { formattaDataBreve } from '@/utils/data'
 
 /** Aspetto e testi degli eventi dell'agenda, condivisi tra le viste (Giorno, Settimana, Mese). */
 
@@ -37,17 +40,117 @@ export function etichettaTipo(a: Appuntamento): string {
   return a.tipo === 'VIDEOCONSULTO' ? 'Videoconsulto' : 'Visita in studio'
 }
 
-export function classiEvento(a: Appuntamento): string {
-  if (a.stato === 'ANNULLATA') return 'border-l-(--danger)/50 bg-(--hover) opacity-70'
-  if (a.stato === 'CONCLUSA') return 'border-l-(--fg4) bg-(--hover) opacity-70'
-  if (a.tipo === 'BLOCCO') return 'border-l-(--fg3) tratteggio-blocco'
-  if (a.tipo === 'PROMEMORIA') return 'border-l-(--warn-fg) bg-(--warn-bg)'
-  if (a.tipo === 'VIDEOCONSULTO') return 'border-y border-r border-y-(--bd2) border-r-(--bd2) border-l-(--fg) bg-(--surf)'
-  return 'border-l-(--green) bg-(--mint)'
+/** Giorno corrente (`YYYY-MM-DD`) e minuti dalla mezzanotte, entrambi locali. */
+export type Momento = { oggi: string; minuti: number }
+
+export type AspettoEvento = 'studio' | 'video' | 'promemoria' | 'chiusura' | 'passato' | 'annullato'
+
+/**
+ * Vero se l'impegno è già finito. Vale la fine dell'intera indisponibilità, non quella del singolo giorno.
+ * Senza un orario (promemoria, giornate intere) finisce con la giornata.
+ */
+function finito(a: Appuntamento, adesso: Momento): boolean {
+  // Fine in minuti dalla mezzanotte di `data`, non `oraFine()`: oltre la mezzanotte l'orario ripartirebbe da 00:00.
+  const fine = a.oraInizio === null ? null : minutiDaOra(a.oraInizio) + (a.durataMinuti ?? 0)
+  if (a.oraFine === null && fine !== null && fine > 24 * 60 && adesso.oggi === aggiungiGiorni(a.data, 1)) {
+    return fine - 24 * 60 <= adesso.minuti
+  }
+  const ultimoGiorno = a.dataFine ?? a.data
+  if (ultimoGiorno !== adesso.oggi) return ultimoGiorno < adesso.oggi
+  if (a.giornataIntera) return false
+  if (a.oraFine !== null) return minutiDaOra(a.oraFine) <= adesso.minuti
+  return fine !== null && fine <= adesso.minuti
 }
 
-export function barrato(a: Appuntamento): boolean {
-  return a.stato === 'CONCLUSA' || a.stato === 'ANNULLATA' || (a.tipo === 'PROMEMORIA' && a.fatto)
+/** Vero per ciò che è segnato come chiuso: visita conclusa o promemoria fatto. */
+export function conSpunta(a: Appuntamento): boolean {
+  return a.stato === 'CONCLUSA' || (a.tipo === 'PROMEMORIA' && a.fatto)
+}
+
+export function aspettoEvento(a: Appuntamento, adesso: Momento): AspettoEvento {
+  if (a.stato === 'ANNULLATA') return 'annullato'
+  if (conSpunta(a) || finito(a, adesso)) return 'passato'
+  if (a.tipo === 'BLOCCO') return 'chiusura'
+  if (a.tipo === 'PROMEMORIA') return 'promemoria'
+  return a.tipo === 'VIDEOCONSULTO' ? 'video' : 'studio'
+}
+
+// Classi scritte per intero: Tailwind non vede quelle composte a pezzi.
+const CLASSI_ASPETTO: Record<AspettoEvento, string> = {
+  studio: 'bg-(--ev-studio) text-(--ev-studio-fg)',
+  video: 'bg-(--ev-video) text-(--ev-video-fg)',
+  promemoria: 'bg-(--ev-promemoria) text-(--ev-promemoria-fg)',
+  chiusura: 'bg-(--ev-chiusura) text-(--ev-chiusura-fg)',
+  passato: 'bg-(--ev-passato) text-(--ev-passato-fg)',
+  annullato: 'border border-(--bd2) text-(--fg3) line-through',
+}
+
+export function classiAspetto(aspetto: AspettoEvento): string {
+  return CLASSI_ASPETTO[aspetto]
+}
+
+/** Visita passata ma ancora programmata. */
+export function daConcludere(a: Appuntamento, adesso: Momento): boolean {
+  return a.stato === 'PROGRAMMATA' && finito(a, adesso)
+}
+
+/** Segno del tipo oltre al colore; la visita in studio è il caso normale e non ne ha. */
+export function iconaTipo(a: Pick<Appuntamento, 'tipo'>): Component | null {
+  if (a.tipo === 'VIDEOCONSULTO') return Video
+  if (a.tipo === 'PROMEMORIA') return StickyNote
+  return a.tipo === 'BLOCCO' ? Lock : null
+}
+
+/** Come si vede un impegno: colore, segni oltre al colore e testo completo. */
+export function veste(a: Appuntamento, adesso: Momento) {
+  const aspetto = aspettoEvento(a, adesso)
+  return {
+    // L'annullato è solo contorno: il fondo del riquadro copre ciò che gli sta sotto.
+    classi: [classiAspetto(aspetto), aspetto === 'annullato' ? 'bg-(--surf)' : ''],
+    spunta: conSpunta(a),
+    icona: iconaTipo(a),
+    etichetta: etichettaEvento(a, adesso),
+  }
+}
+
+const NOMI_TIPO: Record<Appuntamento['tipo'], string> = {
+  VISITA_STUDIO: 'Visita in studio',
+  VIDEOCONSULTO: 'Videoconsulto',
+  PROMEMORIA: 'Promemoria',
+  BLOCCO: 'Indisponibilità',
+}
+
+/** Orario per l'etichetta. Le indisponibilità non proiettate su un giorno non hanno durata e possono coprirne più d'uno. */
+function orarioEtichetta(a: Appuntamento): string | null {
+  if (a.tipo === 'BLOCCO' && a.durataMinuti === null) {
+    const fine = a.dataFine ?? a.data
+    const piuGiorni = fine !== a.data
+    if (a.giornataIntera) {
+      return piuGiorni ? `dal ${formattaDataBreve(a.data)} al ${formattaDataBreve(fine)}` : 'Tutto il giorno'
+    }
+    return piuGiorni
+      ? `${formattaDataBreve(a.data)} ${a.oraInizio}–${formattaDataBreve(fine)} ${a.oraFine}`
+      : `${a.oraInizio}–${a.oraFine}`
+  }
+  if (a.tipo === 'BLOCCO') return orarioBlocco(a)
+  const fine = oraFine(a)
+  return fine ? `${a.oraInizio}–${fine}` : a.oraInizio
+}
+
+function statoEtichetta(a: Appuntamento, adesso: Momento): string | null {
+  if (a.stato === 'CONCLUSA') return 'conclusa'
+  if (a.stato === 'ANNULLATA') return 'annullata'
+  if (a.tipo === 'PROMEMORIA' && a.fatto) return 'fatto'
+  return daConcludere(a, adesso) ? 'da concludere' : null
+}
+
+/** Testo completo di un impegno per `title` e `aria-label`: tipo, nome, orario e stato. */
+export function etichettaEvento(a: Appuntamento, adesso: Momento): string {
+  const tipo = NOMI_TIPO[a.tipo]
+  const nome = titolo(a)
+  return [tipo, nome === tipo ? null : nome, orarioEtichetta(a), statoEtichetta(a, adesso)]
+    .filter(Boolean)
+    .join(', ')
 }
 
 export function sottotitolo(a: Appuntamento): string {

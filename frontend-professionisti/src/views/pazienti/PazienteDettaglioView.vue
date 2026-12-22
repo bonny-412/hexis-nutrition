@@ -28,7 +28,7 @@ import PazienteTabPianiAlimentari from '@/components/pazienti/PazienteTabPianiAl
 import PazienteStatoAccount from '@/components/pazienti/PazienteStatoAccount.vue'
 import { AREA_PAZIENTE_ATTIVA } from '@/config/funzioni'
 import ModificaPazienteDialog from '@/components/pazienti/ModificaPazienteDialog.vue'
-import { prepareAndamento } from '@/utils/andamento'
+import { prepareAndamento, type Andamento } from '@/utils/andamento'
 import { formattaDataItalianaConMese } from '@/utils/data'
 import { ETICHETTE_OBIETTIVO, formattaNumero } from '@/utils/visita'
 import { CLASSE_ESITO, esitoVariazione, type ParametroClinico } from '@/utils/obiettivo'
@@ -68,6 +68,15 @@ function onCambiaTab(valore: AcceptableValue) {
 }
 
 const andamento = computed(() => prepareAndamento(visite.value))
+
+// Data dell'indicatore quando il suo ultimo valore non viene dall'ultima visita; altrimenti null.
+// Si guarda la plicometria e non la data: due visite possono cadere nello stesso giorno.
+function dataSeNonDallUltimaVisita({ punti }: Andamento): string | null {
+  const data = punti.at(-1)?.data
+  return data && !ultimaVisita.value?.plicometria ? formattaDataItalianaConMese(data) : null
+}
+const dataMassaGrassa = computed(() => dataSeNonDallUltimaVisita(andamento.value.percentualeGrassoCorporeo))
+const dataMassaMagra = computed(() => dataSeNonDallUltimaVisita(andamento.value.massaMagra))
 const primaVisita = computed(() => (visite.value.length > 0 ? visite.value[0] : null))
 const ultimaVisita = computed(() => (visite.value.length > 0 ? visite.value[visite.value.length - 1] : null))
 
@@ -347,7 +356,10 @@ onMounted(() => {
           </template>
         </div>
 
-        <div class="pr-4 sm:px-5 sm:first:pl-0">
+        <div
+          v-if="visiteInCaricamento || andamento.percentualeGrassoCorporeo.ultimo !== null"
+          class="pr-4 sm:px-5 sm:first:pl-0"
+        >
           <div class="flex items-center gap-1.5">
             <Percent :size="14" class="text-primary" />
             <p class="text-xs font-semibold text-(--fg3)">Massa grassa</p>
@@ -355,8 +367,9 @@ onMounted(() => {
           <div v-if="visiteInCaricamento" class="mt-2 h-6 w-12 animate-pulse rounded bg-(--hover)" />
           <template v-else>
             <p class="mt-1 font-heading text-3xl leading-tight text-(--fg)">
-              {{ andamento.percentualeGrassoCorporeo.ultimo !== null ? `${formattaNumero(andamento.percentualeGrassoCorporeo.ultimo)}%` : '—' }}
+              {{ formattaNumero(andamento.percentualeGrassoCorporeo.ultimo!) }}%
             </p>
+            <p v-if="dataMassaGrassa" class="text-xs text-(--fg3)" data-test="data-massa-grassa">Visita del {{ dataMassaGrassa }}</p>
             <p
               v-if="andamento.percentualeGrassoCorporeo.delta !== null"
               class="flex items-center gap-0.5 text-xs font-medium"
@@ -369,7 +382,7 @@ onMounted(() => {
           </template>
         </div>
 
-        <div class="pr-4 sm:px-5 sm:first:pl-0">
+        <div v-if="visiteInCaricamento || andamento.massaMagra.ultimo !== null" class="pr-4 sm:px-5 sm:first:pl-0">
           <div class="flex items-center gap-1.5">
             <Dumbbell :size="14" class="text-primary" />
             <p class="text-xs font-semibold text-(--fg3)">Massa magra</p>
@@ -377,8 +390,9 @@ onMounted(() => {
           <div v-if="visiteInCaricamento" class="mt-2 h-6 w-16 animate-pulse rounded bg-(--hover)" />
           <template v-else>
             <p class="mt-1 font-heading text-3xl leading-tight text-(--fg)">
-              {{ andamento.massaMagra.ultimo !== null ? `${formattaNumero(andamento.massaMagra.ultimo)} kg` : '—' }}
+              {{ formattaNumero(andamento.massaMagra.ultimo!) }} kg
             </p>
+            <p v-if="dataMassaMagra" class="text-xs text-(--fg3)" data-test="data-massa-magra">Visita del {{ dataMassaMagra }}</p>
             <p
               v-if="andamento.massaMagra.delta !== null"
               class="flex items-center gap-0.5 text-xs font-medium"

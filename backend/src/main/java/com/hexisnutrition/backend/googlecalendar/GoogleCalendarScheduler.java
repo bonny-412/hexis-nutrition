@@ -69,7 +69,10 @@ public class GoogleCalendarScheduler {
         }
     }
 
-    /** Riscrive su Google, a lotti, gli eventi inviati con un livello di dettaglio diverso da quello impostato. */
+    /**
+     * Riscrive su Google, a lotti, gli eventi inviati con un livello di dettaglio diverso da quello impostato o, da oggi
+     * in avanti, con un formato precedente.
+     */
     @Scheduled(fixedDelay = 10_000)
     public void pulisciDettagli() {
         if (!properties.attiva()) {

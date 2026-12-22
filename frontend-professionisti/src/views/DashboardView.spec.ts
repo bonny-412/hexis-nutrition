@@ -1,17 +1,22 @@
-import { describe, expect, it, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, mount, flushPromises } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import DashboardView from './DashboardView.vue'
 import DaFareCard from '@/components/dashboard/DaFareCard.vue'
 import * as pazientiApi from '@/api/pazienti'
 import * as agendaApi from '@/api/agenda'
+import * as pianiApi from '@/api/pianiAlimentari'
 import { aggiungiGiorni, inizioSettimana, oggiIso } from '@/utils/agenda'
 
 // Questi test coprono anche inviti e stato account: si provano con l'area paziente accesa (decisione 0012).
 vi.mock('@/config/funzioni', () => ({ AREA_PAZIENTE_ATTIVA: true }))
 vi.mock('@/api/pazienti')
 vi.mock('@/api/agenda')
+vi.mock('@/api/pianiAlimentari')
+
+// L'orologio di `useAdesso` è condiviso: si ferma (e riparte con i timer finti) solo se le viste vengono smontate.
+enableAutoUnmount(afterEach)
 
 function creaRouter() {
   return createRouter({
@@ -82,6 +87,191 @@ describe('DashboardView', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('—')
+  })
+
+  it('aggiorna la frase del giorno con il passare dell\'ora, senza ricaricare', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 21, 8, 0))
+    vi.mocked(agendaApi.elenco).mockClear().mockResolvedValue([{
+      id: 'v1', tipo: 'VISITA_STUDIO', stato: 'PROGRAMMATA', data: '2026-12-21', oraInizio: '09:00', durataMinuti: 60,
+      pazienteId: null, pazienteNome: null, pazienteCognome: null, testo: null, linkVideo: null,
+      fatto: false, visitaId: null, notifica: false, anticipoNotificaMinuti: 45,
+      dataFine: null, oraFine: null, giornataIntera: false,
+    }])
+    const router = creaRouter()
+    await router.push('/')
+    const wrapper = mount(DashboardView, { global: { plugins: [router, createTestingPinia()] } })
+    try {
+      await flushPromises()
+      expect(wrapper.get('[data-test="dashboard-riepilogo"]').text()).toBe('Oggi hai 1 visita.')
+      const impegni = wrapper.get('[data-test="dashboard-prossime-visite"]')
+      expect(impegni.text()).toContain('09:00')
+
+      await vi.advanceTimersByTimeAsync(121 * 60_000)
+      expect(wrapper.get('[data-test="dashboard-riepilogo"]').text()).toBe('Per oggi le visite sono finite.')
+      expect(impegni.text()).not.toContain('09:00')
+      expect(agendaApi.elenco).toHaveBeenCalledTimes(1)
+    } finally {
+      wrapper.unmount()
+      vi.useRealTimers()
+    }
+  })
+
+  it('al cambio di giorno ricarica con le date nuove, tenendo a video i dati già caricati', async () => {
+    vi.useFakeTimers()
+    // Domenica sera: a mezzanotte cambiano giorno e settimana.
+    vi.setSystemTime(new Date(2026, 11, 27, 23, 59))
+    vi.mocked(agendaApi.elenco).mockReset().mockResolvedValue([{
+      id: 'ieri', tipo: 'VISITA_STUDIO', stato: 'PROGRAMMATA', data: '2026-12-27', oraInizio: '09:00', durataMinuti: 60,
+      pazienteId: null, pazienteNome: 'Lucia', pazienteCognome: 'Ferri', testo: null, linkVideo: null,
+      fatto: false, visitaId: null, notifica: false, anticipoNotificaMinuti: 45,
+      dataFine: null, oraFine: null, giornataIntera: false,
+    }])
+    vi.mocked(pazientiApi.conteggioAttivi).mockReset().mockResolvedValue(2)
+    vi.mocked(pianiApi.cerca).mockClear()
+    let richiami = 0
+    vi.mocked(pazientiApi.cerca).mockReset().mockImplementation(async (filtri) => {
+      if (!filtri?.senzaProssimaVisita) return { contenuto: [], totaleElementi: 0 } as never
+      // La ricarica non risponde: si deve continuare a vedere l'elenco di prima.
+      if (richiami++ > 0) return new Promise<never>(() => {})
+      return { contenuto: [{ id: 'p1', nome: 'Marta', cognome: 'Neri', dataUltimaVisita: null }], totaleElementi: 1 } as never
+    })
+    const router = creaRouter()
+    await router.push('/')
+    const wrapper = mount(DashboardView, { global: { plugins: [router, createTestingPinia()] } })
+    try {
+      await flushPromises()
+      expect(wrapper.text()).toContain('Domenica 27 dicembre 2026')
+      expect(wrapper.text()).toContain('Marta Neri')
+
+      await vi.advanceTimersByTimeAsync(60_000)
+
+      expect(wrapper.text()).toContain('Lunedì 28 dicembre 2026')
+      expect(agendaApi.elenco).toHaveBeenCalledTimes(2)
+      expect(agendaApi.elenco).toHaveBeenLastCalledWith('2026-12-28', '2027-01-03')
+      expect(pazientiApi.conteggioAttivi).toHaveBeenCalledTimes(2)
+      expect(pianiApi.cerca).toHaveBeenCalledWith(expect.objectContaining({ stato: 'ATTIVO', dataFineDa: '2026-12-28', dataFineA: '2027-01-03' }))
+      expect(pazientiApi.cerca).toHaveBeenLastCalledWith(expect.objectContaining({ senzaProssimaVisita: true, dataUltimaVisitaA: '2026-11-16' }))
+      expect(wrapper.get('[data-test="dashboard-prossime-visite"]').text()).not.toContain('Lucia Ferri')
+      expect(wrapper.get('[data-test="dashboard-riepilogo"]').text()).toBe('Oggi non hai impegni in programma.')
+      expect(wrapper.text()).toContain('Marta Neri')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('il passare dei minuti nello stesso giorno non ricarica nulla', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 21, 10, 0))
+    vi.mocked(agendaApi.elenco).mockReset().mockResolvedValue([])
+    vi.mocked(pazientiApi.conteggioAttivi).mockReset().mockResolvedValue(2)
+    vi.mocked(pazientiApi.cerca).mockReset().mockResolvedValue({ contenuto: [], totaleElementi: 0 } as never)
+    vi.mocked(pianiApi.cerca).mockClear()
+    const router = creaRouter()
+    await router.push('/')
+    mount(DashboardView, { global: { plugins: [router, createTestingPinia()] } })
+    try {
+      await flushPromises()
+      const chiamate = () => [agendaApi.elenco, pazientiApi.conteggioAttivi, pazientiApi.cerca, pianiApi.cerca]
+        .map((f) => vi.mocked(f).mock.calls.length)
+      const iniziali = chiamate()
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      expect(chiamate()).toEqual(iniziali)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('la visita che subentra nei «Prossimi impegni» ha il suo contesto, senza richieste ripetute', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 21, 8, 0))
+    vi.mocked(agendaApi.elenco).mockReset().mockResolvedValue([1, 2, 3, 4, 5, 6, 7].map((n) => ({
+      id: `v${n}`, tipo: 'VISITA_STUDIO', stato: 'PROGRAMMATA', data: '2026-12-21', oraInizio: `${String(8 + n).padStart(2, '0')}:00`,
+      durataMinuti: 60, pazienteId: `p${n}`, pazienteNome: 'Paziente', pazienteCognome: `${n}`, testo: null, linkVideo: null,
+      fatto: false, visitaId: null, notifica: false, anticipoNotificaMinuti: 45,
+      dataFine: null, oraFine: null, giornataIntera: false,
+    })))
+    vi.mocked(pazientiApi.dettaglio).mockReset().mockResolvedValue({ pianoStato: 'BOZZA' } as never)
+    const router = creaRouter()
+    await router.push('/')
+    const wrapper = mount(DashboardView, { global: { plugins: [router, createTestingPinia()] } })
+    try {
+      await flushPromises()
+      const piani = () => wrapper.findAll('[data-test="dashboard-visita-piano"]')
+      expect(piani()).toHaveLength(6)
+      expect(pazientiApi.dettaglio).toHaveBeenCalledTimes(6)
+
+      // Alle 10:01 la prima visita è finita e subentra la settima.
+      // Si salta con l'orologio e si fa scattare un solo minuto: avanzare ora per ora rallenta il test.
+      vi.setSystemTime(new Date(2026, 11, 21, 10, 0))
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(pazientiApi.dettaglio).toHaveBeenCalledTimes(7)
+      expect(pazientiApi.dettaglio).toHaveBeenLastCalledWith('p7')
+      expect(piani()).toHaveLength(6)
+
+      // A mezzanotte si rileggono tutti quelli ancora in lista.
+      vi.mocked(agendaApi.elenco).mockResolvedValue([{
+        id: 'domani', tipo: 'VISITA_STUDIO', stato: 'PROGRAMMATA', data: '2026-12-22', oraInizio: '09:00', durataMinuti: 60,
+        pazienteId: 'p7', pazienteNome: 'Paziente', pazienteCognome: '7', testo: null, linkVideo: null,
+        fatto: false, visitaId: null, notifica: false, anticipoNotificaMinuti: 45,
+        dataFine: null, oraFine: null, giornataIntera: false,
+      }])
+      vi.mocked(pazientiApi.dettaglio).mockClear()
+      vi.setSystemTime(new Date(2026, 11, 21, 23, 59))
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(pazientiApi.dettaglio).toHaveBeenLastCalledWith('p7')
+      expect(pazientiApi.dettaglio).toHaveBeenCalledTimes(1)
+      expect(piani()).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ignora le risposte partite prima del cambio di giorno e arrivate dopo', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 27, 23, 59))
+    const inRitardo: Array<() => void> = []
+    /** La prima richiesta resta appesa e fallisce a comando; le successive rispondono subito. */
+    function lentaPoi<T>(risposta: T) {
+      let prima = true
+      return () => {
+        if (!prima) return Promise.resolve(risposta)
+        prima = false
+        return new Promise<T>((_, rifiuta) => inRitardo.push(() => rifiuta(new Error('rete'))))
+      }
+    }
+    const agenda = lentaPoi([{
+      id: 'nuova', tipo: 'VISITA_STUDIO', stato: 'PROGRAMMATA', data: '2026-12-28', oraInizio: '09:00', durataMinuti: 60,
+      pazienteId: null, pazienteNome: 'Lucia', pazienteCognome: 'Ferri', testo: null, linkVideo: null,
+      fatto: false, visitaId: null, notifica: false, anticipoNotificaMinuti: 45,
+      dataFine: null, oraFine: null, giornataIntera: false,
+    }] as never)
+    const richiami = lentaPoi({ contenuto: [{ id: 'p1', nome: 'Marta', cognome: 'Neri', dataUltimaVisita: null }], totaleElementi: 1 })
+    const scadenze = lentaPoi({ contenuto: [], totaleElementi: 0 })
+    vi.mocked(agendaApi.elenco).mockReset().mockImplementation(agenda)
+    vi.mocked(pazientiApi.conteggioAttivi).mockReset().mockImplementation(lentaPoi(7))
+    vi.mocked(pazientiApi.cerca).mockReset().mockImplementation((filtri) =>
+      (filtri?.senzaProssimaVisita ? richiami() : Promise.resolve({ contenuto: [], totaleElementi: 0 })) as never)
+    vi.mocked(pianiApi.cerca).mockReset().mockImplementation((filtri) =>
+      (filtri?.stato === 'ATTIVO' ? scadenze() : Promise.resolve({ contenuto: [], totaleElementi: 0 })) as never)
+    const router = creaRouter()
+    await router.push('/')
+    const wrapper = mount(DashboardView, { global: { plugins: [router, createTestingPinia()] } })
+    try {
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(inRitardo).toHaveLength(4)
+      inRitardo.forEach((fallisci) => fallisci())
+      await flushPromises()
+
+      expect(wrapper.get('[data-test="dashboard-prossime-visite"]').text()).toContain('Lucia Ferri')
+      expect(wrapper.text()).toContain('Marta Neri')
+      expect(wrapper.text()).toContain('Niente in sospeso')
+      expect(wrapper.text()).not.toContain('non disponibile')
+      expect(wrapper.text()).not.toContain('Non è stato possibile')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('mostra i giorni liberi solo dopo il caricamento dei sette giorni di Agenda', async () => {

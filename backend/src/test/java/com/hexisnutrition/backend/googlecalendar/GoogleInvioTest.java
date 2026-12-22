@@ -75,7 +75,7 @@ class GoogleInvioTest extends AbstractGoogleCalendarTest {
     }
 
     @Test
-    void ilVideoconsultoHaIlLinkNellaDescrizioneEUnaModificaEUnUpdateSuLoStessoId() {
+    void ilVideoconsultoHaIlLinkNelLuogoEUnaModificaEUnUpdateSuLoStessoId() {
         impostaDettagli(DettagliGoogle.COMPLETI);
         UUID id = agendaService.crea(prof.getId(), new AppuntamentoRequest(TipoAppuntamento.VIDEOCONSULTO,
                 paziente.getId(), giorno, LocalTime.of(15, 0), 30, null, null, null, null,
@@ -84,7 +84,7 @@ class GoogleInvioTest extends AbstractGoogleCalendarTest {
         String idGoogle = idAtteso(id);
         EventoGoogle primo = fake.evento(token, idGoogle);
         assertThat(primo.titolo()).isEqualTo("Videoconsulto – Mario Bianchi");
-        assertThat(primo.descrizione()).contains("https://meet.example.com/abc-defg-hij");
+        assertThat(primo.luogo()).isEqualTo("https://meet.example.com/abc-defg-hij");
         assertThat(primo.promemoriaMinuti()).as("notifica spenta: nessun promemoria su Google").isNull();
 
         agendaService.aggiorna(prof.getId(), id, new AppuntamentoRequest(TipoAppuntamento.VIDEOCONSULTO,
@@ -134,7 +134,7 @@ class GoogleInvioTest extends AbstractGoogleCalendarTest {
         invio.inviaLotto();
 
         EventoGoogle evento = fake.evento(token, idAtteso(id));
-        assertThat(evento.titolo()).isEqualTo("Bloccato");
+        assertThat(evento.titolo()).isEqualTo("Indisponibilità");
         assertThat(evento.giornoInizio()).isEqualTo(giorno);
         assertThat(evento.giornoFineEsclusivo()).isEqualTo(fine.plusDays(1));
         assertThat(evento.promemoriaMinuti()).as("i blocchi non hanno promemoria").isNull();
@@ -150,7 +150,7 @@ class GoogleInvioTest extends AbstractGoogleCalendarTest {
         invio.inviaLotto();
 
         EventoGoogle evento = fake.evento(token, idAtteso(id));
-        assertThat(evento.titolo()).isEqualTo("Bloccato – Congresso");
+        assertThat(evento.titolo()).isEqualTo("Indisponibilità – Congresso");
         assertThat(evento.inizio()).isEqualTo(LocalDateTime.of(giorno, LocalTime.of(9, 0)));
         assertThat(evento.fine()).isEqualTo(LocalDateTime.of(giorno.plusDays(1), LocalTime.of(12, 0)));
     }

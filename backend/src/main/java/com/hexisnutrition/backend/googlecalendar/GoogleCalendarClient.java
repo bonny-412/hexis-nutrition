@@ -26,12 +26,12 @@ public interface GoogleCalendarClient {
     EventoGoogle aggiorna(String refreshToken, String eventoId, EventoGoogle evento);
 
     /**
-     * {@code events.patch} con {@code If-Match: etag}: cambia solo titolo e descrizione (e {@code visibility}
-     * "private"), senza toccare orario, promemoria o proprietà. 404 e 410 → {@link GoogleEventoNonTrovatoException};
+     * {@code events.patch} con {@code If-Match: etag}: di {@code voluto} scrive solo titolo, descrizione, colore,
+     * luogo e disponibilità (e {@code visibility} "private"), senza toccare orario, promemoria o proprietà. Descrizione
+     * e luogo nulli svuotano il campo su Google. 404 e 410 → {@link GoogleEventoNonTrovatoException};
      * 412 (etag non più valido) → {@link GoogleEventoModificatoException}.
      */
-    EventoGoogle aggiornaDettagli(String refreshToken, String eventoId, String etag, String titolo,
-                                  String descrizione);
+    EventoGoogle aggiornaDettagli(String refreshToken, String eventoId, String etag, EventoGoogle voluto);
 
     /**
      * Recupera il {@code sub} dell'account rinnovando il token, dall'id_token della risposta (strada verificata in V1,

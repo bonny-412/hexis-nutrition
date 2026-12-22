@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { X } from '@lucide/vue'
 import { formattaDataItalianaConMese } from '@/utils/data'
-import { ETICHETTE_OBIETTIVO, formattaNumero } from '@/utils/visita'
+import { ETICHETTE_OBIETTIVO, formattaNumero, haCirconferenze } from '@/utils/visita'
 import PlicometriaCard from './PlicometriaCard.vue'
 import CirconferenzeCard from './CirconferenzeCard.vue'
 
@@ -48,7 +48,7 @@ const blocchi = computed<Blocco[]>(() => {
   ].filter((blocco) => blocco.righe.length > 0)
 })
 
-const haCirconferenze = computed(() => Object.values(props.visita.circonferenze).some((valore) => valore !== null))
+const conCirconferenze = computed(() => haCirconferenze(props.visita))
 
 // "5 set → 18 set 2026": l'anno si scrive una volta sola quando inizio e fine sono nello stesso anno.
 function periodoPiano(piano: PianoAlimentareRigaLista): string {
@@ -105,7 +105,7 @@ function periodoPiano(piano: PianoAlimentareRigaLista): string {
 
         <!-- Stesse card della scheda paziente; qui si mostrano solo se la visita ha quei dati. -->
         <PlicometriaCard v-if="visita.plicometria" :visita="visita" annidata />
-        <CirconferenzeCard v-if="haCirconferenze" :visita="visita" annidata />
+        <CirconferenzeCard v-if="conCirconferenze" :visita="visita" annidata />
 
         <div v-if="visita.note" data-test="note-visita" class="rounded-xl border border-(--bd) p-3">
           <p class="mb-1 text-xs font-medium text-(--fg3)">Note della visita</p>

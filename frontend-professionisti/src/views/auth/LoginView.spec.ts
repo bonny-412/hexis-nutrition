@@ -54,6 +54,12 @@ describe('LoginView', () => {
     expect(router.currentRoute.value.path).toBe('/')
   })
 
+  it('il campo password non ha un testo di esempio', () => {
+    const wrapper = mount(LoginView, { global: { plugins: [router, createTestingPinia()] } })
+
+    expect(wrapper.find('input#password').attributes('placeholder')).toBeUndefined()
+  })
+
   it('mostra un toast di errore su credenziali non valide', async () => {
     const wrapper = mount(LoginView, { global: { plugins: [router, createTestingPinia()] } })
     const auth = useAuthStore()

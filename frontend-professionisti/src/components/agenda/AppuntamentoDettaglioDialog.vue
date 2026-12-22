@@ -12,7 +12,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { etichettaTipo, nomePaziente, oraFine, titolo } from '@/utils/agendaStile'
+import { useMomento } from '@/composables/useAdesso'
+import { daConcludere, etichettaTipo, nomePaziente, oraFine, titolo } from '@/utils/agendaStile'
 import { formattaDataBreve } from '@/utils/data'
 
 const props = defineProps<{ aperto: boolean; appuntamento: Appuntamento | null }>()
@@ -21,7 +22,9 @@ const emit = defineEmits<{
   azione: [appuntamento: Appuntamento, azione: AzioneAppuntamento]
 }>()
 
+const momento = useMomento()
 const a = computed(() => props.appuntamento)
+const sospeso = computed(() => a.value !== null && daConcludere(a.value, momento.value))
 const eVisita = computed(() => a.value?.tipo === 'VISITA_STUDIO' || a.value?.tipo === 'VIDEOCONSULTO')
 const eProgrammata = computed(() => eVisita.value && a.value?.stato === 'PROGRAMMATA')
 const ePromemoria = computed(() => a.value?.tipo === 'PROMEMORIA')
@@ -97,7 +100,7 @@ function esegui(azione: AzioneAppuntamento) {
       <template v-if="a">
         <DialogHeader class="shrink-0">
           <!-- Promemoria e indisponibilità hanno un titolo fisso: il loro testo compare solo nel corpo, non due volte. -->
-          <p v-if="eVisita" class="text-xs font-semibold text-(--fg3)" data-test="dettaglio-tipo">{{ etichettaTipo(a) }}</p>
+          <p v-if="eVisita" class="text-xs font-semibold text-(--fg3)" data-test="dettaglio-tipo">{{ etichettaTipo(a) }}<template v-if="sospeso"> · da concludere</template></p>
           <DialogTitle class="font-heading text-xl italic" data-test="dettaglio-titolo">{{ titoloDialog }}</DialogTitle>
           <DialogDescription class="sr-only">Dettaglio dell'impegno selezionato in agenda.</DialogDescription>
         </DialogHeader>

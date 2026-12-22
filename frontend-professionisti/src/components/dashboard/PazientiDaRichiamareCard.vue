@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { CalendarPlus, RotateCcw } from '@lucide/vue'
 import { cerca, type Paziente } from '@/api/pazienti'
 import { Button } from '@/components/ui/button'
@@ -15,8 +15,13 @@ const pazienti = ref<Paziente[]>([])
 const caricamento = ref(true)
 const errore = ref(false)
 
+/** Numero dell'ultima richiesta: l'esito di una superata (partita prima del cambio di giorno) si ignora. */
+let ultimaRichiesta = 0
+
 async function carica() {
-  caricamento.value = true
+  const richiesta = ++ultimaRichiesta
+  // Lo scheletro serve al primo caricamento e dopo un errore; l'aggiornamento di giorno lascia l'elenco a video.
+  if (errore.value) caricamento.value = true
   errore.value = false
   try {
     const risultato = await cerca({
@@ -27,15 +32,16 @@ async function carica() {
       direzione: 'asc',
       dimensione: MAX_PAZIENTI,
     })
-    pazienti.value = risultato.contenuto
+    if (richiesta === ultimaRichiesta) pazienti.value = risultato.contenuto
   } catch {
-    errore.value = true
+    if (richiesta === ultimaRichiesta) errore.value = true
   } finally {
-    caricamento.value = false
+    if (richiesta === ultimaRichiesta) caricamento.value = false
   }
 }
 
 onMounted(carica)
+watch(() => props.oggi, carica)
 </script>
 
 <template>

@@ -197,6 +197,58 @@ describe('PazienteDettaglioView', () => {
     })
   })
 
+  describe('data di massa grassa e massa magra', () => {
+    const plicometria: NonNullable<Visita['plicometria']> = {
+      protocollo: 'JACKSON_POLLOCK_3', etniaAtleta: null,
+      plicaPettoraleMm: null, plicaAscellareMm: null, plicaTricipitaleMm: null, plicaBicipitaleMm: null,
+      plicaSottoscapolareMm: null, plicaSoprailiacaMm: null, plicaAddominaleMm: null, plicaCosciaMm: null, plicaPolpaccioMm: null,
+      percentualeGrassoCorporeo: 18.2, massaGrassaKg: 14.1, massaMagraKg: 63.4, fmi: 4.4, ffmi: 20.1,
+    }
+
+    it('se il valore non viene dall\'ultima visita ne mostra la data', async () => {
+      vi.mocked(pazientiApi.visite).mockResolvedValue([
+        visita({ id: 'v1', dataVisita: '2026-06-01', plicometria }),
+        visita({ id: 'v2', dataVisita: '2026-08-01' }),
+      ])
+      const wrapper = await montaConPaziente()
+
+      expect(wrapper.find('[data-test="data-massa-grassa"]').text()).toContain('01 giu 2026')
+      expect(wrapper.find('[data-test="data-massa-magra"]').text()).toContain('01 giu 2026')
+    })
+
+    it('con due visite nello stesso giorno mostra la data se l\'ultima non ha la plicometria', async () => {
+      vi.mocked(pazientiApi.visite).mockResolvedValue([
+        visita({ id: 'v1', dataVisita: '2026-08-01', plicometria }),
+        visita({ id: 'v2', dataVisita: '2026-08-01' }),
+      ])
+      const wrapper = await montaConPaziente()
+
+      expect(wrapper.find('[data-test="data-massa-grassa"]').text()).toContain('01 ago 2026')
+    })
+
+    it('se il valore viene dall\'ultima visita non mostra la data', async () => {
+      vi.mocked(pazientiApi.visite).mockResolvedValue([
+        visita({ id: 'v1', dataVisita: '2026-06-01' }),
+        visita({ id: 'v2', dataVisita: '2026-08-01', plicometria }),
+      ])
+      const wrapper = await montaConPaziente()
+
+      expect(wrapper.text()).toContain('Massa grassa')
+      expect(wrapper.find('[data-test="data-massa-grassa"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="data-massa-magra"]').exists()).toBe(false)
+    })
+  })
+
+  it('tra gli indicatori Peso e BMI restano sempre, massa grassa e magra solo se hanno un valore', async () => {
+    vi.mocked(pazientiApi.visite).mockResolvedValue([visita()])
+    const wrapper = await montaConPaziente()
+
+    expect(wrapper.text()).toContain('Peso attuale')
+    expect(wrapper.text()).toContain('BMI')
+    expect(wrapper.text()).not.toContain('Massa grassa')
+    expect(wrapper.text()).not.toContain('Massa magra')
+  })
+
   it('mostra un errore per le statistiche se lo storico visite non si carica, senza bloccare l\'anagrafica', async () => {
     vi.mocked(pazientiApi.visite).mockRejectedValue(new Error('500'))
     const wrapper = await montaConPaziente()

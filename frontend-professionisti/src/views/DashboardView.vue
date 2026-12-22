@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useErroreConnessione } from '@/composables/useErroreConnessione'
-import { computed, ref, onMounted } from 'vue'
+import { useAdesso, useMomento } from '@/composables/useAdesso'
+import { computed, ref, onMounted, watch } from 'vue'
 import AppShell from '@/components/AppShell.vue'
 import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
 import { conteggioAttivi, cerca as cercaPazienti, dettaglio as dettaglioPaziente, type Paziente } from '@/api/pazienti'
@@ -16,7 +17,7 @@ import SettimanaStrip from '@/components/dashboard/SettimanaStrip.vue'
 import PazientiDaRichiamareCard from '@/components/dashboard/PazientiDaRichiamareCard.vue'
 import { ETICHETTE_OBIETTIVO } from '@/utils/visita'
 import { useAuthStore } from '@/stores/auth'
-import { aggiungiGiorni, intervalloVisibile, minutiDaOra, oggiIso } from '@/utils/agenda'
+import { aggiungiGiorni, intervalloVisibile, minutiDaOra } from '@/utils/agenda'
 import { eVisitaAttiva, nomePaziente } from '@/utils/agendaStile'
 import { formattaDataItalianaConMese } from '@/utils/data'
 import { TONI_STATO } from '@/utils/toniStato'
@@ -29,16 +30,19 @@ const MAX_PROSSIME_VISITE = 6
 const MAX_DA_FARE = 3
 
 const auth = useAuthStore()
+const adesso = useAdesso()
 const pazientiAttivi = ref<number | null>(null)
 const erroreCaricamento = ref(false)
 const erroreAgenda = ref(false)
-const oggi = oggiIso()
-const settimanaCorrente = intervalloVisibile('SETTIMANA', oggi)
-const fineFinestraScadenze = settimanaCorrente.a
+const momento = useMomento()
+/** Giorno corrente: a mezzanotte cambia e la pagina si ricarica (vedi `caricaTutto`). */
+const oggi = computed(() => momento.value.oggi)
+const settimanaCorrente = computed(() => intervalloVisibile('SETTIMANA', oggi.value))
+const fineFinestraScadenze = computed(() => settimanaCorrente.value.a)
 /** Appuntamenti della settimana corrente, da lunedì a domenica. */
 const agendaSettimana = ref<Appuntamento[] | null>(null)
-const agendaOggi = computed(() => agendaSettimana.value?.filter((a) => a.data === oggi) ?? null)
-const promemoriaDaFare = computed(() => agendaSettimana.value?.filter((a) => a.data >= oggi && a.tipo === 'PROMEMORIA' && !a.fatto) ?? [])
+const agendaOggi = computed(() => agendaSettimana.value?.filter((a) => a.data === oggi.value) ?? null)
+const promemoriaDaFare = computed(() => agendaSettimana.value?.filter((a) => a.data >= oggi.value && a.tipo === 'PROMEMORIA' && !a.fatto) ?? [])
 const pianiInBozza = ref<GruppoDaFare<PianoAlimentareRigaLista>>({ voci: [], totale: 0 })
 const pianiInScadenza = ref<GruppoDaFare<PianoAlimentareRigaLista>>({ voci: [], totale: 0 })
 const maiInvitati = ref<GruppoDaFare<Paziente>>({ voci: [], totale: 0 })
@@ -53,13 +57,11 @@ function onInvitato(id: string) {
 
 const prossimeVisite = computed(() => {
   if (!agendaSettimana.value) return null
-  const adesso = new Date()
-  const minutiAdesso = adesso.getHours() * 60 + adesso.getMinutes()
   return agendaSettimana.value
-    .filter((a) => a.data >= oggi && eVisitaAttiva(a) && a.stato === 'PROGRAMMATA')
+    .filter((a) => a.data >= oggi.value && eVisitaAttiva(a) && a.stato === 'PROGRAMMATA')
     // Una visita di oggi resta in lista (con "Avvia visita") finché non è finita, non solo finché non è iniziata:
     // chi apre la Dashboard alle 10:05 deve poter avviare la visita delle 10:00.
-    .filter((a) => a.data !== oggi || a.oraInizio === null || minutiDaOra(a.oraInizio) + (a.durataMinuti ?? 60) > minutiAdesso)
+    .filter((a) => a.data !== oggi.value || a.oraInizio === null || minutiDaOra(a.oraInizio) + (a.durataMinuti ?? 60) > momento.value.minuti)
     .sort((x, y) => (x.data + (x.oraInizio ?? '')).localeCompare(y.data + (y.oraInizio ?? '')))
     .slice(0, MAX_PROSSIME_VISITE)
 })
@@ -87,18 +89,25 @@ const visiteSettimana = computed(() => {
 
 /**
  * Contesto dei pazienti delle prossime visite (obiettivo, piano): quello che serve per prepararsi.
- * Una richiesta per paziente, al massimo `MAX_PROSSIME_VISITE`; se una fallisce la riga resta senza contesto.
+ * Una richiesta per paziente; se una fallisce la riga resta senza contesto.
  */
 const pazientiVisite = ref<Record<string, Paziente>>({})
+/** Pazienti già chiesti dall'ultimo caricamento dell'agenda: chi subentra in lista si chiede una volta sola. */
+const contestoRichiesto = new Set<string>()
+const idPazientiVisite = computed(() => (prossimeVisite.value ?? []).map((v) => v.pazienteId).filter(Boolean).join(','))
 async function caricaContestoPazienti() {
-  const ids = [...new Set((prossimeVisite.value ?? []).map((v) => v.pazienteId).filter((id): id is string => !!id))]
-  const esiti = await Promise.allSettled(ids.map((id) => dettaglioPaziente(id)))
-  const mappa: Record<string, Paziente> = {}
-  esiti.forEach((e, i) => {
-    if (e.status === 'fulfilled' && e.value) mappa[ids[i]] = e.value
-  })
-  pazientiVisite.value = mappa
+  const agenda = richiestaAgenda
+  const ids = idPazientiVisite.value.split(',').filter((id) => id && !contestoRichiesto.has(id))
+  await Promise.allSettled(
+    [...new Set(ids)].map(async (id) => {
+      contestoRichiesto.add(id)
+      const paziente = await dettaglioPaziente(id)
+      if (paziente && agenda === richiestaAgenda) pazientiVisite.value = { ...pazientiVisite.value, [id]: paziente }
+    }),
+  )
 }
+// La stringa cambia solo quando cambiano i pazienti in lista, non a ogni minuto.
+watch(idPazientiVisite, caricaContestoPazienti)
 
 function obiettivoPaziente(id: string | null): string | null {
   const p = id ? pazientiVisite.value[id] : undefined
@@ -124,22 +133,16 @@ function pianoPaziente(id: string | null): { testo: string; classi: string } | n
 }
 
 function etichettaGiorno(iso: string): string {
-  if (iso === oggi) return 'Oggi'
-  if (iso === aggiungiGiorni(oggi, 1)) return 'Domani'
+  if (iso === oggi.value) return 'Oggi'
+  if (iso === aggiungiGiorni(oggi.value, 1)) return 'Domani'
   const giorno = new Intl.DateTimeFormat('it-IT', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`))
   return `${giorno.replace(/^./, (c) => c.toUpperCase())} ${formattaDataItalianaConMese(iso).slice(0, 6)}`
 }
 
-const dataOggi = new Intl.DateTimeFormat('it-IT', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-})
-  .format(new Date())
-  .replace(/^./, (c) => c.toUpperCase())
+const formatoData = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+const dataOggi = computed(() => formatoData.format(adesso.value).replace(/^./, (c) => c.toUpperCase()))
 
-const riepilogo = computed(() => (agendaOggi.value ? riepilogoOggi(agendaOggi.value) : null))
+const riepilogo = computed(() => (agendaOggi.value ? riepilogoOggi(agendaOggi.value, adesso.value) : null))
 
 /** Pagina della ricerca → gruppo di "Da fare"; una risposta mancante o senza contenuto vale come errore del gruppo. */
 function gruppo<T>(esito: PromiseSettledResult<{ contenuto: T[]; totaleElementi: number } | undefined>): GruppoDaFare<T> {
@@ -149,22 +152,36 @@ function gruppo<T>(esito: PromiseSettledResult<{ contenuto: T[]; totaleElementi:
 
 const segnalaErroreConnessione = useErroreConnessione()
 
+// Numero dell'ultima richiesta di ogni blocco: l'esito di una superata (partita prima del cambio di giorno) si ignora.
+let richiestaConteggio = 0
+let richiestaAgenda = 0
+let richiestaDaFare = 0
+
 async function caricaConteggio() {
+  const richiesta = ++richiestaConteggio
   erroreCaricamento.value = false
   try {
-    pazientiAttivi.value = await conteggioAttivi()
+    const conteggio = await conteggioAttivi()
+    if (richiesta === richiestaConteggio) pazientiAttivi.value = conteggio
   } catch (causa) {
+    if (richiesta !== richiestaConteggio) return
     erroreCaricamento.value = true
     segnalaErroreConnessione(causa)
   }
 }
 
 async function caricaAgenda() {
+  const richiesta = ++richiestaAgenda
   erroreAgenda.value = false
   try {
-    agendaSettimana.value = await elencoAgenda(settimanaCorrente.da, settimanaCorrente.a)
+    const appuntamenti = await elencoAgenda(settimanaCorrente.value.da, settimanaCorrente.value.a)
+    if (richiesta !== richiestaAgenda) return
+    agendaSettimana.value = appuntamenti
+    // Con l'agenda si rilegge anche il contesto di tutti.
+    contestoRichiesto.clear()
     await caricaContestoPazienti()
   } catch (causa) {
+    if (richiesta !== richiestaAgenda) return
     agendaSettimana.value = null
     erroreAgenda.value = true
     segnalaErroreConnessione(causa)
@@ -173,14 +190,16 @@ async function caricaAgenda() {
 
 /** Le tre liste di "Da fare" si caricano insieme; una che fallisce non blocca le altre. */
 async function caricaDaFare() {
+  const richiesta = ++richiestaDaFare
   const [scadenza, bozze, inviti] = await Promise.allSettled([
-    cercaPiani({ stato: 'ATTIVO', dataFineDa: oggi, dataFineA: fineFinestraScadenze, ordinaPer: 'dataFine', direzione: 'asc', dimensione: MAX_DA_FARE }),
+    cercaPiani({ stato: 'ATTIVO', dataFineDa: oggi.value, dataFineA: fineFinestraScadenze.value, ordinaPer: 'dataFine', direzione: 'asc', dimensione: MAX_DA_FARE }),
     cercaPiani({ stato: 'BOZZA', ordinaPer: 'aggiornatoIl', direzione: 'desc', dimensione: MAX_DA_FARE }),
     // Senza area paziente gli inviti non si mostrano: niente richiesta.
     AREA_PAZIENTE_ATTIVA
       ? cercaPazienti({ statoAccount: 'MAI_INVITATO', archiviato: false, ordinaPer: 'cognome', direzione: 'asc', dimensione: MAX_DA_FARE })
       : Promise.resolve<{ contenuto: Paziente[]; totaleElementi: number }>({ contenuto: [], totaleElementi: 0 }),
   ])
+  if (richiesta !== richiestaDaFare) return
   pianiInScadenza.value = gruppo(scadenza)
   pianiInBozza.value = gruppo(bozze)
   maiInvitati.value = gruppo(inviti)
@@ -188,7 +207,12 @@ async function caricaDaFare() {
 }
 
 // I tre blocchi sono indipendenti: si caricano in parallelo, non uno dopo l'altro.
-onMounted(() => Promise.all([caricaConteggio(), caricaAgenda(), caricaDaFare()]))
+function caricaTutto() {
+  return Promise.all([caricaConteggio(), caricaAgenda(), caricaDaFare()])
+}
+onMounted(caricaTutto)
+// Al cambio di giorno i dati già a video restano finché non arrivano i nuovi.
+watch(oggi, caricaTutto)
 </script>
 
 <template>
@@ -294,7 +318,7 @@ onMounted(() => Promise.all([caricaConteggio(), caricaAgenda(), caricaDaFare()])
                 <li v-for="v in g.eventi" :key="v.id" class="group flex items-center transition-colors hover:bg-(--hover)">
                   <router-link
                     :to="{ path: '/agenda', query: { evento: v.id, data: v.data } }"
-                    class="flex min-w-0 flex-1 items-center gap-4 py-3 pl-5"
+                    class="flex min-w-0 flex-1 items-center gap-3 py-3 pl-5 sm:gap-4"
                     :class="v.tipo !== 'PROMEMORIA' && v.data === oggi && v.pazienteId ? 'pr-2' : 'pr-5'"
                   >
                     <span class="w-12 shrink-0 text-sm font-semibold tabular-nums text-(--green-d)">{{ v.oraInizio ?? '—' }}</span>
@@ -311,7 +335,7 @@ onMounted(() => Promise.all([caricaConteggio(), caricaAgenda(), caricaDaFare()])
                         <span v-if="ultimaVisitaPaziente(v.pazienteId)">{{ ultimaVisitaPaziente(v.pazienteId) }}</span>
                         <span
                           v-if="pianoPaziente(v.pazienteId)"
-                          class="inline-flex rounded-full px-2 py-px text-[11px] font-bold"
+                          class="inline-flex shrink-0 whitespace-nowrap rounded-full px-2 py-px text-[11px] font-bold"
                           :class="pianoPaziente(v.pazienteId)!.classi"
                           data-test="dashboard-visita-piano"
                         >{{ pianoPaziente(v.pazienteId)!.testo }}</span>
@@ -319,9 +343,10 @@ onMounted(() => Promise.all([caricaConteggio(), caricaAgenda(), caricaDaFare()])
                       </p>
                     </div>
                     <span v-if="v.tipo === 'VIDEOCONSULTO'" class="inline-flex shrink-0 items-center gap-1 text-xs text-(--fg3)">
-                      <Video :size="14" /> Videoconsulto
+                      <Video :size="14" aria-hidden="true" /> <span class="max-sm:sr-only">Videoconsulto</span>
                     </span>
-                    <ChevronRight :size="16" aria-hidden="true" class="shrink-0 text-(--fg4) transition-transform duration-150 motion-safe:group-hover:translate-x-0.5" />
+                    <!-- Sotto 640 px accanto ad «Avvia visita» non c'è posto: la freccia toglierebbe spazio al nome. -->
+                    <ChevronRight :size="16" aria-hidden="true" class="shrink-0 text-(--fg4) transition-transform duration-150 motion-safe:group-hover:translate-x-0.5" :class="v.tipo !== 'PROMEMORIA' && v.data === oggi && v.pazienteId ? 'max-sm:hidden' : ''" />
                   </router-link>
                   <!-- Le visite di oggi si avviano da qui: stesso flusso di "Avvia visita" in agenda (l'appuntamento si conclude al salvataggio). -->
                   <Button v-if="v.tipo !== 'PROMEMORIA' && v.data === oggi && v.pazienteId" as-child size="sm" class="mr-5 shrink-0">

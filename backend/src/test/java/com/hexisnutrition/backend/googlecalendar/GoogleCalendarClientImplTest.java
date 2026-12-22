@@ -325,10 +325,36 @@ class GoogleCalendarClientImplTest {
     }
 
     @Test
-    void aggiornaDettagli_mandaSoloSummaryDescriptionVisibilityConIfMatch() throws Exception {
+    void lInsertMandaIlLuogoELaDisponibilita() throws Exception {
+        trasporto.script = r -> risposta(200, eventoJson("idfisso", "\"e1\"", ESTREMI_ORARIO));
+        LocalDateTime inizio = LocalDateTime.of(2027, 7, 15, 10, 0);
+
+        client.inserisci("rt", "idfisso", new EventoGoogle(null, null, null, false, "app-1", "Videoconsulto", "",
+                inizio, inizio.plusHours(1), null, null, null, "9", "https://meet.example.com/abc", false));
+        client.inserisci("rt", "idfisso2", new EventoGoogle(null, null, null, false, "app-2", "Promemoria", "",
+                inizio, inizio.plusMinutes(15), null, null, null, "5", null, true));
+
+        JsonNode occupato = JSON.readTree(trasporto.verso("POST").get(0).corpo());
+        assertThat(occupato.get("location").asText()).isEqualTo("https://meet.example.com/abc");
+        assertThat(occupato.get("transparency").asText()).isEqualTo("opaque");
+        JsonNode disponibile = JSON.readTree(trasporto.verso("POST").get(1).corpo());
+        assertThat(disponibile.has("location")).isFalse();
+        assertThat(disponibile.get("transparency").asText()).isEqualTo("transparent");
+    }
+
+    /** Il contenuto "voluto" passato alla patch: orario, promemoria e id sono valorizzati ma non devono partire. */
+    private static EventoGoogle voluto(String titolo, String descrizione, String luogo, boolean disponibile) {
+        LocalDateTime inizio = LocalDateTime.of(2027, 7, 15, 10, 0);
+        return new EventoGoogle(null, null, null, false, "app-1", titolo, descrizione, inizio, inizio.plusHours(1),
+                null, null, 30, "9", luogo, disponibile);
+    }
+
+    @Test
+    void aggiornaDettagli_mandaSoloISeiCampiDescrittiviConIfMatch() throws Exception {
         trasporto.script = r -> risposta(200, eventoJson("idfisso", "\"e2\"", ESTREMI_ORARIO));
 
-        EventoGoogle risultato = client.aggiornaDettagli("rt", "idfisso", "\"e1\"", "Nuovo titolo", "Nuova descrizione");
+        EventoGoogle risultato = client.aggiornaDettagli("rt", "idfisso", "\"e1\"",
+                voluto("Nuovo titolo", "Nuova descrizione", "https://meet.example.com/abc", true));
 
         assertThat(risultato.etag()).isEqualTo("\"e2\"");
         assertThat(trasporto.verso("PATCH")).hasSize(1);
@@ -339,6 +365,9 @@ class GoogleCalendarClientImplTest {
         assertThat(corpo.get("summary").asText()).isEqualTo("Nuovo titolo");
         assertThat(corpo.get("description").asText()).isEqualTo("Nuova descrizione");
         assertThat(corpo.get("visibility").asText()).isEqualTo("private");
+        assertThat(corpo.get("colorId").asText()).isEqualTo("9");
+        assertThat(corpo.get("location").asText()).isEqualTo("https://meet.example.com/abc");
+        assertThat(corpo.get("transparency").asText()).isEqualTo("transparent");
         assertThat(corpo.has("start")).isFalse();
         assertThat(corpo.has("end")).isFalse();
         assertThat(corpo.has("status")).isFalse();
@@ -347,16 +376,28 @@ class GoogleCalendarClientImplTest {
     }
 
     @Test
+    void aggiornaDettagli_luogoEDescrizioneNulli_siSvuotano() throws Exception {
+        trasporto.script = r -> risposta(200, eventoJson("idfisso", "\"e2\"", ESTREMI_ORARIO));
+
+        client.aggiornaDettagli("rt", "idfisso", "\"e1\"", voluto("Videoconsulto", null, null, false));
+
+        JsonNode corpo = JSON.readTree(trasporto.verso("PATCH").get(0).corpo());
+        assertThat(corpo.get("location").asText("assente")).isEmpty();
+        assertThat(corpo.get("description").asText("assente")).isEmpty();
+        assertThat(corpo.get("transparency").asText()).isEqualTo("opaque");
+    }
+
+    @Test
     void aggiornaDettagli_412_lanciaEventoModificato() {
         trasporto.script = r -> risposta(412, "{\"error\":{\"code\":412,\"message\":\"Precondition Failed\"}}");
-        assertThatThrownBy(() -> client.aggiornaDettagli("rt", "x", "\"e1\"", "t", "d"))
+        assertThatThrownBy(() -> client.aggiornaDettagli("rt", "x", "\"e1\"", voluto("t", "d", null, false)))
                 .isInstanceOf(GoogleEventoModificatoException.class);
     }
 
     @Test
     void aggiornaDettagli_404_lanciaNonTrovato() {
         trasporto.script = r -> risposta(404, "{\"error\":{\"code\":404,\"message\":\"Not Found\"}}");
-        assertThatThrownBy(() -> client.aggiornaDettagli("rt", "x", "\"e1\"", "t", "d"))
+        assertThatThrownBy(() -> client.aggiornaDettagli("rt", "x", "\"e1\"", voluto("t", "d", null, false)))
                 .isInstanceOf(GoogleEventoNonTrovatoException.class);
     }
 

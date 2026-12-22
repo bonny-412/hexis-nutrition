@@ -128,7 +128,6 @@ async function onSubmit() {
               :aria-invalid="!!errori.password"
               autocomplete="current-password"
               @update:model-value="onPasswordInput"
-              placeholder="••••••••"
               class="h-11 w-full rounded-xl border-(--bd) bg-(--surf) dark:bg-(--surf) pl-3.5 pr-10 text-sm transition-all focus-visible:ring-2 focus-visible:ring-(--green)"
             />
             <Button

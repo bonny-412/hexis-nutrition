@@ -30,7 +30,7 @@ export const buttonVariants = cva(
         // Filtri a pillola delle liste e dell'Agenda: lo stato acceso viene da aria-pressed.
         chip: 'rounded-full border-(--bd2) bg-(--surf) text-xs font-bold text-(--fg2) hover:border-(--sage) aria-pressed:border-(--sage) aria-pressed:bg-(--mint) aria-pressed:text-(--green-d) active:translate-y-0',
         // Azione secondaria in coda ai filtri ("Pulisci filtri").
-        tratteggiato: 'border-dashed border-(--dash) text-xs font-bold text-(--fg3) hover:border-(--fg4) hover:text-(--fg)',
+        tratteggiato: 'border-dashed border-(--bd2) text-xs font-bold text-(--fg3) hover:border-(--fg4) hover:text-(--fg)',
         'destructive-neutral':'border-border bg-card text-destructive hover:bg-destructive/10 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:hover:bg-destructive/15 dark:focus-visible:ring-destructive/40',
       },
       size: {

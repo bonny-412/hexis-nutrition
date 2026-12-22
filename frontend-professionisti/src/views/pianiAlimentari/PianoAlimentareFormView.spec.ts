@@ -342,4 +342,40 @@ describe('PianoAlimentareFormView', () => {
     expect(document.title).toBe('Hexis Nutrition')
     stampa.mockRestore()
   })
+
+  // --- Ritocchi alle schermate (21/12/2026) ---
+
+  it('nel tema scuro i campi senza riquadro restano trasparenti: nome del piano, del pasto, dell\'esempio e note', async () => {
+    const wrapper = await montaPiano(pianoConAlimenti)
+    const pasto = wrapper.find('[data-test="card-pasto"]')
+    for (const campo of [wrapper.find('input[aria-label="Nome del piano"]'), pasto.find('input[aria-label="Nome del pasto"]'), pasto.find('textarea')]) {
+      expect(campo.classes()).toEqual(expect.arrayContaining(['dark:bg-transparent', 'disabled:bg-transparent', 'dark:disabled:bg-transparent']))
+    }
+    wrapper.unmount()
+
+    const conEsempi = await montaPiano(pianoEsempi)
+    for (const campo of [conEsempi.find('input[aria-label="Nome dell\'esempio"]'), conEsempi.find('[data-test="esempio-nota"]')]) {
+      expect(campo.classes()).toEqual(expect.arrayContaining(['dark:bg-transparent', 'disabled:bg-transparent', 'dark:disabled:bg-transparent']))
+    }
+  })
+
+  it('zuccheri, fibra, ferro, calcio e acqua stanno in una riga di testo che va a capo, senza riquadri', async () => {
+    const riga = { ...pianoConAlimenti.pasti[0].righe[0], grammi: 100, zuccheri100g: 12, fibre100g: 7, ferro100mg: 3, calcio100mg: 120, acqua100g: 40 }
+    // Il giorno selezionato all'apertura è lunedì, quello del pasto.
+    const wrapper = await montaPiano({ ...pianoConAlimenti, pasti: [{ ...pianoConAlimenti.pasti[0], righe: [riga] }] })
+
+    const micro = wrapper.find('[data-test="micro-giorno"]')
+    const voci = micro.findAll('dt').map((dt, i) => [dt.text(), micro.findAll('dd')[i].text().replace(/\s+/g, ' ')])
+    expect(voci).toEqual([['Zuccheri', '12 g'], ['Fibra', '7 g'], ['Ferro', '3 mg'], ['Calcio', '120 mg'], ['Acqua', '40 g']])
+    expect(micro.classes()).toContain('flex-wrap')
+    expect(micro.html()).not.toContain('border')
+    expect(wrapper.findAll('[data-test="macro-card-giorno"] > div')).toHaveLength(4)
+  })
+
+  it('la fascia con partenza, obiettivo e fine piano è allineata a sinistra', async () => {
+    const wrapper = await montaPiano(pianoConAlimenti)
+    const fascia = wrapper.find('[data-test="fascia-piano"]')
+    expect(fascia.classes()).toContain('justify-start')
+    expect(fascia.classes().join(' ')).not.toContain('justify-center')
+  })
 })

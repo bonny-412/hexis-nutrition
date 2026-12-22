@@ -1,9 +1,12 @@
 export type VistaAgenda = 'MESE' | 'SETTIMANA' | 'GIORNO'
-export type FiltroAgenda = 'TUTTI' | 'VISITE' | 'PROMEMORIA'
 
 /** Pixel per ora della griglia oraria e ora di origine (07:00). */
-export const PX_PER_ORA = 58
+export const PX_PER_ORA = 64
 export const ORA_ORIGINE_MIN = 7 * 60
+/** La griglia finisce alle 20:00. */
+export const ORA_FINE_MIN = 20 * 60
+/** Durata con cui sta in griglia un impegno che non ne ha (promemoria con orario). */
+const DURATA_SENZA_FINE = 30
 
 /** Anticipi tra cui scegliere per la notifica di un evento (minuti prima dell'inizio). */
 export const ANTICIPO_NOTIFICA_DEFAULT = 45
@@ -66,6 +69,11 @@ export function intervalloVisibile(vista: VistaAgenda, riferimento: string): { d
   return { da: celle[0], a: celle[celle.length - 1] }
 }
 
+/** 570 -> `'09:30'`. */
+export function oraDaMinuti(minuti: number): string {
+  return `${String(Math.floor(minuti / 60)).padStart(2, '0')}:${String(minuti % 60).padStart(2, '0')}`
+}
+
 /** `'09:30'` -> 570. */
 export function minutiDaOra(ora: string): number {
   const [h, m] = ora.split(':').map(Number)
@@ -79,42 +87,65 @@ export function posizioneEvento(ora: string, durataMinuti: number): { topPx: num
   }
 }
 
+/** Posto di un impegno con orario nella griglia: ritagliato nelle 07:00–20:00, mai fuori e mai sotto i 15 minuti. */
+export function ritagliaInGriglia(oraInizio: string, durataMinuti: number | null) {
+  const inizio = minutiDaOra(oraInizio)
+  const inizioMin = Math.min(Math.max(inizio, ORA_ORIGINE_MIN), ORA_FINE_MIN - 15)
+  const fineMin = Math.min(Math.max(inizio + (durataMinuti ?? DURATA_SENZA_FINE), inizioMin + 15), ORA_FINE_MIN)
+  return { inizioMin, fineMin, ...posizioneEvento(oraDaMinuti(inizioMin), fineMin - inizioMin) }
+}
+
+/** Linea dell'ora corrente, o `null` se `minuti` è fuori dalla griglia. */
+export function lineaAdesso(minuti: number): { ora: string; top: number } | null {
+  if (minuti < ORA_ORIGINE_MIN || minuti >= ORA_FINE_MIN) return null
+  return { ora: oraDaMinuti(minuti), top: ((minuti - ORA_ORIGINE_MIN) * PX_PER_ORA) / 60 }
+}
+
+/** Vero se l'etichetta dell'ora corrente finirebbe sopra quella dell'ora intera `h` (con `h` = 9 le 09:00). */
+export function oraCoperta(h: number, adesso: { top: number } | null): boolean {
+  if (!adesso) return false
+  const distanza = adesso.top - ((h * 60 - ORA_ORIGINE_MIN) * PX_PER_ORA) / 60
+  return distanza > -10 && distanza < 30
+}
+
+/** `scrollTop` iniziale della griglia: un'ora prima di adesso, o le 08:00 se oggi non è mostrato (`null`). */
+export function scorrimentoIniziale(minutiAdesso: number | null): number {
+  const minuto = minutiAdesso === null ? 8 * 60 : minutiAdesso - 60
+  return Math.max(((minuto - ORA_ORIGINE_MIN) * PX_PER_ORA) / 60, 0)
+}
+
 /**
- * Assegna una corsia a ogni evento. Gli eventi formano gruppi di sovrapposizione
- * transitiva (intervalli semiaperti [inizio, fine)); dentro il gruppo ciascuno
+ * Gruppi di sovrapposizione transitiva (intervalli semiaperti [inizio, fine)), in ordine di orario.
+ */
+export function raggruppaSovrapposti<T extends { inizioMin: number; fineMin: number }>(eventi: T[]): T[][] {
+  const ordinati = [...eventi].sort((a, b) => a.inizioMin - b.inizioMin || a.fineMin - b.fineMin)
+  const gruppi: T[][] = []
+  let fineGruppo = -Infinity
+  for (const evento of ordinati) {
+    if (evento.inizioMin >= fineGruppo) gruppi.push([])
+    gruppi[gruppi.length - 1].push(evento)
+    fineGruppo = Math.max(fineGruppo, evento.fineMin)
+  }
+  return gruppi
+}
+
+/**
+ * Assegna una corsia a ogni evento. Dentro il suo gruppo di sovrapposizione ciascuno
  * prende la prima corsia libera; `corsie` è il numero di corsie del gruppo.
  */
 export function impaginaSovrapposizioni<T extends { inizioMin: number; fineMin: number }>(
   eventi: T[],
 ): Array<T & { corsia: number; corsie: number }> {
-  const ordinati = [...eventi].sort((a, b) => a.inizioMin - b.inizioMin || a.fineMin - b.fineMin)
-  const risultato: Array<T & { corsia: number; corsie: number }> = []
-
-  let gruppo: Array<T & { corsia: number; corsie: number }> = []
-  let fineGruppo = -Infinity
-  let fineCorsie: number[] = []
-
-  const chiudiGruppo = () => {
-    for (const e of gruppo) e.corsie = fineCorsie.length
-    risultato.push(...gruppo)
-    gruppo = []
-    fineCorsie = []
-  }
-
-  for (const evento of ordinati) {
-    if (gruppo.length > 0 && evento.inizioMin >= fineGruppo) chiudiGruppo()
-    let corsia = fineCorsie.findIndex((fine) => fine <= evento.inizioMin)
-    if (corsia === -1) {
-      corsia = fineCorsie.length
-      fineCorsie.push(evento.fineMin)
-    } else {
+  return raggruppaSovrapposti(eventi).flatMap((gruppo) => {
+    const fineCorsie: number[] = []
+    const assegnati = gruppo.map((evento) => {
+      let corsia = fineCorsie.findIndex((fine) => fine <= evento.inizioMin)
+      if (corsia === -1) corsia = fineCorsie.length
       fineCorsie[corsia] = evento.fineMin
-    }
-    fineGruppo = gruppo.length === 0 ? evento.fineMin : Math.max(fineGruppo, evento.fineMin)
-    gruppo.push({ ...evento, corsia, corsie: 1 })
-  }
-  if (gruppo.length > 0) chiudiGruppo()
-  return risultato
+      return { ...evento, corsia }
+    })
+    return assegnati.map((e) => ({ ...e, corsie: fineCorsie.length }))
+  })
 }
 
 /** Rientro di ogni corsia successiva, in % della colonna, e larghezza minima di un evento. */
@@ -131,6 +162,15 @@ export function stileCorsia(corsia: number, corsie: number): { left: string; wid
   const rientro = Math.min(RIENTRO_CORSIA_PCT, (100 - LARGHEZZA_MIN_PCT) / (corsie - 1))
   const left = corsia * rientro
   return { left: `${left}%`, width: `${100 - left}%`, zIndex: corsia + 1 }
+}
+
+/**
+ * Vista Giorno: c'è spazio per affiancare in parti uguali fino a tre impegni sovrapposti;
+ * da quattro si torna alla cascata.
+ */
+export function stileAffiancato(corsia: number, corsie: number): { left: string; width: string; zIndex: number } {
+  if (corsie > 3) return stileCorsia(corsia, corsie)
+  return { left: `${(corsia * 100) / corsie}%`, width: `${100 / corsie}%`, zIndex: corsia + 1 }
 }
 
 export function etichettaPeriodo(vista: VistaAgenda, riferimento: string): string {
@@ -150,9 +190,15 @@ export function etichettaPeriodo(vista: VistaAgenda, riferimento: string): strin
   return `${aG} – ${bG} ${MESI[bM - 1]} ${bA}`
 }
 
+/** Minuto dalla mezzanotte scelto cliccando a `offsetY` px dall’alto della griglia: la mezz’ora precedente, tra 07:00 e 19:30. */
+export function minutoDaPosizione(offsetY: number): number {
+  const minuto = ORA_ORIGINE_MIN + Math.floor((offsetY * 2) / PX_PER_ORA) * 30
+  return Math.min(Math.max(minuto, ORA_ORIGINE_MIN), 19 * 60 + 30)
+}
+
 /** Data odierna ISO con componenti locali. */
-export function oggiIso(): string {
-  return aIso(new Date())
+export function oggiIso(adesso: Date = new Date()): string {
+  return aIso(adesso)
 }
 
 /** Sposta una data di `n` mesi (negativo = indietro), riducendo il giorno se il mese di arrivo è più corto. */

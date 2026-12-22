@@ -190,6 +190,12 @@ const modalitaAttiva = computed(() => modalitaScelta.value)
 const modalitaModificabile = computed(() => !piano.value || piano.value.stato !== 'CONCLUSO')
 // Un piano concluso (scaduto o terminato) è solo consultabile: nessun campo modificabile, niente "Salva".
 const solaLettura = computed(() => !modalitaModificabile.value)
+/** Un piano concluso si apre per leggerlo: i campi disabilitati restano a contrasto pieno, senza i suggerimenti di compilazione. */
+const classiSolaLettura = computed(() =>
+  solaLettura.value
+    ? '[&_input]:opacity-100! [&_textarea]:opacity-100! [&_input]:cursor-default! [&_textarea]:cursor-default! [&_input::placeholder]:text-transparent! [&_textarea::placeholder]:text-transparent!'
+    : '',
+)
 
 // Tre stati: "Concluso" raccoglie già lato API i piani scaduti (data di fine passata) e quelli terminati a mano.
 type StatoPagina = StatoPiano
@@ -1375,7 +1381,7 @@ function stampaPdf() {
             </router-link>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
               <div class="flex min-w-0 max-w-full items-center gap-2">
-                <Input v-model="nome" :maxlength="LIMITI_CAMPI.nomePiano" aria-label="Nome del piano" :readonly="solaLettura" class="w-auto max-w-full field-sizing-content font-heading! text-2xl! sm:text-3xl! italic! text-(--fg)! border-0 p-0" />
+                <Input v-model="nome" :maxlength="LIMITI_CAMPI.nomePiano" aria-label="Nome del piano" :readonly="solaLettura" class="w-auto max-w-full field-sizing-content font-heading! text-2xl! sm:text-3xl! italic! text-(--fg)! border-0 p-0 dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent" />
                 <Pencil v-if="!solaLettura" :size="16" class="shrink-0 text-(--fg4)" />
               </div>
               <span
@@ -1457,8 +1463,8 @@ function stampaPdf() {
 
         <!-- In sola lettura i fieldset disabilitano i controlli che contengono (campi, date, pulsanti).
              Restano fuori i selettori del giorno, che servono solo a navigare. -->
-        <fieldset :disabled="solaLettura" class="contents">
-        <div class="flex flex-wrap items-start justify-start lg:justify-center gap-3 lg:gap-6 rounded-2xl border border-(--sage) bg-(--mint) p-4 print:hidden">
+        <fieldset :disabled="solaLettura" class="contents" :class="classiSolaLettura">
+        <div data-test="fascia-piano" class="flex flex-wrap items-start justify-start gap-3 lg:gap-6 rounded-2xl border border-(--sage) bg-(--mint) p-4 print:hidden">
           <div class="flex flex-col gap-1">
             <label v-if="!piano" for="data-inizio" class="text-xs font-medium text-(--green-d)">Data di partenza*</label>
             <span v-else class="text-xs font-medium text-(--green-d)">Data di partenza</span>
@@ -1543,7 +1549,7 @@ function stampaPdf() {
                       :maxlength="LIMITI_CAMPI.nomePasto"
                       :readonly="solaLettura"
                       aria-label="Nome dell'esempio"
-                      class="w-auto max-w-full min-w-0 field-sizing-content border-0 bg-transparent p-0 text-sm! font-semibold text-(--fg) focus-visible:ring-0"
+                      class="w-auto max-w-full min-w-0 field-sizing-content border-0 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent p-0 text-sm! font-semibold text-(--fg) focus-visible:ring-0"
                     />
                     <Pencil v-if="!solaLettura" :size="12" class="shrink-0 text-(--fg4)" />
                   </div>
@@ -1622,7 +1628,7 @@ function stampaPdf() {
                     @update:model-value="(v) => (esempio.nota = String(v).trim() ? String(v) : null)"
                     rows="1"
                     placeholder="Sostituti, varianti…"
-                    class="min-h-0 resize-none border-0 bg-transparent p-0 text-xs italic text-(--fg2) shadow-none focus-visible:ring-0"
+                    class="min-h-0 resize-none border-0 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent p-0 text-xs italic text-(--fg2) shadow-none focus-visible:ring-0"
                   />
                 </div>
 
@@ -1687,7 +1693,7 @@ function stampaPdf() {
         </div>
 
         <!-- Pannello Form Target Macro -->
-        <fieldset :disabled="solaLettura" class="contents">
+        <fieldset :disabled="solaLettura" class="contents" :class="classiSolaLettura">
         <div v-if="macroDelGiornoSelezionato" class="rounded-2xl border border-(--bd) bg-(--surf) p-5">
           <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-heading text-base font-semibold text-(--fg)">
@@ -1806,7 +1812,7 @@ function stampaPdf() {
           </button>
         </div>
 
-        <fieldset :disabled="solaLettura" class="contents">
+        <fieldset :disabled="solaLettura" class="contents" :class="classiSolaLettura">
         <div class="flex flex-col gap-3">
           <!-- Sempre visibili mentre si scorre tra i pasti: è il riscontro che serve mentre si compone il giorno. -->
           <div class="sticky top-0 z-10 -mx-1 -mt-1 grid grid-cols-2 gap-2 bg-(--bg) px-1 pb-1 pt-1 sm:grid-cols-4 print:static" data-test="macro-card-giorno">
@@ -1825,14 +1831,12 @@ function stampaPdf() {
               </div>
             </div>
           </div>
-          <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
-            <div v-for="m in macroCardsPiccole" :key="m.label" class="rounded-xl border border-(--bd) bg-(--surf) p-3">
-              <p class="text-xs font-medium text-(--fg3)">{{ m.label }}</p>
-              <p class="font-heading text-base font-semibold text-(--fg)">
-                {{ m.val }}<span class="ml-0.5 text-xs font-normal text-(--fg3)">{{ m.unit }}</span>
-              </p>
+          <dl data-test="micro-giorno" class="flex flex-wrap gap-x-5 gap-y-1 px-1 text-xs">
+            <div v-for="m in macroCardsPiccole" :key="m.label" class="flex items-baseline gap-1.5 whitespace-nowrap">
+              <dt class="text-(--fg3)">{{ m.label }}</dt>
+              <dd class="font-semibold text-(--fg)">{{ m.val }} {{ m.unit }}</dd>
             </div>
-          </div>
+          </dl>
 
           <div
             v-for="pasto in pastiDelGiorno" :key="pasto.clientId"
@@ -1848,7 +1852,7 @@ function stampaPdf() {
                   :maxlength="LIMITI_CAMPI.nomePasto"
                   :readonly="solaLettura"
                   aria-label="Nome del pasto"
-                  class="w-auto max-w-full min-w-0 field-sizing-content border-0 bg-transparent p-0 font-heading text-sm! font-semibold text-(--fg) focus-visible:ring-0"
+                  class="w-auto max-w-full min-w-0 field-sizing-content border-0 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent p-0 font-heading text-sm! font-semibold text-(--fg) focus-visible:ring-0"
                 />
                 <Pencil v-if="!solaLettura" :size="12" class="shrink-0 text-(--fg4)" />
               </div>
@@ -2012,7 +2016,7 @@ function stampaPdf() {
                 @update:model-value="(v) => (pasto.nota = String(v).trim() ? String(v) : null)"
                 rows="1"
                 placeholder="Cottura, preferenze, sostituti…"
-                class="min-h-0 resize-none border-0 bg-transparent p-0 text-xs italic text-(--fg2) shadow-none focus-visible:ring-0"
+                class="min-h-0 resize-none border-0 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent p-0 text-xs italic text-(--fg2) shadow-none focus-visible:ring-0"
               />
             </div>
           </div>

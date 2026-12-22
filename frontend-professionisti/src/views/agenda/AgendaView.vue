@@ -3,7 +3,7 @@ import { useErroreConnessione } from '@/composables/useErroreConnessione'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { ArrowLeft, CalendarClock, CalendarPlus, CalendarX2, Check, ChevronDown, Lock, RotateCcw, StickyNote, Trash2, X } from '@lucide/vue'
+import { ArrowLeft, CalendarClock, CalendarX2, Check, RotateCcw, Trash2, X } from '@lucide/vue'
 import AppShell from '@/components/AppShell.vue'
 import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
 import AgendaToolbar from '@/components/agenda/AgendaToolbar.vue'
@@ -11,17 +11,10 @@ import AgendaGiorno from '@/components/agenda/AgendaGiorno.vue'
 import AgendaSettimana from '@/components/agenda/AgendaSettimana.vue'
 import AgendaMese from '@/components/agenda/AgendaMese.vue'
 import AvvisiGoogleCalendar from '@/components/agenda/AvvisiGoogleCalendar.vue'
-import AgendaLegenda from '@/components/agenda/AgendaLegenda.vue'
 import AppuntamentoDialog from '@/components/agenda/AppuntamentoDialog.vue'
 import AppuntamentoDettaglioDialog from '@/components/agenda/AppuntamentoDettaglioDialog.vue'
 import type { AzioneAppuntamento } from '@/components/agenda/AppuntamentoMenu.vue'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,7 +39,8 @@ import {
 import { useNotificheStore } from '@/stores/notifiche'
 import { nomePaziente, titolo } from '@/utils/agendaStile'
 import { giornoPerEsteso } from '@/utils/data'
-import { aggiungiGiorni, intervalloVisibile, oggiIso, type FiltroAgenda, type VistaAgenda } from '@/utils/agenda'
+import { aggiungiGiorni, intervalloVisibile, oggiIso, type VistaAgenda } from '@/utils/agenda'
+import { filtraPerTipo, TIPI_VISIBILI, type TipoVisibile } from '@/utils/filtroAgenda'
 
 const router = useRouter()
 const route = useRoute()
@@ -56,7 +50,7 @@ const vista = ref<VistaAgenda>(
   typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches ? 'GIORNO' : 'SETTIMANA',
 )
 const riferimento = ref(oggiIso())
-const filtro = ref<FiltroAgenda>('TUTTI')
+const visibili = ref<ReadonlySet<TipoVisibile>>(new Set(TIPI_VISIBILI))
 const appuntamenti = ref<Appuntamento[]>([])
 const caricamento = ref(true)
 const errore = ref(false)
@@ -94,12 +88,9 @@ async function carica() {
 watch([vista, riferimento], carica)
 onMounted(carica)
 
-// Visite = visite + blocchi; Promemoria = solo promemoria.
-const appuntamentiFiltrati = computed(() => {
-  if (filtro.value === 'TUTTI') return appuntamenti.value
-  if (filtro.value === 'PROMEMORIA') return appuntamenti.value.filter((a) => a.tipo === 'PROMEMORIA')
-  return appuntamenti.value.filter((a) => a.tipo !== 'PROMEMORIA')
-})
+// Il filtro vale solo per le viste: il dettaglio cerca tra tutti gli appuntamenti.
+const appuntamentiFiltrati = computed(() => filtraPerTipo(appuntamenti.value, visibili.value))
+const filtroAttivo = computed(() => TIPI_VISIBILI.some((t) => !visibili.value.has(t)))
 
 function apriGiorno(iso: string) {
   riferimento.value = iso
@@ -140,20 +131,23 @@ const dialogTipo = ref<TipoAppuntamento>('VISITA_STUDIO')
 const dialogAppuntamento = ref<Appuntamento | null>(null)
 const dialogPazienteId = ref<string | null>(null)
 
-/** Data proposta dal pulsante "Nuovo appuntamento" degli stati vuoti; altrimenti il dialog usa il giorno di riferimento. */
+/** Data e ora proposte dalle viste (orario vuoto, stati vuoti); altrimenti il dialog usa il giorno di riferimento, senza ora. */
 const dataNuovo = ref<string | null>(null)
+const oraNuovo = ref<string | null>(null)
 
 function apriCreazione(tipo: TipoAppuntamento, pazienteId: string | null = null) {
   dataNuovo.value = null
+  oraNuovo.value = null
   dialogTipo.value = tipo
   dialogAppuntamento.value = null
   dialogPazienteId.value = pazienteId
   dialogAperto.value = true
 }
 
-function nuovoDalloStatoVuoto(data: string) {
+function nuovoDallaVista(data: string, ora?: string) {
   apriCreazione('VISITA_STUDIO')
   dataNuovo.value = data
+  oraNuovo.value = ora ?? null
 }
 
 function apriModifica(a: Appuntamento) {
@@ -360,74 +354,59 @@ function titoloEliminazione(a: Appuntamento | null): string {
 
 <template>
   <AppShell>
-    <div class="mb-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <h1 class="font-heading text-3xl italic text-(--fg)">Agenda</h1>
-        <p class="mt-1 text-sm text-(--fg3)">Visite, videoconsulti, promemoria e indisponibilità dello studio.</p>
-      </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger as-child>
-          <Button type="button" data-test="agenda-aggiungi">
-            <CalendarPlus :size="16" /> Nuovo <ChevronDown :size="14" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" class="w-52">
-          <DropdownMenuItem class="cursor-pointer" data-test="aggiungi-appuntamento" @select="apriCreazione('VISITA_STUDIO')"><CalendarPlus /> Nuovo appuntamento</DropdownMenuItem>
-          <DropdownMenuItem class="cursor-pointer" data-test="aggiungi-promemoria" @select="apriCreazione('PROMEMORIA')"><StickyNote /> Nuovo promemoria</DropdownMenuItem>
-          <DropdownMenuItem class="cursor-pointer" data-test="aggiungi-blocco" @select="apriCreazione('BLOCCO')"><Lock /> Nuova indisponibilità</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+    <h1 class="sr-only">Agenda</h1>
 
     <AvvisiGoogleCalendar />
 
-    <section class="mb-3.5 rounded-2xl border border-(--bd) bg-(--surf) p-3.5">
-      <AgendaToolbar
-        :vista="vista"
-        :riferimento="riferimento"
-        :filtro="filtro"
-        @update:vista="vista = $event"
-        @update:riferimento="riferimento = $event"
-        @update:filtro="filtro = $event"
-      />
-    </section>
+    <section class="overflow-hidden rounded-2xl border border-(--bd) bg-(--surf)" data-test="agenda-riquadro">
+      <div class="border-b border-(--bd) p-3">
+        <AgendaToolbar
+          :vista="vista"
+          :riferimento="riferimento"
+          :visibili="visibili"
+          @update:vista="vista = $event"
+          @update:riferimento="riferimento = $event"
+          @update:visibili="visibili = $event"
+          @nuovo="apriCreazione"
+        />
+      </div>
 
-    <div v-if="errore" class="flex flex-col items-center gap-3 rounded-2xl border border-(--bd) bg-(--surf) p-14 text-center">
-      <p class="text-(--danger)">Non è stato possibile caricare l'agenda.</p>
-      <Button type="button" variant="neutral" @click="carica"><RotateCcw /> Riprova</Button>
-    </div>
+      <div v-if="errore" class="flex flex-col items-center gap-3 p-14 text-center">
+        <p class="text-(--danger)">Non è stato possibile caricare l'agenda.</p>
+        <Button type="button" variant="neutral" @click="carica"><RotateCcw /> Riprova</Button>
+      </div>
 
-    <div v-else-if="caricamentoIntervallo" class="overflow-hidden rounded-2xl border border-(--bd) bg-(--surf)">
-      <div v-if="vista !== 'GIORNO'" role="status">
-        <span class="sr-only">Caricamento dell’agenda</span>
-        <div aria-hidden="true" class="grid grid-cols-7 gap-px bg-(--div)">
-          <div v-for="giorno in 7" :key="giorno" class="bg-(--surf) p-2 sm:p-3">
-            <div class="mx-auto mb-3 h-3 w-5 rounded bg-(--hover) motion-safe:animate-pulse sm:w-8" />
-            <div v-for="riga in (vista === 'MESE' ? 5 : 4)" :key="riga" class="mt-2 h-12 rounded-lg bg-(--hover) motion-safe:animate-pulse sm:h-16" />
+      <template v-else-if="caricamentoIntervallo">
+        <div v-if="vista !== 'GIORNO'" role="status">
+          <span class="sr-only">Caricamento dell’agenda</span>
+          <div aria-hidden="true" class="grid grid-cols-7 gap-px bg-(--div)">
+            <div v-for="giorno in 7" :key="giorno" class="bg-(--surf) p-2 sm:p-3">
+              <div class="mx-auto mb-3 h-3 w-5 rounded bg-(--hover) motion-safe:animate-pulse sm:w-8" />
+              <div v-for="riga in (vista === 'MESE' ? 5 : 4)" :key="riga" class="mt-2 h-12 rounded-lg bg-(--hover) motion-safe:animate-pulse sm:h-16" />
+            </div>
           </div>
         </div>
-      </div>
-      <CaricamentoLista v-else etichetta="Caricamento dell’agenda" :righe="4" />
-    </div>
+        <CaricamentoLista v-else etichetta="Caricamento dell’agenda" :righe="4" />
+      </template>
 
-    <template v-else>
       <AgendaGiorno
-        v-if="vista === 'GIORNO'"
+        v-else-if="vista === 'GIORNO'"
         :giorno="riferimento"
         :appuntamenti="appuntamentiFiltrati"
+        :tutti="appuntamenti"
+        :filtro-attivo="filtroAttivo"
         @azione="onAzione"
         @dettaglio="apriDettaglio"
-        :filtro-attivo="filtro !== 'TUTTI'"
-        @nuovo="nuovoDalloStatoVuoto"
+        @nuovo="nuovoDallaVista"
       />
       <AgendaSettimana
         v-else-if="vista === 'SETTIMANA'"
         :riferimento="riferimento"
         :appuntamenti="appuntamentiFiltrati"
-        @azione="onAzione"
+        :filtro-attivo="filtroAttivo"
         @dettaglio="apriDettaglio"
-        :filtro-attivo="filtro !== 'TUTTI'"
-        @nuovo="nuovoDalloStatoVuoto"
+        @nuovo="nuovoDallaVista"
+        @apri-giorno="apriGiorno"
       />
       <AgendaMese
         v-else
@@ -436,11 +415,7 @@ function titoloEliminazione(a: Appuntamento | null): string {
         @apri-giorno="apriGiorno"
         @dettaglio="apriDettaglio"
       />
-    </template>
-
-    <div class="mt-3.5">
-      <AgendaLegenda />
-    </div>
+    </section>
 
     <AppuntamentoDettaglioDialog v-model:aperto="dettaglioAperto" :appuntamento="dettaglioAppuntamento" @azione="onAzione" />
 
@@ -450,6 +425,7 @@ function titoloEliminazione(a: Appuntamento | null): string {
       :appuntamento="dialogAppuntamento"
       :paziente-id-iniziale="dialogPazienteId"
       :data-iniziale="dataNuovo ?? riferimento"
+      :ora-iniziale="oraNuovo"
       @salvato="onSalvato"
     />
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Visita } from '@/api/pazienti'
-import { ETICHETTE_CIRCONFERENZE, formattaNumero } from '@/utils/visita'
+import { ETICHETTE_CIRCONFERENZE, formattaNumero, haCirconferenze } from '@/utils/visita'
 
 type ChiaveCirconferenza = keyof Visita['circonferenze']
 
@@ -49,9 +49,7 @@ function valore(visita: Visita | null, chiave: ChiaveCirconferenza): number | nu
   return visita ? visita.circonferenze[chiave] : null
 }
 
-const haCirconferenze = computed(() =>
-  (Object.keys(ETICHETTE_CIRCONFERENZE) as ChiaveCirconferenza[]).some((c) => valore(ultima.value, c) !== null),
-)
+const conMisure = computed(() => haCirconferenze(ultima.value))
 
 const righeTronco = computed(() =>
   TRONCO.filter((chiave) => valore(ultima.value, chiave) !== null).map((chiave) => ({
@@ -101,14 +99,14 @@ const indici = computed(() => {
 
 <template>
   <div
-    :class="annidata ? 'rounded-xl bg-(--soft) p-4' : haCirconferenze ? 'rounded-2xl border border-(--bd) bg-(--surf) p-5' : 'rounded-2xl border border-dashed border-(--bd2) px-5 py-3.5'"
+    :class="annidata ? 'rounded-xl bg-(--soft) p-4' : conMisure ? 'rounded-2xl border border-(--bd) bg-(--surf) p-5' : 'rounded-2xl border border-dashed border-(--bd2) px-5 py-3.5'"
     data-test="card-circonferenze">
     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <h3 class="font-heading text-base italic text-(--fg)">Circonferenze</h3>
-      <p v-if="didascalia && haCirconferenze" class="text-xs text-(--fg3)">{{ didascalia }}</p>
+      <p v-if="didascalia && conMisure" class="text-xs text-(--fg3)">{{ didascalia }}</p>
     </div>
 
-    <template v-if="haCirconferenze">
+    <template v-if="conMisure">
       <!-- Indici derivati in testa: riassumono vita, fianchi e altezza in un numero. -->
       <div v-if="indici.length" class="mt-3 grid grid-cols-2 gap-2">
         <div

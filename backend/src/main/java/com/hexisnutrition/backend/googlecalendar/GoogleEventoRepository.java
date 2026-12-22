@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -65,18 +66,21 @@ public interface GoogleEventoRepository extends JpaRepository<GoogleEvento, UUID
     void segna(@Param("appuntamentoId") UUID appuntamentoId, @Param("professionistaId") UUID professionistaId,
                @Param("quando") Instant quando);
 
-    /** Esito di un invio riuscito: id, etag, orari di Google e livello di dettaglio inviato; azzera gli errori. Non tocca "da allineare". */
+    /**
+     * Esito di un invio riuscito: id, etag, orari di Google, livello di dettaglio e formato inviati; azzera gli errori.
+     * Non tocca "da allineare".
+     */
     @Modifying
     @Query("""
             UPDATE GoogleEvento e
             SET e.eventoGoogleId = :eventoGoogleId, e.etagInviato = :etag, e.aggiornatoGoogle = :aggiornato,
-                e.orarioVisto = :orario, e.dettagliInviati = :dettagli, e.tentativi = 0, e.prossimoTentativo = null,
-                e.ultimoErrore = null
+                e.orarioVisto = :orario, e.dettagliInviati = :dettagli, e.formatoInviato = :formato, e.tentativi = 0,
+                e.prossimoTentativo = null, e.ultimoErrore = null
             WHERE e.appuntamentoId = :appuntamentoId
             """)
     int salvaEsito(@Param("appuntamentoId") UUID appuntamentoId, @Param("eventoGoogleId") String eventoGoogleId,
                    @Param("etag") String etag, @Param("aggiornato") Instant aggiornato, @Param("orario") String orario,
-                   @Param("dettagli") DettagliGoogle dettagli);
+                   @Param("dettagli") DettagliGoogle dettagli, @Param("formato") short formato);
 
     /** Spegne "da allineare" solo se la versione non è cambiata durante l'invio. */
     @Modifying
@@ -147,25 +151,32 @@ public interface GoogleEventoRepository extends JpaRepository<GoogleEvento, UUID
     @Query("DELETE FROM GoogleEvento e WHERE e.appuntamentoId = :appuntamentoId")
     int eliminaPerAppuntamento(@Param("appuntamentoId") UUID appuntamentoId);
 
-    // --- Pulizia dei dettagli (§5.3)
+    // --- Pulizia dei dettagli (§5.3) e del formato
 
     /**
-     * Righe da ripulire: con evento su Google, dettagli inviati diversi da quelli impostati, non da allineare, non
-     * saltate, con il prossimo tentativo nullo o scaduto, di professionisti con collegamento ATTIVO.
+     * Righe da ripulire: con evento su Google, non da allineare, non saltate, con il prossimo tentativo nullo o
+     * scaduto, di professionisti con collegamento ATTIVO, e con dettagli inviati diversi da quelli impostati oppure
+     * formato precedente a {@code formato}. Il formato si aggiorna solo per gli appuntamenti che finiscono da
+     * {@code oggi} in avanti; i dettagli per tutti. Prima le righe con i dettagli da cambiare: un passaggio a ridotti
+     * (privacy) non aspetta l'arretrato del formato.
      */
     @Query("""
             SELECT e.appuntamentoId FROM GoogleEvento e
             JOIN GoogleCollegamento c ON c.professionistaId = e.professionistaId
+            LEFT JOIN Appuntamento a ON a.id = e.appuntamentoId
             WHERE e.eventoGoogleId IS NOT NULL
-              AND (e.dettagliInviati IS NULL OR e.dettagliInviati <> c.dettagli)
+              AND (e.dettagliInviati IS NULL OR e.dettagliInviati <> c.dettagli
+                   OR (e.formatoInviato < :formato AND COALESCE(a.dataFine, a.data) >= :oggi))
               AND e.daAllineare = false
               AND e.puliziaSaltataIl IS NULL
               AND (e.prossimoTentativo IS NULL OR e.prossimoTentativo <= :adesso)
               AND c.stato = com.hexisnutrition.backend.googlecalendar.StatoCollegamento.ATTIVO
               AND e.professionistaId NOT IN :esclusi
-            ORDER BY e.appuntamentoId
+            ORDER BY CASE WHEN e.dettagliInviati IS NULL OR e.dettagliInviati <> c.dettagli THEN 0 ELSE 1 END,
+                     e.appuntamentoId
             """)
-    List<UUID> daPulire(@Param("adesso") Instant adesso, @Param("esclusi") Collection<UUID> esclusi, Pageable lotto);
+    List<UUID> daPulire(@Param("adesso") Instant adesso, @Param("oggi") LocalDate oggi, @Param("formato") short formato,
+                        @Param("esclusi") Collection<UUID> esclusi, Pageable lotto);
 
     /**
      * Dopo una pulizia riuscita l'etag si memorizza solo se l'orario su Google è quello già visto. Altrimenti l'evento
@@ -187,12 +198,23 @@ public interface GoogleEventoRepository extends JpaRepository<GoogleEvento, UUID
     @Modifying
     @Query("""
             UPDATE GoogleEvento e
-            SET e.dettagliInviati = :dettagli, e.tentativi = 0, e.prossimoTentativo = null
+            SET e.dettagliInviati = :dettagli, e.formatoInviato = :formato, e.tentativi = 0, e.prossimoTentativo = null
             WHERE e.appuntamentoId = :appuntamentoId AND e.eventoGoogleId = :eventoGoogleId AND e.daAllineare = false
               AND e.versione = :versione
             """)
     int salvaPulizia(@Param("appuntamentoId") UUID appuntamentoId, @Param("eventoGoogleId") String eventoGoogleId,
-                     @Param("versione") long versione, @Param("dettagli") DettagliGoogle dettagli);
+                     @Param("versione") long versione, @Param("dettagli") DettagliGoogle dettagli,
+                     @Param("formato") short formato);
+
+    /** Il livello di dettaglio presente su Google non è noto finché la patch non ha risposto. */
+    @Modifying
+    @Query("""
+            UPDATE GoogleEvento e SET e.dettagliInviati = null
+            WHERE e.appuntamentoId = :appuntamentoId AND e.eventoGoogleId = :eventoGoogleId AND e.daAllineare = false
+              AND e.versione = :versione
+            """)
+    int segnaDettagliIgnoti(@Param("appuntamentoId") UUID appuntamentoId,
+                            @Param("eventoGoogleId") String eventoGoogleId, @Param("versione") long versione);
 
     /**
      * La patch è partita con un contenuto superato (l'appuntamento è cambiato e l'invio normale l'ha già riscritto
@@ -226,6 +248,11 @@ public interface GoogleEventoRepository extends JpaRepository<GoogleEvento, UUID
     @Modifying
     @Query("UPDATE GoogleEvento e SET e.puliziaSaltataIl = null WHERE e.professionistaId = :professionistaId")
     int azzeraPuliziaSaltata(@Param("professionistaId") UUID professionistaId);
+
+    /** Passaggio a ridotti: invii e pulizie in attesa dopo un errore si riprovano subito. */
+    @Modifying
+    @Query("UPDATE GoogleEvento e SET e.prossimoTentativo = null WHERE e.professionistaId = :professionistaId")
+    int azzeraAttese(@Param("professionistaId") UUID professionistaId);
 
     @Query("""
             SELECT COUNT(e) FROM GoogleEvento e

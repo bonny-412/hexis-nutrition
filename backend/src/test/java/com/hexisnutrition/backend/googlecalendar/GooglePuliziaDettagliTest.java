@@ -1,12 +1,16 @@
 package com.hexisnutrition.backend.googlecalendar;
 
+import com.hexisnutrition.backend.agenda.AgendaTempo;
+import com.hexisnutrition.backend.agenda.AppuntamentoRequest;
 import com.hexisnutrition.backend.agenda.StatoAppuntamento;
+import com.hexisnutrition.backend.agenda.TipoAppuntamento;
 import com.hexisnutrition.backend.auth.JwtService;
 import com.hexisnutrition.backend.auth.Ruolo;
 import com.hexisnutrition.backend.pazienti.Paziente;
 import com.hexisnutrition.backend.professionisti.Professionista;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -68,6 +72,201 @@ class GooglePuliziaDettagliTest extends AbstractGoogleCalendarTest {
         return collegamentoService.stato(p.getId());
     }
 
+    private static final String LINK_VIDEO = "https://meet.example.com/abc";
+
+    private UUID videoconsultoInviato(Professionista p) {
+        Paziente paz = paziente(p, "Mario", "Rossi");
+        UUID id = agendaService.crea(p.getId(), new AppuntamentoRequest(TipoAppuntamento.VIDEOCONSULTO, paz.getId(),
+                giorno, java.time.LocalTime.of(10, 0), 30, null, null, null, null, LINK_VIDEO, null, null),
+                false).id();
+        invio.inviaLotto();
+        return id;
+    }
+
+    /** Come un evento inviato prima del formato 2. */
+    private void formatoVecchio(UUID appuntamentoId) {
+        jdbc.update("UPDATE google_eventi SET formato_inviato = 1 WHERE appuntamento_id = ?", appuntamentoId);
+    }
+
+    private int formato(UUID appuntamentoId) {
+        return jdbc.queryForObject("SELECT formato_inviato FROM google_eventi WHERE appuntamento_id = ?",
+                Integer.class, appuntamentoId);
+    }
+
+    /** La pulizia non usa mai {@code inserisci} né {@code aggiorna}. */
+    private void pulisciSenzaInsertNeUpdate() {
+        long inseriti = chiamate("inserisci:");
+        long aggiornati = chiamate("aggiorna:");
+        pulizia.pulisciLotto();
+        assertThat(chiamate("inserisci:")).isEqualTo(inseriti);
+        assertThat(chiamate("aggiorna:")).isEqualTo(aggiornati);
+    }
+
+    // --- Formato degli eventi ---
+
+    @Test
+    void formatoVecchio_siAggiornaSenzaCambiareDettagli() {
+        Professionista p = collegatoCompleto("pul-formato@test.it");
+        UUID id = videoconsultoInviato(p);
+        String eventoId = riga(id).getEventoGoogleId();
+        // Com'era nel formato 1: colore Pavone e link solo nella descrizione.
+        fake.modificaSuGoogle(token(p), eventoId, java.time.Instant.now(), e -> new EventoGoogle(e.id(), e.etag(),
+                e.aggiornato(), false, e.hexisAppuntamentoId(), e.titolo(), e.descrizione(), e.inizio(), e.fine(),
+                null, null, e.promemoriaMinuti(), "7", null, false));
+        EventoGoogle prima = suGoogle(p, id);
+        formatoVecchio(id);
+
+        pulisciSenzaInsertNeUpdate();
+
+        EventoGoogle dopo = suGoogle(p, id);
+        assertThat(dopo.colore()).isEqualTo("9");
+        assertThat(dopo.luogo()).isEqualTo(LINK_VIDEO);
+        assertThat(dopo.id()).isEqualTo(eventoId);
+        assertThat(dopo.inizio()).isEqualTo(prima.inizio());
+        assertThat(dopo.fine()).isEqualTo(prima.fine());
+        assertThat(formato(id)).isEqualTo(2);
+        assertThat(riga(id).isDaAllineare()).isFalse();
+    }
+
+    @Test
+    void formatoVecchio_nonCompareNeiConteggi() {
+        Professionista p = collegatoCompleto("pul-formato-conteggi@test.it");
+        UUID id = visitaInviata(p, "Mario", "Rossi", "10:00");
+        formatoVecchio(id);
+        assertThat(stato(p).dettagliDaAggiornare()).isZero();
+        assertThat(stato(p).dettagliNonRaggiungibili()).isZero();
+
+        pulisciSenzaInsertNeUpdate();
+
+        assertThat(formato(id)).isEqualTo(2);
+        assertThat(stato(p).dettagliDaAggiornare()).isZero();
+        assertThat(stato(p).dettagliNonRaggiungibili()).isZero();
+    }
+
+    @Test
+    void formatoVecchio_appuntamentoPassato_nonSiTocca() {
+        Professionista p = collegatoCompleto("pul-formato-passato@test.it");
+        UUID id = visitaInviata(p, "Mario", "Rossi", "10:00");
+        formatoVecchio(id);
+        jdbc.update("UPDATE appuntamenti SET data = ? WHERE id = ?", LocalDate.now(AgendaTempo.FUSO).minusDays(1), id);
+
+        pulisciSenzaInsertNeUpdate();
+
+        assertThat(chiamate("aggiornaDettagli:")).isZero();
+        assertThat(formato(id)).isEqualTo(1);
+    }
+
+    @Test
+    void formatoVecchio_indisponibilitaInCorso_siAggiorna() {
+        Professionista p = collegatoCompleto("pul-formato-blocco@test.it");
+        UUID id = creaBloccoGiornate(p, giorno, giorno.plusDays(1), "Ferie");
+        invio.inviaLotto();
+        formatoVecchio(id);
+        LocalDate oggi = LocalDate.now(AgendaTempo.FUSO);
+        jdbc.update("UPDATE appuntamenti SET data = ?, data_fine = ? WHERE id = ?", oggi.minusDays(1),
+                oggi.plusDays(1), id);
+
+        pulisciSenzaInsertNeUpdate();
+
+        assertThat(formato(id)).isEqualTo(2);
+    }
+
+    @Test
+    void formatoVecchio_cancellatoSuGoogle_nonRicompare() {
+        Professionista p = collegatoCompleto("pul-formato-cancellato@test.it");
+        UUID id = visitaInviata(p, "Mario", "Rossi", "10:00");
+        String eventoId = riga(id).getEventoGoogleId();
+        formatoVecchio(id);
+        fake.cancellaSuGoogle(token(p), eventoId, java.time.Instant.now());
+
+        pulisciSenzaInsertNeUpdate();
+        // Saltata: il giro dopo non la riprende.
+        pulisciSenzaInsertNeUpdate();
+
+        assertThat(chiamate("leggi:")).isEqualTo(1);
+        assertThat(chiamate("aggiornaDettagli:")).isZero();
+        assertThat(fake.evento(token(p), eventoId)).isNull();
+        assertThat(appuntamentoRepository.findById(id).orElseThrow().getStato())
+                .isEqualTo(StatoAppuntamento.PROGRAMMATA);
+        assertThat(riga(id).getPuliziaSaltataIl()).isNotNull();
+        assertThat(riga(id).isDaAllineare()).isFalse();
+        assertThat(stato(p).dettagliDaAggiornare()).isZero();
+        assertThat(stato(p).dettagliNonRaggiungibili()).isZero();
+    }
+
+    @Test
+    void daCompletiARidotti_svuotaIlLuogo() {
+        Professionista p = collegatoCompleto("pul-luogo@test.it");
+        UUID id = videoconsultoInviato(p);
+        assertThat(suGoogle(p, id).luogo()).isEqualTo(LINK_VIDEO);
+
+        collegamentoService.impostaDettagli(p.getId(), DettagliGoogle.RIDOTTI);
+        pulisciSenzaInsertNeUpdate();
+
+        assertThat(suGoogle(p, id).luogo()).isEmpty();
+        assertThat(suGoogle(p, id).titolo()).isEqualTo("Videoconsulto");
+        assertThat(suGoogle(p, id).descrizione()).doesNotContain(LINK_VIDEO);
+    }
+
+    @Test
+    void invioNormale_scriveIlFormatoAttuale() {
+        Professionista p = collegatoCompleto("pul-formato-invio@test.it");
+        UUID id = visitaInviata(p, "Mario", "Rossi", "10:00");
+
+        assertThat(formato(id)).isEqualTo(2);
+    }
+
+    @Test
+    void dettagliDaCambiare_passanoPrimaDelSoloFormato() {
+        Professionista p = collegatoCompleto("pul-ordine@test.it");
+        visitaInviata(p, "A", "Uno", "08:00");
+        visitaInviata(p, "B", "Due", "09:00");
+        visitaInviata(p, "C", "Tre", "10:00");
+        jdbc.update("UPDATE google_eventi SET formato_inviato = 1 WHERE professionista_id = ?", p.getId());
+        // L'ultima per id: senza priorità resterebbe fuori da un lotto più piccolo dell'arretrato.
+        UUID dettaglio = jdbc.queryForObject("SELECT appuntamento_id FROM google_eventi WHERE professionista_id = ? "
+                + "ORDER BY appuntamento_id DESC LIMIT 1", UUID.class, p.getId());
+        jdbc.update("UPDATE google_eventi SET dettagli_inviati = 'RIDOTTI' WHERE appuntamento_id = ?", dettaglio);
+
+        List<UUID> lotto = inTransazione(() -> eventoRepository.daPulire(java.time.Instant.now(),
+                LocalDate.now(AgendaTempo.FUSO), ConversioneEventi.FORMATO_ATTUALE, List.of(new UUID(0, 0)),
+                PageRequest.of(0, 1)));
+
+        assertThat(lotto).containsExactly(dettaglio);
+    }
+
+    @Test
+    void saltataPerIlSoloFormato_ripresaDopoIlPassaggioARidotti() {
+        Professionista p = collegatoCompleto("pul-formato-ripresa@test.it");
+        UUID id = videoconsultoInviato(p);
+        formatoVecchio(id);
+        fake.fallisci(FakeGoogleCalendarClient.Operazione.LEGGI, new IllegalStateException("403"));
+        pulisciSenzaInsertNeUpdate();
+        assertThat(riga(id).getPuliziaSaltataIl()).isNotNull();
+        assertThat(formato(id)).isEqualTo(1);
+        assertThat(stato(p).dettagliNonRaggiungibili()).isZero();
+
+        collegamentoService.impostaDettagli(p.getId(), DettagliGoogle.RIDOTTI);
+        pulisciSenzaInsertNeUpdate();
+
+        assertThat(suGoogle(p, id).luogo()).isEmpty();
+        assertThat(suGoogle(p, id).titolo()).isEqualTo("Videoconsulto");
+        assertThat(formato(id)).isEqualTo(2);
+        assertThat(riga(id).getPuliziaSaltataIl()).isNull();
+    }
+
+    @Test
+    void formatoVecchio_appuntamentoDiOggi_siAggiorna() {
+        Professionista p = collegatoCompleto("pul-formato-oggi@test.it");
+        UUID id = visitaInviata(p, "Mario", "Rossi", "10:00");
+        formatoVecchio(id);
+        jdbc.update("UPDATE appuntamenti SET data = ? WHERE id = ?", LocalDate.now(AgendaTempo.FUSO), id);
+
+        pulisciSenzaInsertNeUpdate();
+
+        assertThat(formato(id)).isEqualTo(2);
+    }
+
     // --- Casi 28-29 ---
 
     @Test
@@ -125,6 +324,105 @@ class GooglePuliziaDettagliTest extends AbstractGoogleCalendarTest {
         assertThat(e.titolo()).isEqualTo("Visita – Luca Verdi");
         assertThat(e.descrizione()).isNotNull();
         assertThat(riga(id).getDettagliInviati()).isEqualTo(DettagliGoogle.COMPLETI);
+    }
+
+    // --- Revisione finale del piano: il livello inviato non è noto finché la risposta non arriva ---
+
+    @Test
+    void ridottiCompletiConRispostaPersaPoiRidotti_nomeELinkSpariscono() {
+        Professionista p = professionista("pul-persa@test.it");
+        collega(p);
+        UUID id = videoconsultoInviato(p);
+        collegamentoService.impostaDettagli(p.getId(), DettagliGoogle.COMPLETI);
+        fake.fallisciDopoAverApplicato(FakeGoogleCalendarClient.Operazione.AGGIORNA_DETTAGLI,
+                new GoogleErroreTemporaneoException("risposta persa"));
+        pulizia.pulisciLotto();
+        assertThat(suGoogle(p, id).titolo()).isEqualTo("Videoconsulto – Mario Rossi");
+
+        collegamentoService.impostaDettagli(p.getId(), DettagliGoogle.RIDOTTI);
+        azzeraAttesa(id);
+        pulisciSenzaInsertNeUpdate();
+
+        assertThat(suGoogle(p, id).titolo()).isEqualTo("Videoconsulto");
+        assertThat(suGoogle(p, id).luogo()).isEmpty();
+        assertThat(riga(id).getDettagliInviati()).isEqualTo(DettagliGoogle.RIDOTTI);
+    }
+
+    @Test
+    void rigaSegnataEInviataPrimaDellaPatchCompleta_laPatchNonParte() {
+        Professionista p = professionista("pul-persa-versione@test.it");
+        collega(p);
+        UUID id = videoconsultoInviato(p);
+        collegamentoService.impostaDettagli(p.getId(), DettagliGoogle.COMPLETI);
+        // Fra prepara e patch: si torna a ridotti e l'invio normale riscrive l'evento (versione della riga cambiata).
+        fake.duranteProssimaLettura(() -> {
+            collegamentoService.impostaDettagli(p.getId(), DettagliGoogle.RIDOTTI);
+            inTransazione(() -> {
+                eventoRepository.segna(id, p.getId(), java.time.Instant.now());
+                return null;
+            });
+            invio.inviaLotto();
+        });
+
+        pulizia.pulisciLotto();
+
+        assertThat(chiamate("aggiornaDettagli:")).isZero();
+        assertThat(suGoogle(p, id).titolo()).isEqualTo("Videoconsulto");
+        assertThat(riga(id).getDettagliInviati()).isEqualTo(DettagliGoogle.RIDOTTI);
+        assertThat(riga(id).isDaAllineare()).isFalse();
+    }
+
+    @Test
+    void rigaDaAllineareAllaPatchCompleta_laPatchNonParteEIlLivelloRestaNoto() {
+        Professionista p = professionista("pul-persa-allineare@test.it");
+        collega(p);
+        UUID id = videoconsultoInviato(p);
+        collegamentoService.impostaDettagli(p.getId(), DettagliGoogle.COMPLETI);
+        fake.duranteProssimaLettura(() -> inTransazione(() -> {
+            eventoRepository.segna(id, p.getId(), java.time.Instant.now());
+            return null;
+        }));
+
+        pulizia.pulisciLotto();
+
+        assertThat(chiamate("aggiornaDettagli:")).isZero();
+        assertThat(riga(id).getDettagliInviati()).isEqualTo(DettagliGoogle.RIDOTTI);
+        assertThat(riga(id).isDaAllineare()).isTrue();
+    }
+
+    @Test
+    void passaggioARidotti_nonAspettaLaScadenzaDellErrore() {
+        Professionista p = collegatoCompleto("pul-attesa@test.it");
+        UUID id = visitaInviata(p, "Mario", "Rossi", "10:00");
+        formatoVecchio(id);
+        fake.fallisci(FakeGoogleCalendarClient.Operazione.AGGIORNA_DETTAGLI, new GoogleErroreTemporaneoException("503"));
+        pulizia.pulisciLotto();
+        assertThat(riga(id).getProssimoTentativo()).isNotNull();
+
+        collegamentoService.impostaDettagli(p.getId(), DettagliGoogle.RIDOTTI);
+        pulisciSenzaInsertNeUpdate();
+
+        assertThat(suGoogle(p, id).titolo()).isEqualTo("Visita");
+        assertThat(stato(p).dettagliDaAggiornare()).isZero();
+    }
+
+    @Test
+    void passaggioARidotti_anticipaAncheGliInviiInAttesaPerErrore() {
+        Professionista p = collegatoCompleto("pul-attesa-invio@test.it");
+        UUID id = visitaInviata(p, "Mario", "Rossi", "10:00");
+        inTransazione(() -> {
+            eventoRepository.segna(id, p.getId(), java.time.Instant.now());
+            return null;
+        });
+        fake.fallisci(FakeGoogleCalendarClient.Operazione.AGGIORNA, new GoogleErroreTemporaneoException("503"));
+        invio.inviaLotto();
+        assertThat(riga(id).getProssimoTentativo()).isNotNull();
+
+        collegamentoService.impostaDettagli(p.getId(), DettagliGoogle.RIDOTTI);
+        invio.inviaLotto();
+
+        assertThat(suGoogle(p, id).titolo()).isEqualTo("Visita");
+        assertThat(riga(id).isDaAllineare()).isFalse();
     }
 
     // --- Revisione finale, I1 ---
@@ -288,12 +586,12 @@ class GooglePuliziaDettagliTest extends AbstractGoogleCalendarTest {
 
     @Test
     void appuntamentoCambiatoDopoLaPreparazione_laRigaTornaDaAllineareENonRestaSuperata() {
-        Professionista p = professionista("pul-superato@test.it");
-        collega(p);
+        // Solo formato: fra ridotti e completi la patch non parte proprio (la riga si ricontrolla subito prima).
+        Professionista p = collegatoCompleto("pul-superato@test.it");
         UUID id = visitaInviata(p, "Mario", "Rossi", "10:00");
         Paziente paz = pazienteRepository.findAll().stream()
                 .filter(x -> x.getProfessionistaId().equals(p.getId())).findFirst().orElseThrow();
-        collegamentoService.impostaDettagli(p.getId(), DettagliGoogle.COMPLETI);
+        formatoVecchio(id);
         // Fra prepara e leggi: il paziente cambia cognome e l'invio normale riscrive l'evento (versione della riga cambiata).
         fake.duranteProssimaLettura(() -> {
             jdbc.update("UPDATE pazienti SET cognome = 'Bianchi' WHERE id = ?", paz.getId());

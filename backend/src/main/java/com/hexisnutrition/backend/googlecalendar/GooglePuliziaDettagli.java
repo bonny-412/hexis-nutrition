@@ -1,5 +1,6 @@
 package com.hexisnutrition.backend.googlecalendar;
 
+import com.hexisnutrition.backend.agenda.AgendaTempo;
 import com.hexisnutrition.backend.agenda.Appuntamento;
 import com.hexisnutrition.backend.agenda.AppuntamentoRepository;
 import com.hexisnutrition.backend.agenda.StatoAppuntamento;
@@ -14,6 +15,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -21,9 +23,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Riscrive su Google titolo e descrizione degli eventi già inviati con un livello di dettaglio diverso da quello
- * impostato (§5.3). Usa solo {@code leggi} e {@code aggiornaDettagli} sull'id esistente: mai {@code inserisci} né
- * {@code aggiorna}, e mai la logica di cancellazione di Hexis. Nessuna chiamata a Google dentro una transazione.
+ * Riscrive su Google titolo, descrizione, colore, luogo e disponibilità degli eventi già inviati con un livello di
+ * dettaglio diverso da quello impostato (§5.3) o, da oggi in avanti, con un formato precedente. Usa solo
+ * {@code leggi} e {@code aggiornaDettagli} sull'id esistente: mai {@code inserisci} né {@code aggiorna}, e mai la
+ * logica di cancellazione di Hexis. Nessuna chiamata a Google dentro una transazione.
  */
 @Component
 public class GooglePuliziaDettagli {
@@ -67,10 +70,11 @@ public class GooglePuliziaDettagli {
         this.tx = new TransactionTemplate(transactionManager);
     }
 
-    /** Dati letti nella transazione di lettura; titolo e descrizione sono già al livello {@code dettagli}. */
+    /** Dati letti nella transazione di lettura; {@code voluto} è il contenuto al livello {@code dettagli}. */
     private record Preparazione(UUID appuntamentoId, UUID professionistaId, String eventoGoogleId, long versione,
                                 int tentativi,
-                                String refreshToken, DettagliGoogle dettagli, String titolo, String descrizione) {
+                                String refreshToken, DettagliGoogle dettagli, DettagliGoogle dettagliInviati,
+                                EventoGoogle voluto) {
     }
 
     /**
@@ -84,8 +88,8 @@ public class GooglePuliziaDettagli {
             // Elenco mai vuoto: IN () vuoto non è valido in ogni dialetto.
             List<UUID> esclusi = new ArrayList<>(fermati);
             esclusi.add(NESSUNO);
-            List<UUID> ids = tx.execute(s -> eventoRepository.daPulire(Instant.now(), esclusi,
-                    PageRequest.of(0, DIMENSIONE_LOTTO)));
+            List<UUID> ids = tx.execute(s -> eventoRepository.daPulire(Instant.now(), oggi(),
+                    ConversioneEventi.FORMATO_ATTUALE, esclusi, PageRequest.of(0, DIMENSIONE_LOTTO)));
             if (ids == null || ids.isEmpty()) {
                 return;
             }
@@ -94,7 +98,7 @@ public class GooglePuliziaDettagli {
                 try {
                     pulisciRiga(id, fermati);
                 } catch (RuntimeException e) {
-                    log.error("Pulizia dei dettagli su Google non riuscita per l'appuntamento {}", id, e);
+                    log.error("Pulizia dell'evento su Google non riuscita per l'appuntamento {}", id, e);
                 }
             }
             if (fermati.size() == fermatiPrima) {
@@ -129,8 +133,10 @@ public class GooglePuliziaDettagli {
                     salta(p, "cancellato su Google");
                     return;
                 }
-                scritto = client.aggiornaDettagli(p.refreshToken(), p.eventoGoogleId(), attuale.etag(),
-                        p.titolo(), p.descrizione());
+                if (!segnaLivelloIgnoto(p)) {
+                    return;
+                }
+                scritto = client.aggiornaDettagli(p.refreshToken(), p.eventoGoogleId(), attuale.etag(), p.voluto());
             } catch (GoogleEventoModificatoException e) {
                 // Modifica concorrente: si ricontrolla la riga e si rilegge.
                 log.debug("Evento Google {} modificato durante la pulizia: rilettura", p.eventoGoogleId());
@@ -167,12 +173,25 @@ public class GooglePuliziaDettagli {
     }
 
     /**
+     * Prima di una patch che porta nome e link su un evento che non li ha: il livello inviato diventa ignoto. Se la
+     * risposta si perde e l'impostazione torna ridotta, la riga non sembra già a posto e viene ripulita. Falso se la
+     * riga è cambiata dopo la preparazione: la patch non parte.
+     */
+    private boolean segnaLivelloIgnoto(Preparazione p) {
+        if (p.dettagli() != DettagliGoogle.COMPLETI || p.dettagliInviati() == DettagliGoogle.COMPLETI) {
+            return true;
+        }
+        return tx.execute(s -> eventoRepository.segnaDettagliIgnoti(p.appuntamentoId(), p.eventoGoogleId(),
+                p.versione())) > 0;
+    }
+
+    /**
      * Se la versione della riga è cambiata dopo la preparazione, l'evento è stato appena scritto con un contenuto
      * superato: la riga torna da allineare e l'invio normale lo riscrive con quello attuale.
      */
     private void salvaEsito(Preparazione p, EventoGoogle scritto) {
         if (eventoRepository.salvaPulizia(p.appuntamentoId(), p.eventoGoogleId(), p.versione(),
-                p.dettagli()) == 0) {
+                p.dettagli(), ConversioneEventi.FORMATO_ATTUALE) == 0) {
             eventoRepository.riallinea(p.appuntamentoId(), p.eventoGoogleId(), Instant.now());
             return;
         }
@@ -182,7 +201,7 @@ public class GooglePuliziaDettagli {
 
     /** Solo {@code pulizia_saltata_il}: nessuna chiamata verso Hexis (agenda, cancellazioni). */
     private void salta(Preparazione p, String motivo) {
-        log.warn("Evento Google {} {}: pulizia dei dettagli saltata", p.eventoGoogleId(), motivo);
+        log.warn("Evento Google {} {}: pulizia saltata", p.eventoGoogleId(), motivo);
         tx.executeWithoutResult(s -> eventoRepository.segnaPuliziaSaltata(p.appuntamentoId(), Instant.now()));
     }
 
@@ -194,24 +213,37 @@ public class GooglePuliziaDettagli {
             return null;
         }
         GoogleCollegamento c = collegamentoRepository.findById(riga.getProfessionistaId()).orElse(null);
-        if (c == null || c.getStato() != StatoCollegamento.ATTIVO || c.getRefreshTokenCifrato() == null
-                || c.getDettagli() == riga.getDettagliInviati()) {
+        if (c == null || c.getStato() != StatoCollegamento.ATTIVO || c.getRefreshTokenCifrato() == null) {
             return null;
         }
         Appuntamento a = appuntamentoRepository.findById(appuntamentoId).orElse(null);
+        // Stessa condizione di daPulire.
+        if (c.getDettagli() == riga.getDettagliInviati() && !formatoDaAggiornare(riga, a)) {
+            return null;
+        }
         if (a == null || a.getStato() == StatoAppuntamento.ANNULLATA) {
-            // Niente da riscrivere: la cancellazione spetta all'invio normale, qui si salta e basta. Queste righe
-            // finiscono volutamente tra gli "eventi non raggiungibili" del conteggio (pulizia_saltata_il valorizzato).
+            // Niente da riscrivere: la cancellazione spetta all'invio normale, qui si salta e basta. Le righe con
+            // dettagli diversi finiscono volutamente tra gli "eventi non raggiungibili" del conteggio.
             eventoRepository.segnaPuliziaSaltata(appuntamentoId, Instant.now());
             return null;
         }
         Paziente paziente = a.getPazienteId() == null ? null
                 : pazienteRepository.findById(a.getPazienteId()).orElse(null);
         EventoGoogle voluto = conversione.versoGoogle(a, paziente, urlFrontend, c.getDettagli());
-        // aggiornaDettagli non cancella con i nulli: sempre stringhe, vuota dove il contenuto va tolto.
         return new Preparazione(appuntamentoId, riga.getProfessionistaId(), riga.getEventoGoogleId(),
                 riga.getVersione(), riga.getTentativi(), cifratura.decifra(c.getRefreshTokenCifrato()), c.getDettagli(),
-                voluto.titolo() == null ? "" : voluto.titolo(),
-                voluto.descrizione() == null ? "" : voluto.descrizione());
+                riga.getDettagliInviati(), voluto);
+    }
+
+    private static boolean formatoDaAggiornare(GoogleEvento riga, Appuntamento a) {
+        if (a == null || riga.getFormatoInviato() >= ConversioneEventi.FORMATO_ATTUALE) {
+            return false;
+        }
+        LocalDate fine = a.getDataFine() != null ? a.getDataFine() : a.getData();
+        return !fine.isBefore(oggi());
+    }
+
+    private static LocalDate oggi() {
+        return LocalDate.now(AgendaTempo.FUSO);
     }
 }

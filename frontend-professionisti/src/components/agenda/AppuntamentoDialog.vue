@@ -16,7 +16,7 @@ import {
 import { dettaglio, type Paziente } from '@/api/pazienti'
 import { nuovaChiaveIdempotenza } from '@/utils/chiaveIdempotenza'
 import { messaggioErroreSalvataggio } from '@/utils/erroreSalvataggio'
-import { ANTICIPI_NOTIFICA, ANTICIPO_NOTIFICA_DEFAULT, minutiDaOra } from '@/utils/agenda'
+import { ANTICIPI_NOTIFICA, ANTICIPO_NOTIFICA_DEFAULT, minutiDaOra, oraDaMinuti } from '@/utils/agenda'
 import { formattaDataBreve } from '@/utils/data'
 import { trattoNelGiorno } from '@/utils/blocchi'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -53,6 +53,8 @@ const props = defineProps<{
   appuntamento?: Appuntamento | null
   pazienteIdIniziale?: string | null
   dataIniziale?: string
+  /** Ora di inizio proposta (`HH:mm`), solo in creazione. */
+  oraIniziale?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -125,10 +127,6 @@ function fissaBase() {
   firmaBase.value = firmaCorrente.value
 }
 
-function oraDaMinuti(minuti: number): string {
-  return `${String(Math.floor(minuti / 60)).padStart(2, '0')}:${String(minuti % 60).padStart(2, '0')}`
-}
-
 // Numero di giorni dall'epoca per una data ISO valida, altrimenti null.
 function giorniDa(iso: string): number | null {
   if (!REGEX_DATA.test(iso)) return null
@@ -156,7 +154,7 @@ async function inizializza() {
   const a = props.appuntamento ?? null
   tipo.value = a ? a.tipo : props.tipoIniziale
   data.value = a ? a.data : (props.dataIniziale ?? '')
-  ora.value = a?.oraInizio ?? ''
+  ora.value = a ? (a.oraInizio ?? '') : (props.oraIniziale ?? '')
   dataFine.value = a ? (a.dataFine ?? a.data) : data.value
   oraFine.value = a
     ? (a.oraFine ?? '')

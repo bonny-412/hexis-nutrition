@@ -11,15 +11,17 @@ const googleDisponibile = ref<boolean | null>(null)
 
 <template>
   <AppShell>
-    <div class="mb-6">
-      <h1 class="font-heading text-3xl italic text-(--fg)">Impostazioni</h1>
-      <p class="mt-1 text-sm text-(--fg3)">Collegamenti e preferenze del tuo account.</p>
-    </div>
+    <div class="max-w-4xl">
+      <div class="mb-6">
+        <h1 class="font-heading text-3xl italic text-(--fg)">Impostazioni</h1>
+        <p class="mt-1 text-sm text-(--fg3)">Collegamenti e preferenze del tuo account.</p>
+      </div>
 
-    <div class="flex flex-col gap-4">
-      <DueFattoriSezione />
-      <GoogleCalendarSezione v-show="googleDisponibile !== false" @disponibile="googleDisponibile = $event" />
-      <AspettoSezione />
+      <div class="flex flex-col gap-4">
+        <DueFattoriSezione />
+        <GoogleCalendarSezione v-show="googleDisponibile !== false" @disponibile="googleDisponibile = $event" />
+        <AspettoSezione />
+      </div>
     </div>
   </AppShell>
 </template>

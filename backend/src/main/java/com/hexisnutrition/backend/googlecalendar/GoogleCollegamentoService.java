@@ -118,7 +118,8 @@ public class GoogleCollegamentoService {
     /**
      * Cambia il livello di dettaglio degli eventi su Google. Le righe già inviate non si segnano da allineare: le
      * ripulisce {@link GooglePuliziaDettagli}. Svuota {@code pulizia_saltata_il} così si riprovano anche le saltate.
-     * 409 se il collegamento non è ATTIVO.
+     * Passando a ridotti si annulla anche l'attesa dopo un errore: nome e link non restano su Google fino alla
+     * scadenza. 409 se il collegamento non è ATTIVO.
      */
     public void impostaDettagli(UUID professionistaId, DettagliGoogle dettagli) {
         tx.executeWithoutResult(s -> {
@@ -126,6 +127,9 @@ public class GoogleCollegamentoService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Collegamento Google non attivo");
             }
             eventoRepository.azzeraPuliziaSaltata(professionistaId);
+            if (dettagli == DettagliGoogle.RIDOTTI) {
+                eventoRepository.azzeraAttese(professionistaId);
+            }
         });
     }
 

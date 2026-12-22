@@ -4,6 +4,10 @@ import { createTestingPinia } from '@pinia/testing'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import AgendaView from './AgendaView.vue'
 import AgendaGiorno from '@/components/agenda/AgendaGiorno.vue'
+import AgendaSettimana from '@/components/agenda/AgendaSettimana.vue'
+import AgendaToolbar from '@/components/agenda/AgendaToolbar.vue'
+import AppuntamentoDialog from '@/components/agenda/AppuntamentoDialog.vue'
+import AppuntamentoDettaglioDialog from '@/components/agenda/AppuntamentoDettaglioDialog.vue'
 import * as agendaApi from '@/api/agenda'
 import type { Appuntamento } from '@/api/agenda'
 
@@ -93,6 +97,80 @@ describe('AgendaView — conferme', () => {
     await flushPromises()
 
     expect(agendaApi.annulla).toHaveBeenCalledWith('visita-1')
+    wrapper.unmount()
+  })
+})
+
+describe('AgendaView — barra e riquadro', () => {
+  it('mette barra e vista nello stesso riquadro, con il titolo solo per gli screen reader e senza legenda', async () => {
+    const wrapper = await montaAgenda()
+
+    const titolo = wrapper.get('h1')
+    expect(titolo.text()).toBe('Agenda')
+    expect(titolo.classes()).toContain('sr-only')
+    const riquadro = wrapper.get('[data-test="agenda-riquadro"]')
+    expect(riquadro.findComponent(AgendaToolbar).exists()).toBe(true)
+    expect(riquadro.findComponent(AgendaGiorno).exists()).toBe(true)
+    expect(wrapper.find('[data-test="agenda-legenda"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('passa alla vista solo i tipi visibili e le dice che il filtro è attivo', async () => {
+    const wrapper = await montaAgenda()
+    const vista = wrapper.getComponent(AgendaGiorno)
+    expect(vista.props('filtroAttivo')).toBe(false)
+
+    wrapper.getComponent(AgendaToolbar).vm.$emit('update:visibili', new Set(['STUDIO']))
+    await flushPromises()
+
+    expect(vista.props('appuntamenti')).toEqual([visita])
+    expect(vista.props('tutti')).toEqual([blocco, visita])
+    expect(vista.props('filtroAttivo')).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('apre il dettaglio da `?evento=` anche se il suo tipo è nascosto', async () => {
+    const promemoria = appuntamento({ id: '11111111-1111-1111-1111-111111111111', tipo: 'PROMEMORIA', oraFine: null, dataFine: null })
+    vi.mocked(agendaApi.elenco).mockResolvedValue([promemoria])
+    const wrapper = await montaAgenda()
+    wrapper.getComponent(AgendaToolbar).vm.$emit('update:visibili', new Set(['STUDIO']))
+    await flushPromises()
+
+    await wrapper.vm.$router.push(`/agenda?evento=${promemoria.id}&data=${GIORNO}`)
+    await flushPromises()
+
+    const dettaglio = wrapper.getComponent(AppuntamentoDettaglioDialog)
+    expect(dettaglio.props('aperto')).toBe(true)
+    expect(dettaglio.props('appuntamento')).toEqual(promemoria)
+    wrapper.unmount()
+  })
+
+  it('apre il dialog con data e ora del clic, e le dimentica con «Nuovo appuntamento» dal menu', async () => {
+    const wrapper = await montaAgenda()
+    wrapper.getComponent(AgendaToolbar).vm.$emit('update:vista', 'SETTIMANA')
+    await flushPromises()
+    const dialog = wrapper.getComponent(AppuntamentoDialog)
+
+    wrapper.getComponent(AgendaSettimana).vm.$emit('nuovo', '2026-12-22', '10:30')
+    await flushPromises()
+    expect(dialog.props()).toMatchObject({ aperto: true, dataIniziale: '2026-12-22', oraIniziale: '10:30' })
+
+    dialog.vm.$emit('update:aperto', false)
+    wrapper.getComponent(AgendaToolbar).vm.$emit('nuovo', 'VISITA_STUDIO')
+    await flushPromises()
+    expect(dialog.props()).toMatchObject({ aperto: true, dataIniziale: GIORNO, oraIniziale: null })
+    wrapper.unmount()
+  })
+
+  it('da Settimana «apriGiorno» porta alla vista Giorno', async () => {
+    const wrapper = await montaAgenda()
+    wrapper.getComponent(AgendaToolbar).vm.$emit('update:vista', 'SETTIMANA')
+    await flushPromises()
+
+    wrapper.getComponent(AgendaSettimana).vm.$emit('apriGiorno', '2026-11-25')
+    await flushPromises()
+
+    expect(wrapper.getComponent(AgendaGiorno).props('giorno')).toBe('2026-11-25')
     wrapper.unmount()
   })
 })

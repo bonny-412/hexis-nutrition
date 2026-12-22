@@ -20,7 +20,7 @@ class ConversioneEventiTest {
 
     private final ConversioneEventi conversione = new ConversioneEventi();
     private final UUID id = UUID.randomUUID();
-    private final String linkAtteso = URL + "/agenda?evento=" + id + "&data=" + GIORNO;
+    private final String linkAtteso = "Apri in Hexis: " + URL + "/agenda?evento=" + id + "&data=" + GIORNO;
 
     private Paziente paziente() {
         return new Paziente(UUID.randomUUID(), "Mario", "Bianchi", "BNCMRA80A01H501U", null, null, null, null,
@@ -71,12 +71,14 @@ class ConversioneEventiTest {
     void ridotti_visita() {
         EventoGoogle e = conversione.versoGoogle(visita(), paziente(), URL, DettagliGoogle.RIDOTTI);
         assertSoloLink(e, "Visita", "Mario", "Bianchi");
+        assertThat(e.luogo()).isNull();
     }
 
     @Test
     void ridotti_videoconsulto() {
         EventoGoogle e = conversione.versoGoogle(videoconsulto(), paziente(), URL, DettagliGoogle.RIDOTTI);
         assertSoloLink(e, "Videoconsulto", "Mario", "Bianchi", "meet.example.com");
+        assertThat(e.luogo()).isNull();
     }
 
     @Test
@@ -88,7 +90,8 @@ class ConversioneEventiTest {
     @Test
     void ridotti_blocco() {
         EventoGoogle e = conversione.versoGoogle(blocco(), null, URL, DettagliGoogle.RIDOTTI);
-        assertSoloLink(e, "Bloccato", "Congresso");
+        assertSoloLink(e, "Indisponibilità", "Congresso");
+        assertThat(e.luogo()).isNull();
     }
 
     @Test
@@ -102,21 +105,59 @@ class ConversioneEventiTest {
     void completi_videoconsulto() {
         EventoGoogle e = conversione.versoGoogle(videoconsulto(), paziente(), URL, DettagliGoogle.COMPLETI);
         assertThat(e.titolo()).isEqualTo("Videoconsulto – Mario Bianchi");
-        assertThat(e.descrizione()).isEqualTo(linkAtteso + "\nhttps://meet.example.com/abc-defg-hij");
+        assertThat(e.descrizione()).isEqualTo(linkAtteso);
+        assertThat(e.luogo()).isEqualTo("https://meet.example.com/abc-defg-hij");
+    }
+
+    @Test
+    void completi_videoconsultoSenzaLink() {
+        for (String link : new String[] {null, "  "}) {
+            Appuntamento a = videoconsulto();
+            a.setLinkVideo(link);
+            EventoGoogle e = conversione.versoGoogle(a, paziente(), URL, DettagliGoogle.COMPLETI);
+            assertThat(e.descrizione()).isEqualTo(linkAtteso);
+            assertThat(e.luogo()).isNull();
+        }
     }
 
     @Test
     void completi_promemoria() {
         EventoGoogle e = conversione.versoGoogle(promemoria(), null, URL, DettagliGoogle.COMPLETI);
         assertThat(e.titolo()).isEqualTo("Richiamare Rossi");
-        assertThat(e.descrizione()).isEqualTo(linkAtteso + "\nRichiamare Rossi");
+        assertThat(e.descrizione()).isEqualTo(linkAtteso);
     }
 
     @Test
     void completi_blocco() {
         EventoGoogle e = conversione.versoGoogle(blocco(), null, URL, DettagliGoogle.COMPLETI);
-        assertThat(e.titolo()).isEqualTo("Bloccato – Congresso");
-        assertThat(e.descrizione()).isEqualTo(linkAtteso + "\nCongresso");
+        assertThat(e.titolo()).isEqualTo("Indisponibilità – Congresso");
+        assertThat(e.descrizione()).isEqualTo(linkAtteso);
+    }
+
+    @Test
+    void soloIPromemoriaLascianoDisponibile() {
+        Appuntamento promemoriaSenzaOrario = promemoria();
+        promemoriaSenzaOrario.setOraInizio(null);
+        Appuntamento bloccoSenzaOrario = blocco();
+        bloccoSenzaOrario.setOraInizio(null);
+        bloccoSenzaOrario.setOraFine(null);
+        for (DettagliGoogle dettagli : DettagliGoogle.values()) {
+            for (Appuntamento a : new Appuntamento[] {promemoria(), promemoriaSenzaOrario}) {
+                assertThat(conversione.versoGoogle(a, null, URL, dettagli).disponibile()).isTrue();
+            }
+            for (Appuntamento a : new Appuntamento[] {visita(), videoconsulto(), blocco(), bloccoSenzaOrario}) {
+                assertThat(conversione.versoGoogle(a, paziente(), URL, dettagli).disponibile())
+                        .as(a.getTipo().name()).isFalse();
+            }
+        }
+    }
+
+    @Test
+    void coloriPerTipo() {
+        assertThat(ConversioneEventi.colore(TipoAppuntamento.VISITA_STUDIO)).isEqualTo("10");
+        assertThat(ConversioneEventi.colore(TipoAppuntamento.VIDEOCONSULTO)).isEqualTo("9");
+        assertThat(ConversioneEventi.colore(TipoAppuntamento.PROMEMORIA)).isEqualTo("5");
+        assertThat(ConversioneEventi.colore(TipoAppuntamento.BLOCCO)).isEqualTo("8");
     }
 
     @Test

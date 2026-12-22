@@ -14,8 +14,8 @@ const opzioni: readonly { valore: PreferenzaTema; etichetta: string; icona: type
 </script>
 
 <template>
-  <Card data-test="aspetto-sezione" class="bg-(--surf) shadow-none ring-(--bd)">
-    <CardHeader>
+  <Card data-test="aspetto-sezione" class="bg-(--surf) shadow-none ring-(--bd) sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-0">
+    <CardHeader class="sm:flex-1 sm:basis-56">
       <div class="flex items-start gap-3.5">
         <span class="flex size-10 flex-none items-center justify-center rounded-xl bg-(--mint) text-(--green-d)" aria-hidden="true">
           <Palette :size="20" :stroke-width="1.8" />

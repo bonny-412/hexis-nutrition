@@ -98,3 +98,10 @@ export const ETICHETTE_PROTOCOLLO_PLICOMETRIA: Record<Plicometria['protocollo'],
   SLAUGHTER_PEDIATRICO: 'Slaughter (pediatrico)',
   EVANS_ATLETI: 'Evans (atleti)',
 }
+
+/** Vero solo se c'è almeno una circonferenza tra quelle mostrate (`ETICHETTE_CIRCONFERENZE`). */
+export function haCirconferenze(visita: Visita | null | undefined): boolean {
+  if (!visita) return false
+  return (Object.keys(ETICHETTE_CIRCONFERENZE) as (keyof Visita['circonferenze'])[])
+    .some((chiave) => visita.circonferenze[chiave] != null)
+}

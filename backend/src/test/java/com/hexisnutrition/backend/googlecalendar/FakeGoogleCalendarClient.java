@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
@@ -281,7 +282,7 @@ public class FakeGoogleCalendarClient implements GoogleCalendarClient {
 
     @Override
     public synchronized EventoGoogle aggiornaDettagli(String refreshToken, String eventoId, String etag,
-                                                      String titolo, String descrizione) {
+                                                      EventoGoogle voluto) {
         chiamate.add("aggiornaDettagli:" + eventoId);
         RuntimeException sempre = dettagliSempreInErrore.get(refreshToken);
         if (sempre != null) {
@@ -299,10 +300,12 @@ public class FakeGoogleCalendarClient implements GoogleCalendarClient {
             etagCambiati.poll();
             throw new GoogleEventoModificatoException("Evento " + eventoId + " modificato su Google");
         }
-        // Come events.patch: cambiano solo titolo e descrizione (e visibility), il resto resta com'è.
+        // Come events.patch: cambiano solo i campi descrittivi (e visibility), orario e promemoria restano com'erano.
         EventoGoogle nuovo = new EventoGoogle(eventoId, "etag-" + (++contatoreEtag), Instant.now(), false,
-                attuale.hexisAppuntamentoId(), titolo, descrizione, attuale.inizio(), attuale.fine(),
-                attuale.giornoInizio(), attuale.giornoFineEsclusivo(), attuale.promemoriaMinuti(), attuale.colore());
+                attuale.hexisAppuntamentoId(), voluto.titolo(), Objects.requireNonNullElse(voluto.descrizione(), ""),
+                attuale.inizio(), attuale.fine(), attuale.giornoInizio(), attuale.giornoFineEsclusivo(),
+                attuale.promemoriaMinuti(), voluto.colore(), Objects.requireNonNullElse(voluto.luogo(), ""),
+                voluto.disponibile());
         calendario(refreshToken).put(eventoId, nuovo);
         visibilita.put(refreshToken + "|" + eventoId, "private");
         flusso(refreshToken).add(nuovo);
@@ -417,7 +420,7 @@ public class FakeGoogleCalendarClient implements GoogleCalendarClient {
         }
         return new EventoGoogle(id, "etag-" + (++contatoreEtag), aggiornato, cancellato, e.hexisAppuntamentoId(),
                 e.titolo(), e.descrizione(), e.inizio(), e.fine(), e.giornoInizio(), e.giornoFineEsclusivo(),
-                e.promemoriaMinuti(), e.colore());
+                e.promemoriaMinuti(), e.colore(), e.luogo(), e.disponibile());
     }
 
     private Map<String, EventoGoogle> calendario(String token) {

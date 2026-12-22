@@ -63,6 +63,10 @@ public class GoogleEvento {
     @Column(name = "dettagli_inviati")
     private DettagliGoogle dettagliInviati;
 
+    /** Formato dell'ultimo contenuto scritto ({@link ConversioneEventi#FORMATO_ATTUALE}); 1 = il primo. */
+    @Column(name = "formato_inviato", nullable = false)
+    private short formatoInviato = 1;
+
     /** Quando la pulizia dell'evento su Google è stata saltata (collegamento non utilizzabile). */
     @Column(name = "pulizia_saltata_il")
     private Instant puliziaSaltataIl;
@@ -106,6 +110,8 @@ public class GoogleEvento {
 
     public DettagliGoogle getDettagliInviati() { return dettagliInviati; }
     public void setDettagliInviati(DettagliGoogle dettagliInviati) { this.dettagliInviati = dettagliInviati; }
+
+    public short getFormatoInviato() { return formatoInviato; }
 
     public Instant getPuliziaSaltataIl() { return puliziaSaltataIl; }
     public void setPuliziaSaltataIl(Instant puliziaSaltataIl) { this.puliziaSaltataIl = puliziaSaltataIl; }

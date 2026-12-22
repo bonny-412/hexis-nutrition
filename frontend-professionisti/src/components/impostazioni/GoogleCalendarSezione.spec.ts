@@ -204,7 +204,7 @@ describe('dettagli su Google', () => {
   it('switchDettagli_mandaPatchEMostraConteggi', async () => {
     vi.mocked(api.impostaDettagliGoogle).mockResolvedValue(undefined)
     await monta()
-    expect(document.body.textContent).toContain('Mostra nome del paziente e note')
+    expect(document.body.textContent).toContain('Mostra nome del paziente, testo dei promemoria e link del videoconsulto')
     expect(document.body.textContent).toContain('Chi può vedere i dettagli del tuo calendario Google vedrà anche questi dati')
     vi.mocked(api.statoGoogleCalendar).mockResolvedValue(stato({
       dettagli: 'COMPLETI', dettagliDaAggiornare: 37, dettagliNonRaggiungibili: 3,
@@ -217,5 +217,23 @@ describe('dettagli su Google', () => {
     const testo = document.body.textContent ?? ''
     expect(testo).toContain('Aggiornamento degli eventi su Google: ancora 37')
     expect(testo).toContain('3 eventi non sono raggiungibili su Google e non sono stati modificati')
+  })
+})
+
+describe('disposizione', () => {
+  const scheda = () => wrapper!.get('[data-test="google-calendar-sezione"]').classes()
+
+  it('da non collegato mette il pulsante a destra e la nota sotto il testo', async () => {
+    vi.mocked(api.statoGoogleCalendar).mockResolvedValue(stato({ collegato: false, email: null, stato: null }))
+    await monta()
+    expect(scheda()).toContain('sm:grid')
+    expect(wrapper!.get('[data-test="google-collega"]').classes()).toContain('sm:col-start-2')
+    const nota = wrapper!.findAll('p').find((p) => p.text().startsWith('Ti porteremo su Google'))!
+    expect(nota.classes()).toEqual(expect.arrayContaining(['sm:col-start-1', 'sm:row-start-2']))
+  })
+
+  it('da collegato resta com\'è', async () => {
+    await monta()
+    expect(scheda()).not.toContain('sm:grid')
   })
 })

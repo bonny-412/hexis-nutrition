@@ -323,3 +323,18 @@ describe('DueFattoriSezione', () => {
     })
   })
 })
+
+describe('DueFattoriSezione, disposizione', () => {
+  it('mette l\'azione a destra del testo solo quando non è attivo', async () => {
+    for (const [dueFattoriAttivo, aDestra] of [[false, true], [true, false]] as const) {
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      useAuthStore().professionista = { id: '1', nome: 'A', cognome: 'B', email: 'a@b.it', ruolo: 'PROFESSIONISTA', ...base, dueFattoriAttivo }
+      const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div/>' } }] })
+      await router.push('/')
+      const wrapper = mount(DueFattoriSezione, { global: { plugins: [pinia, router] } })
+      expect(wrapper.get('[data-test="due-fattori-sezione"]').classes().includes('sm:flex-row')).toBe(aDestra)
+      wrapper.unmount()
+    }
+  })
+})

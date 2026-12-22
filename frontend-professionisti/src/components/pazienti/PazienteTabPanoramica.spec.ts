@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import PazienteTabPanoramica from './PazienteTabPanoramica.vue'
 import { prepareAndamento } from '@/utils/andamento'
 import type { Paziente, Visita } from '@/api/pazienti'
@@ -37,6 +37,14 @@ function visita(overrides: Partial<Visita> = {}): Visita {
   }
 }
 
+const PLICOMETRIA: NonNullable<Visita['plicometria']> = {
+  protocollo: 'JACKSON_POLLOCK_3', etniaAtleta: null,
+  plicaPettoraleMm: null, plicaAscellareMm: null, plicaTricipitaleMm: null, plicaBicipitaleMm: null,
+  plicaSottoscapolareMm: null, plicaSoprailiacaMm: null, plicaAddominaleMm: null, plicaCosciaMm: null, plicaPolpaccioMm: null,
+  percentualeGrassoCorporeo: 18.2, massaGrassaKg: 14.1, massaMagraKg: 63.4, fmi: 4.4, ffmi: 20.1,
+}
+const CIRCONFERENZE: Visita['circonferenze'] = { ...visita().circonferenze, vitaCm: 84 }
+
 function monta(
   visite: Visita[],
   props: Partial<{ visiteInCaricamento: boolean; erroreVisite: boolean; paziente: Paziente }> = {},
@@ -50,7 +58,7 @@ function monta(
       andamento: prepareAndamento(visite),
       ...props,
     },
-    global: { stubs: { ChartContainer: true } },
+    global: { stubs: { ChartContainer: true, RouterLink: RouterLinkStub } },
   })
 }
 
@@ -96,20 +104,11 @@ describe('PazienteTabPanoramica', () => {
     expect(wrapper.text()).not.toContain('% Massa grassa')
   })
 
-  it('con una sola visita non disegna i grafici ma mostra i valori della plicometria', () => {
-    const wrapper = monta([
-      visita({
-        dataVisita: '2026-06-01',
-        plicometria: {
-          protocollo: 'JACKSON_POLLOCK_3', etniaAtleta: null,
-          plicaPettoraleMm: null, plicaAscellareMm: null, plicaTricipitaleMm: null, plicaBicipitaleMm: null,
-          plicaSottoscapolareMm: null, plicaSoprailiacaMm: null, plicaAddominaleMm: null, plicaCosciaMm: null, plicaPolpaccioMm: null,
-          percentualeGrassoCorporeo: 18.2, massaGrassaKg: 14.1, massaMagraKg: 63.4, fmi: 4.4, ffmi: 20.1,
-        },
-      }),
-    ])
+  it('con una sola visita e tutte le misure non disegna i grafici e non mostra il riquadro delle misure mancanti', () => {
+    const wrapper = monta([visita({ dataVisita: '2026-06-01', plicometria: PLICOMETRIA, circonferenze: CIRCONFERENZE })])
 
     expect(wrapper.find('[data-test="andamento-una-visita"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="misure-mancanti"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('Composizione corporea')
     expect(wrapper.text()).toContain('18,20%')
     expect(wrapper.text()).toContain('63,40 kg')
@@ -123,9 +122,8 @@ describe('PazienteTabPanoramica', () => {
     expect(conNota.text()).toContain('Lieve intolleranza al lattosio.')
   })
 
-  it('mostra sempre la BIA come non ancora supportata, in una riga e non in una card', () => {
-    const wrapper = monta([visita()])
-    expect(wrapper.text()).toContain('BIA')
+  it('senza misure mancanti la BIA resta una riga a sé, non una card', () => {
+    const wrapper = monta([visita({ plicometria: PLICOMETRIA, circonferenze: CIRCONFERENZE })])
     expect(wrapper.text()).toContain('la bioimpedenziometria non è ancora supportata')
   })
 
@@ -147,11 +145,6 @@ describe('PazienteTabPanoramica', () => {
     expect(wrapper.text()).toContain('63,40 kg')
   })
 
-  it('mostra un messaggio se l\'ultima visita non ha plicometria', () => {
-    const wrapper = monta([visita({ plicometria: null })])
-    expect(wrapper.text()).toContain('Nessuna plicometria registrata per l\'ultima visita.')
-  })
-
   it('mostra le circonferenze valorizzate dell\'ultima visita e raccoglie in fondo quelle non rilevate', () => {
     const wrapper = monta([
       visita({
@@ -167,8 +160,55 @@ describe('PazienteTabPanoramica', () => {
     expect(wrapper.find('[data-test="circonferenze-non-rilevate"]').text()).toContain('Non rilevate: fianchi, addome, torace e arti')
   })
 
-  it('mostra un messaggio se l\'ultima visita non ha nessuna circonferenza registrata', () => {
-    const wrapper = monta([visita()])
-    expect(wrapper.text()).toContain('Nessuna circonferenza registrata per l\'ultima visita.')
+  describe('misure mancanti nell\'ultima visita', () => {
+    const riquadro = (wrapper: ReturnType<typeof monta>) => wrapper.find('[data-test="misure-mancanti"]')
+
+    it('le raccoglie in un solo riquadro che porta a modificare quella visita', () => {
+      const wrapper = monta([visita({ id: 'v9', dataVisita: '2026-06-01' })])
+
+      expect(wrapper.findAll('[data-test="misure-mancanti"]')).toHaveLength(1)
+      expect(riquadro(wrapper).text()).toContain('Nella visita del 01 giu 2026 mancano plicometria e circonferenze.')
+      expect(riquadro(wrapper).text()).toContain('I grafici dell\'andamento compaiono dalla seconda visita.')
+      expect(riquadro(wrapper).text()).toContain('la bioimpedenziometria non è ancora supportata')
+      expect(wrapper.text().match(/bioimpedenziometria/g)).toHaveLength(1)
+      expect(riquadro(wrapper).findComponent(RouterLinkStub).props('to')).toBe('/pazienti/1/visite/v9/modifica')
+      expect(wrapper.find('[data-test="andamento-una-visita"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="card-plicometria"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="card-circonferenze"]').exists()).toBe(false)
+    })
+
+    it('nomina solo ciò che manca, e l\'unica card rimasta occupa tutta la larghezza', () => {
+      const wrapper = monta([visita({ circonferenze: CIRCONFERENZE })])
+
+      expect(riquadro(wrapper).text()).toContain('manca la plicometria.')
+      expect(riquadro(wrapper).text()).not.toContain('circonferenze')
+      expect(wrapper.find('[data-test="card-plicometria"]').exists()).toBe(false)
+      const griglia = wrapper.find('[data-test="card-circonferenze"]').element.parentElement!
+      expect(griglia.className).not.toContain('sm:grid-cols-2')
+
+      const senzaCirconferenze = monta([visita({ plicometria: PLICOMETRIA })])
+      expect(riquadro(senzaCirconferenze).text()).toContain('mancano le circonferenze.')
+      expect(senzaCirconferenze.find('[data-test="card-circonferenze"]').exists()).toBe(false)
+    })
+
+    it('con un paziente archiviato dice cosa manca senza pulsante', () => {
+      const wrapper = monta([visita()], { paziente: pazienteEsempio({ archiviato: true }) })
+
+      expect(riquadro(wrapper).text()).toContain('mancano plicometria e circonferenze')
+      expect(riquadro(wrapper).findComponent(RouterLinkStub).exists()).toBe(false)
+      expect(riquadro(wrapper).find('button').exists()).toBe(false)
+    })
+
+    it('con due visite i grafici restano e il riquadro parla solo dell\'ultima', () => {
+      const wrapper = monta([
+        visita({ id: 'v1', dataVisita: '2026-06-01', plicometria: PLICOMETRIA, circonferenze: CIRCONFERENZE }),
+        visita({ id: 'v2', dataVisita: '2026-08-01' }),
+      ])
+
+      expect(wrapper.text()).toContain('Composizione corporea')
+      expect(riquadro(wrapper).text()).toContain('Nella visita del 01 ago 2026 mancano')
+      expect(riquadro(wrapper).text()).not.toContain('seconda visita')
+      expect(riquadro(wrapper).findComponent(RouterLinkStub).props('to')).toBe('/pazienti/1/visite/v2/modifica')
+    })
   })
 })
