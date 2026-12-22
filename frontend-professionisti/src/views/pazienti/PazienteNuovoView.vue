@@ -245,7 +245,7 @@ async function onSubmit() {
           Torna alla lista pazienti
         </router-link>
       </Button>
-      <h1 class="font-heading text-3xl italic text-(--fg)">Nuovo paziente</h1>
+      <h1 class="font-heading text-3xl text-(--fg)">Nuovo paziente</h1>
       <p class="mt-1 text-sm text-(--fg3)">
         Inserisci le informazioni personali e i dati della prima visita per registrare una nuova scheda clinica.
       </p>
@@ -257,7 +257,7 @@ async function onSubmit() {
           <!-- <div class="flex size-8 shrink-0 items-center justify-center  text-(--green)">
             <User :size="18" />
           </div> -->
-          <h2 class="font-heading text-xl italic text-(--fg)">Dati anagrafici</h2>
+          <h2 class="font-heading text-xl text-(--fg)">Dati anagrafici</h2>
         </div>
 
         <div class="mt-5 grid gap-5 sm:grid-cols-2">

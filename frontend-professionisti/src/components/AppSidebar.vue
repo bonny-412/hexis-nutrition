@@ -40,7 +40,7 @@ const route = useRoute()
       <div class="mb-5 flex items-center gap-2.5" :class="isCollapsed ? 'justify-center' : 'px-1.5'">
         <img src="@/assets/hexis-logo.svg" alt="Hexis" class="flex-none rounded-[6px]" :class="isCollapsed ? 'size-9' : 'size-11'" />
         <div v-if="!isCollapsed" class="flex flex-col gap-px overflow-hidden whitespace-nowrap">
-          <span class="font-heading font-semibold leading-tight text-white text-xl">Hexis</span>
+          <span class="font-marchio font-semibold leading-tight text-white text-xl">Hexis</span>
           <span class="text-xs uppercase tracking-widest text-(--side-fg2)">Professionisti</span>
         </div>
       </div>
@@ -58,7 +58,7 @@ const route = useRoute()
           :title="voce.routeName ? (isCollapsed ? voce.nome : undefined) : `${voce.nome}: in arrivo`"
           :aria-disabled="voce.routeName ? undefined : 'true'"
           :role="voce.routeName ? undefined : 'link'"
-          class="relative flex items-center gap-2.5 rounded-[9px] text-sm font-medium transition-colors"
+          class="relative flex items-center gap-2.5 rounded-[9px] text-sm font-medium transition-colors pointer-coarse:min-h-10"
           :class="[
             isCollapsed ? 'h-10 justify-center' : 'px-2.5 py-2',
             voce.routeNamesAttivi?.includes(route.name as string)
@@ -98,7 +98,7 @@ const route = useRoute()
             :to="{ name: 'alimenti' }"
             :title="isCollapsed ? 'Alimenti' : undefined"
             :aria-label="isCollapsed ? 'Alimenti' : undefined"
-            class="relative flex items-center gap-2.5 rounded-[9px] text-sm font-medium transition-colors"
+            class="relative flex items-center gap-2.5 rounded-[9px] text-sm font-medium transition-colors pointer-coarse:min-h-10"
             :class="[
               isCollapsed ? 'h-10 justify-center' : 'px-2.5 py-2',
               route.name === 'alimenti' ? 'bg-(--side-act-bg) text-white before:absolute before:inset-y-1.5 before:left-0 before:w-0.75 before:rounded-full before:bg-(--lime)' : 'text-(--side-fg) hover:bg-(--side-act-bg)/50',

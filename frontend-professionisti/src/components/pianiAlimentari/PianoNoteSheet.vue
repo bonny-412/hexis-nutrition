@@ -107,7 +107,7 @@ async function confermaElimina() {
       @open-auto-focus="focalizzaTesto"
     >
       <SheetHeader class="border-b border-(--div) pr-12">
-        <SheetTitle class="font-heading text-xl italic">Note di aggiornamento</SheetTitle>
+        <SheetTitle class="font-heading font-semibold text-xl">Note di aggiornamento</SheetTitle>
         <SheetDescription>{{ nomePiano }}</SheetDescription>
       </SheetHeader>
 

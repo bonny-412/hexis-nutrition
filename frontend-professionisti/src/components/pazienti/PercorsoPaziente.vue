@@ -1,0 +1,138 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { ArrowDown, ArrowUp, ChartLine } from '@lucide/vue'
+import type { Paziente, Visita } from '@/api/pazienti'
+import { cerca as cercaPiani, type PianoAlimentareRigaLista } from '@/api/pianiAlimentari'
+import { Button } from '@/components/ui/button'
+import { useMomento } from '@/composables/useAdesso'
+import type { Andamento, AndamentoPaziente } from '@/utils/andamento'
+import { formattaDataItalianaConMese } from '@/utils/data'
+import { esitoVariazione, type EsitoVariazione, type ParametroClinico } from '@/utils/obiettivo'
+import { formattaNumero } from '@/utils/visita'
+import PercorsoCurva from './PercorsoCurva.vue'
+
+// Indicatori e curva dentro la fascia del paziente: un clic su un indicatore cambia la misura disegnata.
+const props = defineProps<{
+  paziente: Paziente
+  visite: Visita[]
+  andamento: AndamentoPaziente
+  caricamento: boolean
+  /** Solo in Panoramica: nelle altre schede restano gli indicatori, così il contenuto resta in alto. */
+  conCurva: boolean
+}>()
+
+type Misura = keyof AndamentoPaziente
+
+interface DefinizioneMisura {
+  id: Misura
+  etichetta: string
+  nome: string
+  inUnita: string
+  /** Dopo il valore: «69,70 kg», «23,00%». */
+  suffisso: string
+  /** Dopo la variazione: i punti percentuali non sono una percentuale. */
+  suffissoDelta: string
+  decimali: number
+  parametro: ParametroClinico
+  /** Peso e BMI ci sono sempre, con un trattino se manca il valore; le altre solo se misurate. */
+  sempre: boolean
+}
+
+const MISURE: DefinizioneMisura[] = [
+  { id: 'peso', etichetta: 'Peso attuale', nome: 'Peso', inUnita: 'in kg', suffisso: ' kg', suffissoDelta: ' kg', decimali: 2, parametro: 'peso', sempre: true },
+  { id: 'bmi', etichetta: 'BMI', nome: 'BMI', inUnita: '', suffisso: '', suffissoDelta: '', decimali: 1, parametro: 'bmi', sempre: true },
+  { id: 'percentualeGrassoCorporeo', etichetta: '% Massa grassa', nome: 'Massa grassa', inUnita: 'in %', suffisso: '%', suffissoDelta: ' pt', decimali: 2, parametro: 'percentualeGrasso', sempre: false },
+  { id: 'massaMagra', etichetta: 'Massa magra', nome: 'Massa magra', inUnita: 'in kg', suffisso: ' kg', suffissoDelta: ' kg', decimali: 2, parametro: 'massaMagra', sempre: false },
+]
+
+/** Verde e rosso sul petrolio non si leggono: il giudizio sta in una targhetta chiara. */
+const CLASSE_TARGHETTA: Record<EsitoVariazione, string> = {
+  positivo: 'rounded-full bg-(--mint) px-1.5 text-(--green-d)',
+  negativo: 'rounded-full bg-(--surf) px-1.5 text-(--danger)',
+  neutro: 'text-(--on-hero-2)',
+}
+
+const momento = useMomento()
+const ultimaVisita = computed(() => props.visite.at(-1) ?? null)
+
+// Data dell'indicatore quando il suo ultimo valore non viene dall'ultima visita; altrimenti null.
+// Si guarda la plicometria e non la data: due visite possono cadere nello stesso giorno.
+function dataSeNonDallUltimaVisita({ punti }: Andamento): string | null {
+  const data = punti.at(-1)?.data
+  return data && !ultimaVisita.value?.plicometria ? formattaDataItalianaConMese(data) : null
+}
+
+const indicatori = computed(() =>
+  MISURE.filter((m) => m.sempre || props.caricamento || props.andamento[m.id].ultimo !== null).map((m) => {
+    const { ultimo, delta, punti } = props.andamento[m.id]
+    return {
+      ...m,
+      valore: ultimo === null ? '—' : `${formattaNumero(ultimo, m.decimali)}${m.suffisso}`,
+      delta: delta === null ? null : { verso: Math.sign(delta), testo: `${formattaNumero(Math.abs(delta), m.decimali)}${m.suffissoDelta} vs prec.` },
+      classeDelta: CLASSE_TARGHETTA[esitoVariazione(ultimaVisita.value?.obiettivo, m.parametro, delta)],
+      data: m.sempre ? null : dataSeNonDallUltimaVisita(props.andamento[m.id]),
+      // Un solo valore, o più valori dello stesso giorno, non sono una curva.
+      disegnabile: props.conCurva && !props.caricamento && punti[0]?.data !== punti.at(-1)?.data,
+      misurazioni: punti.length,
+    }
+  }),
+)
+
+const scelta = ref<Misura>('peso')
+const attiva = computed(() => indicatori.value.find((m) => m.id === scelta.value && m.disegnabile) ?? indicatori.value.find((m) => m.disegnabile) ?? null)
+
+const piani = ref<PianoAlimentareRigaLista[]>([])
+onMounted(async () => {
+  try {
+    // I più recenti: la curva copre le ultime visite, uno storico più lungo resterebbe fuori dall'asse.
+    piani.value = (await cercaPiani({ pazienteId: props.paziente.id, escludiBozze: true, ordinaPer: 'dataInizio', direzione: 'desc', dimensione: 20 })).contenuto
+  } catch {
+    // La curva resta utile anche senza i piani, che hanno la loro scheda.
+  }
+})
+</script>
+
+<template>
+  <div class="@container" data-test="percorso-paziente">
+    <div class="grid grid-cols-2 gap-2 @min-[36rem]:grid-cols-4">
+      <component
+        :is="m.disegnabile ? Button : 'div'"
+        v-for="m in indicatori"
+        :key="m.id"
+        v-bind="m.disegnabile ? { type: 'button', variant: 'ghost', 'aria-pressed': attiva?.id === m.id, title: `Mostra la curva: ${m.nome}` } : {}"
+        class="relative flex h-auto flex-col items-start justify-start gap-0 rounded-xl border px-3 py-2 text-left text-(--on-hero)"
+        :class="!m.disegnabile ? 'cursor-default border-(--on-hero)/20' : 'cursor-pointer border-(--on-hero)/50 hover:border-(--on-hero) hover:bg-white/15 hover:text-(--on-hero) focus-visible:ring-(--lime) dark:hover:bg-white/10 aria-pressed:border-(--on-hero) aria-pressed:bg-(--hero-d)'"
+        :data-test="`indicatore-${m.id}`"
+        @click="m.disegnabile && (scelta = m.id)"
+      >
+        <span class="text-xs font-semibold">{{ m.etichetta }}</span>
+        <!-- Dice che un clic mostra la curva: senza, gli indicatori sembravano solo numeri. -->
+        <ChartLine v-if="m.disegnabile" :size="14" class="absolute top-2.5 right-2.5 size-3.5" :class="attiva?.id === m.id ? 'text-(--lime)' : 'text-(--on-hero-2)'" aria-hidden="true" />
+        <span v-if="caricamento" class="mt-2 h-6 w-16 rounded bg-white/20 motion-safe:animate-pulse" />
+        <template v-else>
+          <span class="font-heading text-2xl leading-tight @min-[48rem]:text-3xl">{{ m.valore }}</span>
+          <span v-if="m.data" class="text-xs font-normal text-(--on-hero-2)" :data-test="m.id === 'massaMagra' ? 'data-massa-magra' : 'data-massa-grassa'">Visita del {{ m.data }}</span>
+          <span v-if="m.delta" class="mt-0.5 inline-flex items-center gap-0.5 text-xs leading-5 font-medium" :class="m.classeDelta">
+            <ArrowDown v-if="m.delta.verso < 0" :size="12" class="size-3" aria-label="In calo" />
+            <ArrowUp v-else-if="m.delta.verso > 0" :size="12" class="size-3" aria-label="In aumento" />
+            {{ m.delta.testo }}
+          </span>
+          <span v-else-if="conCurva && m.misurazioni === 1 && visite.length > 1" class="mt-0.5 text-xs leading-5 font-normal text-(--on-hero-2)">Una sola misurazione</span>
+        </template>
+      </component>
+    </div>
+
+    <PercorsoCurva
+      v-if="attiva"
+      class="mt-3"
+      :nome="attiva.nome"
+      :in-unita="attiva.inUnita"
+      :andamento="andamento[attiva.id]"
+      :decimali="attiva.decimali"
+      :piani="piani"
+      :paziente-id="paziente.id"
+      :prossima-visita="paziente.archiviato ? null : (paziente.prossimaVisita?.slice(0, 10) ?? null)"
+      :oggi="momento.oggi"
+    />
+  </div>
+</template>

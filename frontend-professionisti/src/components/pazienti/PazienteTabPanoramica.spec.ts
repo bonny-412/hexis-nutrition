@@ -84,7 +84,7 @@ describe('PazienteTabPanoramica', () => {
 
   it('mostra uno skeleton mentre le visite sono in caricamento', () => {
     const wrapper = monta([], { visiteInCaricamento: true })
-    expect(wrapper.findAll('[data-test="andamento-chart-skeleton"]').length).toBe(3)
+    expect(wrapper.findAll('[data-test="andamento-chart-skeleton"]').length).toBe(2)
   })
 
   it('mostra lo stato vuoto quando non ci sono visite', () => {
@@ -94,10 +94,9 @@ describe('PazienteTabPanoramica', () => {
     expect(wrapper.find('[data-test="panoramica-prima-visita"]').exists()).toBe(true)
   })
 
-  it('mostra i grafici di peso e bmi, e "Dati non disponibili" nella card massa grassa/magra senza plicometria', () => {
+  it('mostra il grafico del bmi, e "Dati non disponibili" nella card massa grassa/magra senza plicometria', () => {
     const wrapper = monta([visita({ dataVisita: '2026-06-01', pesoKg: 80 }), visita({ dataVisita: '2026-08-01', pesoKg: 77.5 })])
 
-    expect(wrapper.text()).toContain('Peso')
     expect(wrapper.text()).toContain('BMI')
     expect(wrapper.text()).toContain('Composizione corporea')
     expect(wrapper.text()).toContain('Dati non disponibili')

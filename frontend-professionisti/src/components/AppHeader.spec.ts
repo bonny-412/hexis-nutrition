@@ -32,7 +32,7 @@ describe('AppHeader', () => {
     const wrapper = montaHeader(router)
     try {
       await wrapper.get('[data-test="command-palette-trigger"]').trigger('click')
-      const palette = document.querySelector('[role="dialog"][aria-label="Cerca ovunque"]')!
+      const palette = document.querySelector('[role="dialog"][aria-label="Cerca pazienti o azioni"]')!
       const input = palette.querySelector<HTMLInputElement>('[role="combobox"]')!
       input.value = 'Verdi'
       input.dispatchEvent(new Event('input', { bubbles: true }))

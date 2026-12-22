@@ -57,7 +57,7 @@ describe('PazienteTabConfrontoVisite', () => {
     expect(wrapper.text()).toContain('Servono almeno due visite')
   })
 
-  it('confronta di default la prima e l\'ultima visita, con la tabella divisa per sezioni', () => {
+  it('confronta di default le ultime due visite, con la tabella divisa per sezioni', () => {
     const wrapper = monta([
       visita({ id: 'v1', dataVisita: '2026-01-01', pesoKg: 84.5, bmi: 26.0 }),
       visita({ id: 'v2', dataVisita: '2026-06-01', pesoKg: 80.9, bmi: 24.9 }),
@@ -65,9 +65,10 @@ describe('PazienteTabConfrontoVisite', () => {
     ])
 
     expect(wrapper.text()).toContain('Peso')
-    expect(wrapper.text()).toContain('84,5')
+    expect(wrapper.text()).toContain('80,9')
     expect(wrapper.text()).toContain('78,4')
-    expect(wrapper.text()).toContain('-6,1')
+    expect(wrapper.text()).toContain('-2,5')
+    expect(wrapper.text()).not.toContain('84,5')
     expect(wrapper.text()).toContain('BIA')
     expect(wrapper.text()).toContain('Dati non disponibili')
   })
@@ -111,8 +112,10 @@ describe('PazienteTabConfrontoVisite', () => {
     ])
 
     const selects = wrapper.findAll('select')
+    await selects[0].setValue('0')
     await selects[1].setValue('1')
 
+    expect(wrapper.text()).toContain('84,5')
     expect(wrapper.text()).toContain('80,9')
     expect(wrapper.text()).not.toContain('78,4')
   })

@@ -79,7 +79,7 @@ async function onSubmit() {
 <template>
   <AccessoLayout>
     <div class="mb-8">
-      <h1 class="font-heading text-3xl italic text-(--fg)">Imposta una nuova password</h1>
+      <h1 class="font-heading text-3xl text-(--fg)">Imposta una nuova password</h1>
       <p class="mt-2 text-sm text-(--fg3)">La userai da ora in poi per accedere allo studio.</p>
     </div>
 

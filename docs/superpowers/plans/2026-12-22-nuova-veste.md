@@ -20,7 +20,21 @@ Solo `frontend-professionisti`. Nessun test nuovo senza chiederlo; si aggiornano
 
 ## Stato
 
-Al 22 dicembre 2026 (handoff) **nessun punto è iniziato**: solo lettura del codice. Percorsi relativi a `frontend-professionisti/src/`.
+**Punto 1 fatto** il 22 dicembre 2026 (vitest 726/726, prova nel browser alle cinque misure). **Punto 2 fatto** lo stesso giorno: caratteri come nella [decisione 0009](../../../wiki/decisioni/0009-palette-verde-petrolio-lime.md), voci minori della barra a contrasto 5,3 in chiaro e 6,3 in scuro. **Punto 3 fatto** lo stesso giorno, con la stampa del piano portata ad Archivo su richiesta di Andrea. **Punto 4 fatto** lo stesso giorno, con il cursore già nella ricerca del paziente (richiesta di Andrea). **Punto 5 fatto** lo stesso giorno: regole nella [decisione 0011](../../../wiki/decisioni/0011-gerarchia-dei-riquadri.md). **Punto 6 provato e scartato** da Andrea lo stesso giorno; al suo posto ricerca e filtri senza card. **Punto 7 fatto**: 29 schermate a cinque misure, chiaro e scuro. Piano concluso. Percorsi relativi a `frontend-professionisti/src/`.
+
+Corretto nel punto 1:
+- **Scroll**: riepilogo della visita precedente affiancato da `xl` e senza scroll proprio; griglie dell'editor con `minmax(0,1fr)`; tabelle Pazienti e Piani con nomi a capo sotto `xl` e senza iniziali sotto `lg`.
+- **Barra**: compressa in automatico tra 1024 e 1279 px, la scelta dell'utente prevale; contrasto delle voci minori.
+- **Editor**: `kcalGiorno` arrotonda solo alla fine; `h1` per i lettori di schermo; nome del piano e modalità interi a 375 px; righe compatte con tutti i nutrienti quando la card è sotto 704 px (container query); nomi degli alimenti a capo; kcal dei giorni senza opacità.
+- **Dashboard**: due colonne da `xl`; nota della visita intera.
+- **Scheda paziente**: niente puntini orfani; testata su una riga da `xl`; date dei grafici diradate secondo la larghezza; terzo grafico a tutta larghezza su due colonne; confronto, storico e piani precedenti leggibili a 375 px; «23,00%» senza spazio.
+- **Altro**: «Cerca pazienti o azioni»; in agenda Giorno l'annullato mostra il nome già da tablet.
+
+Decisi poi da Andrea (22 dicembre 2026) e fatti: il Confronto parte dalle ultime due visite; «% Massa grassa» indica sempre la percentuale e «Massa grassa» sempre i kg, anche negli indicatori. Il riquadro BIA, che accetta un file e non lo salva, per ora resta com'è.
+
+Fatto anche: comandi a 40 px al tocco ([decisione 0011](../../../wiki/decisioni/0011-gerarchia-dei-riquadri.md)); corretti i selettori di mese e anno del calendario, più stretti del loro contenuto.
+
+Aperti: nomi tagliati nel Mese a 768 px (Claude consiglia di lasciarli), Settimana a 768 px che scorre nel suo riquadro; categorie lunghe tagliate nell'elenco Alimenti a 375 px (intere nel dettaglio).
 
 ## Appunti dalla lettura del codice
 
@@ -36,7 +50,7 @@ Al 22 dicembre 2026 (handoff) **nessun punto è iniziato**: solo lettura del cod
 
 **Dashboard** (`views/DashboardView.vue`): `agendaOggi` ha già i dati per la giornata, nessuna richiesta in più. Griglia `lg:grid-cols-[minmax(0,1fr)_340px]` da spostare a `xl`. Casi: giornata vuota o finita, visite sovrapposte, promemoria senza orario, indisponibilità, caricamento, errore. Restano «Apri l'agenda», menu «Nuovo», settimana, contatori, Da fare, pazienti da richiamare, avviso sicurezza.
 
-**Caratteri**: `font-heading` in circa 46 file; togliere `italic` solo dai titoli. «Hexis» sta in `AppSidebar.vue`, `AppHeader.vue` (mobile) e `AccessoLayout.vue`. `PianoStampa.vue` (264, 278, 334) usa Fraunces per la stampa: non deciso, lasciarlo com'è.
+**Caratteri**: `font-heading` in circa 46 file; togliere `italic` solo dai titoli. «Hexis» sta in `AppSidebar.vue`, `AppHeader.vue` (mobile) e `AccessoLayout.vue`. `PianoStampa.vue`: fatto anche questo, Fraunces solo nel marchio.
 
 **Barra compressa tra 1024 e 1279 px**: la scelta dell'utente (`hexis-sidebar-compressa` in sessionStorage) prevale; c'è un test in `AppShell.spec.ts`.
 

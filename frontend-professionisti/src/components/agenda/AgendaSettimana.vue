@@ -37,7 +37,7 @@ const ORE = Array.from({ length: 13 }, (_, i) => 7 + i)
 /** Righe della fascia in alto, compresa quella di «altri N». */
 const MAX_RIGHE = 3
 /** Colonna delle ore e sette giorni, mai sotto i 120 px: sul telefono si scorre di lato. */
-const COLONNE = 'grid grid-cols-[56px_repeat(7,minmax(120px,1fr))]'
+const COLONNE = 'grid grid-cols-[56px_repeat(7,minmax(118px,1fr))]'
 
 const momento = useMomento()
 
@@ -132,14 +132,14 @@ watch(() => giorni.value[0], posiziona, { flush: 'post' })
       <p v-if="filtroAttivo" class="text-sm text-(--fg3)">Nessun impegno di questo tipo in questi sette giorni.</p>
       <template v-else>
         <p class="text-sm text-(--fg3)">
-          <span class="font-heading text-base italic text-(--fg)">Settimana libera.</span> Nessun impegno in questi sette giorni<template v-if="festiviSettimana === 1">, uno è festivo</template><template v-else-if="festiviSettimana > 1">, {{ festiviSettimana }} sono festivi</template>.
+          <span class="font-heading text-base text-(--fg)">Settimana libera.</span> Nessun impegno in questi sette giorni<template v-if="festiviSettimana === 1">, uno è festivo</template><template v-else-if="festiviSettimana > 1">, {{ festiviSettimana }} sono festivi</template>.
         </p>
         <Button size="sm" @click="emit('nuovo', dataNuovo)"><CalendarPlus :size="14" /> Nuovo appuntamento</Button>
       </template>
     </div>
 
     <div ref="scorrimento" class="min-h-0 flex-1 overflow-auto" data-test="settimana-scorrimento">
-      <div class="min-w-[896px]">
+      <div class="min-w-[882px]">
         <!-- Intestazione dei giorni e fascia in alto: restano ferme mentre la griglia scorre. -->
         <div class="sticky top-0 z-30 border-b border-(--bd) bg-(--surf)">
           <div :class="COLONNE">
@@ -189,7 +189,7 @@ watch(() => giorni.value[0], posiziona, { flush: 'post' })
               type="button"
               variant="ghost"
               size="xs"
-              class="mx-0.5 justify-start"
+              class="mx-0.5 h-6 justify-start"
               :style="{ gridColumn: g.indice + 2, gridRow: MAX_RIGHE }"
               :data-test="`settimana-altri-${g.iso}`"
               @click="emit('apriGiorno', g.iso)"

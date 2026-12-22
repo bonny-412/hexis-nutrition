@@ -35,7 +35,7 @@ async function apri(n: Notifica) {
 
 <template>
   <div class="flex flex-col gap-2" data-test="notifiche-lista">
-    <div class="px-1 pt-0.5 font-heading text-base italic text-(--fg)">Notifiche</div>
+    <div class="px-1 pt-0.5 font-heading text-base text-(--fg)">Notifiche</div>
 
     <div v-if="push === 'da-attivare'" class="rounded-lg border border-(--bd) p-2.5" data-test="notifiche-push-invito">
       <p class="mb-2 text-xs text-(--fg3)">Ricevi un avviso anche quando Hexis è chiuso.</p>

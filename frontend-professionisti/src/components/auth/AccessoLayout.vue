@@ -13,12 +13,12 @@
         <div class="flex size-11 items-center justify-center">
           <img src="@/assets/hexis-logo.svg" alt="" class="h-full w-full object-contain" />
         </div>
-        <span class="font-heading text-xl font-semibold tracking-tight text-(--on-hero)">Hexis Nutrition</span>
+        <span class="font-marchio text-xl font-semibold tracking-tight text-(--on-hero)">Hexis Nutrition</span>
       </div>
 
       <div class="relative z-10 my-auto max-w-lg py-12">
         <!-- Motto del marchio, non un titolo: il titolo della pagina è l'h1 del modulo. -->
-        <p class="font-heading text-4xl font-normal italic leading-tight text-(--on-hero) xl:text-5xl">
+        <p class="font-heading text-4xl leading-tight text-(--on-hero) xl:text-5xl">
           Il tuo studio nutrizionale, in un unico posto.
         </p>
         <p class="mt-4 text-base leading-relaxed text-(--side-fg)">
@@ -36,7 +36,7 @@
       <div class="w-full max-w-sm">
         <div class="mb-8 flex items-center gap-3 md:hidden">
           <img src="@/assets/hexis-logo.svg" alt="" class="size-10 rounded-xl bg-(--side) p-1.5" />
-          <span class="font-heading text-xl font-semibold text-(--fg)">Hexis Nutrition</span>
+          <span class="font-marchio text-xl font-semibold text-(--fg)">Hexis Nutrition</span>
         </div>
         <slot />
       </div>

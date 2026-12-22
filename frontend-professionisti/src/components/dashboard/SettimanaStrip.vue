@@ -56,7 +56,7 @@ function descrizione(g: (typeof giorni.value)[number]): string {
 <template>
   <nav
     aria-label="Impegni della settimana corrente, da lunedì a domenica"
-    class="grid grid-cols-7 overflow-clip rounded-2xl border border-(--bd) bg-(--surf)"
+    class="grid grid-cols-7 gap-1"
     data-test="dashboard-settimana"
   >
     <router-link
@@ -65,7 +65,7 @@ function descrizione(g: (typeof giorni.value)[number]): string {
       :to="{ name: 'agenda', query: { data: g.iso, vista: 'giorno' } }"
       :aria-label="descrizione(g)"
       :title="g.festa ?? undefined"
-      class="group flex min-w-0 flex-col items-center gap-1 border-l border-(--div) px-1 py-3 transition-colors first:border-l-0 sm:items-start sm:px-4"
+      class="group flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-3 transition-colors sm:items-start sm:px-3"
       :class="g.oggi ? 'bg-(--mint)' : g.weekend || g.blocco ? 'bg-(--agenda-domenica) hover:brightness-95 dark:hover:brightness-110' : 'hover:bg-(--soft)'"
       :data-test="`dashboard-giorno-${g.iso}`"
     >
@@ -96,7 +96,7 @@ function descrizione(g: (typeof giorni.value)[number]): string {
         <span v-else-if="!g.festa && !g.visite && !g.promemoria">Libero</span>
       </span>
     </router-link>
-    <p v-if="appuntamenti === null" class="col-span-full border-t border-(--div) px-3 py-2 text-xs text-(--fg3)" role="status">
+    <p v-if="appuntamenti === null" class="col-span-full px-3 py-2 text-xs text-(--fg3)" role="status">
       {{ errore ? 'Riepilogo agenda non disponibile.' : 'Caricamento del riepilogo agenda…' }}
     </p>
   </nav>

@@ -170,7 +170,7 @@ defineExpose({ valida, ottieniDati, valorizzato, modificato })
     </p>
 
     <template v-else>
-      <div class="grid gap-5 sm:grid-cols-2">
+      <div class="grid gap-5 @min-[32rem]:grid-cols-2 @min-[64rem]:grid-cols-3">
         <div class="flex flex-col gap-1.5">
           <Label for="protocollo-plico" class="text-[13px] font-medium text-(--fg2)">Protocollo</Label>
           <Select :model-value="protocollo || VALORE_SELEZIONA" @update:model-value="onProtocolloChange">
@@ -203,7 +203,7 @@ defineExpose({ valida, ottieniDati, valorizzato, modificato })
         </div>
       </div>
 
-      <div v-if="campiVisibili.length" class="mt-5 grid gap-5 sm:grid-cols-2">
+      <div v-if="campiVisibili.length" class="mt-5 grid gap-5 @min-[32rem]:grid-cols-2 @min-[64rem]:grid-cols-3">
         <PlicaInput
           v-for="campo in campiVisibili"
           :key="campo"

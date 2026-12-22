@@ -6,6 +6,23 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Altezze di pulsanti e campi. Dove si usa il dito diventano tutte 40 px: sotto è facile mancare il pulsante.
+   Conta il puntatore principale, non la larghezza: un portatile resta com'è anche con la finestra stretta. */
+:root {
+  --comando: 2rem;
+  --comando-sm: 1.75rem;
+  --comando-xs: 1.5rem;
+  --comando-lg: 2.25rem;
+}
+@media (pointer: coarse) {
+  :root {
+    --comando: 2.5rem;
+    --comando-sm: 2.5rem;
+    --comando-xs: 2.5rem;
+    --comando-lg: 2.5rem;
+  }
+}
+
 :root {
   /* Palette "Verde petrolio + Lime": petrolio #087F74 (pulsanti), lime #C7F36B (solo segnali),
      sfondo #F5F8F6, verde scuro #183C3A (testo e sidebar). Errori in rosso lampone (#B82E47) e avvisi in ambra (#855600 su #FFF4D9), scelti per stare con petrolio e lime. */
@@ -52,6 +69,13 @@
   --hero-pill-hover: rgba(255, 255, 255, 0.85);
   --hero-pill-fg: #06675F;
   --hero-pill-ring: transparent;
+  /* Linea della giornata nella fascia della Dashboard: da fare, fatta, promemoria. */
+  --giornata-visita: #FFFFFF;
+  --giornata-visita-fg: #183C3A;
+  --giornata-fatta: #04504A;
+  --giornata-fatta-fg: #F2FAF8;
+  --giornata-promemoria: #FFF4C9;
+  --giornata-promemoria-fg: #183C3A;
   --danger-fixed: #B82E47; /* rosso per testo sulle pillole hero */
   --danger: #B82E47;
   --danger-d: #98233A;
@@ -77,7 +101,7 @@
   --scroll-thumb-hover: #4FB3A7;
   --side-bd: rgba(199, 243, 107, 0.16);
   --side-fg: rgba(228, 242, 238, 0.80);
-  --side-fg2: rgba(228, 242, 238, 0.50);
+  --side-fg2: rgba(228, 242, 238, 0.64);
   --side-act-bg: rgba(199, 243, 107, 0.16);
 
   /* Token semantici di shadcn-vue, rimappati sulla palette brand sopra
@@ -168,6 +192,12 @@
   --hero-pill-hover: rgba(255, 255, 255, 0.15);
   --hero-pill-fg: #E9F6F3;
   --hero-pill-ring: rgba(255, 255, 255, 0.12);
+  --giornata-visita: #3F7A72;
+  --giornata-visita-fg: #FFFFFF;
+  --giornata-fatta: #17524B;
+  --giornata-fatta-fg: #B9D6D1;
+  --giornata-promemoria: #5C4A1A;
+  --giornata-promemoria-fg: #FFE9B0;
 
   /* Errori */
   --danger: #EF8A98;
@@ -198,7 +228,7 @@
   --scroll-thumb-hover: #3DBFAE;
   --side-bd: #263935; /* bordo visibile: la sidebar è quasi del colore della pagina */
   --side-fg: rgba(228, 237, 235, 0.78);
-  --side-fg2: rgba(228, 237, 235, 0.45);
+  --side-fg2: rgba(228, 237, 235, 0.60);
   --side-act-bg: rgba(61, 191, 174, 0.14);
 
   /* Token semantici shadcn-vue */
@@ -244,7 +274,9 @@
 
 @theme inline {
   --font-sans: Figtree, system-ui, sans-serif;
-  --font-heading: Fraunces, serif;
+  --font-heading: Archivo, Figtree, system-ui, sans-serif;
+  /* Solo per il nome «Hexis»: titoli e numeri usano --font-heading. */
+  --font-marchio: Fraunces, serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -275,6 +307,16 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Titoli e numeri in evidenza: Archivo un po' largo e semigrassetto. Sta nel layer `components`, così una classe
+   di peso o spaziatura sull'elemento vince; il testo piccolo dentro un numero (unità) torna normale con `font-sans`. */
+@layer components {
+  .font-heading {
+    font-stretch: 112%;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
 }
 
 @layer base {

@@ -1460,3 +1460,18 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 
 - Andrea conferma la direzione con tutte e tre le aggiunte. Cambia due cose rispetto ai bozzetti: barra laterale staccata e header restano come oggi. Chiede campi della stessa dimensione in Nuova visita e nessun doppio scroll.
 - Scritto il [piano](../docs/superpowers/plans/2026-12-22-nuova-veste.md). Nessuna modifica al codice. Punto di ripresa in [stato](stato.md#prossimo-passo-consigliato).
+
+## [2026-12-22] handoff | Nuova veste, punto 1: difetti corretti
+
+- Corretti i difetti del giro di design in `frontend-professionisti`: doppio scroll in Nuova visita, scroll laterali, tablet e telefono, contrasti, kcal incoerenti. Elenco e difetti lasciati nel [piano](../docs/superpowers/plans/2026-12-22-nuova-veste.md#stato).
+- Vitest 726/726, vue-tsc pulito, prova nel browser da 375 a 1440 px. Nessun test nuovo, nessun commit. Prossimo: punto 2, caratteri (vedi [stato](stato.md#prossimo-passo-consigliato)).
+- Risposte di Andrea sui difetti lasciati: confronto dalle ultime due visite e «% Massa grassa» uniforme (fatti), BIA invariata per ora.
+- Pulsanti, campi e menu a 40 px sui dispositivi touch (decisione 0011), invariati con il mouse. Vitest 726/726, prova con tocco emulato a 1024, 768 e 375 px.
+- Punto 2, caratteri: Archivo per titoli e numeri senza corsivo, Fraunces solo per «Hexis» (decisione 0009); stampa del piano invariata. Vitest 726/726, vue-tsc pulito, 13 pagine nel browser da 375 a 1440 px. Prossimo: punto 3, Dashboard.
+- Punto 3, Dashboard: linea della giornata nella fascia, settimana senza riquadro, una sola «Avvia visita» piena (decisione 0011). Stampa del piano in Archivo (Andrea). Vitest 726/726, vue-tsc pulito, browser da 375 a 1440 px in quattro giornate diverse, PDF controllato. Prossimo: punto 4, Nuova visita.
+- Punto 4, Nuova visita: dati principali su una riga, sezioni senza riquadro, cursore già nella ricerca del paziente. Vitest 726/726, vue-tsc pulito, browser da 375 a 1440 px. Prossimo: punto 5.
+- Ricerca del paziente (`SelezionaPazienteCombobox`): un clic sul campo chiudeva e riapriva l'elenco, e durante una ricerca lo chiudeva (segnalato da Andrea). Corretto, vale anche per piano e agenda; provato con clic veri in Nuova visita e nel piano. Vitest 726/726.
+- Scelta del paziente (richieste di Andrea): visite di oggi in cima all'elenco in Nuova visita, frecce e Invio ovunque; una risposta di ricerca superata non sostituisce più quella nuova. Vitest 726/726, vue-tsc pulito, provato nel browser fino al salvataggio.
+- Punto 5, Scheda paziente: indicatori e curva nella fascia, piani sotto lo stesso asse, tolto il grafico del peso dalla Panoramica; indicatori riconoscibili come pulsanti e cursori distinti (Andrea). Vitest 726/726, vue-tsc pulito, browser da 375 a 1440 px, scuro a 1440. Prossimo: punto 6.
+- Test di `GiornataTimeline`, `PercorsoPaziente` e `PercorsoCurva` (24, chiesti da Andrea). Punto 6, Pazienti: colonna del tempo da 1024 px; «Tabella/Schede» resta su una riga a parte (Andrea). Vitest 750/750, vue-tsc pulito, browser da 375 a 1600 px, scuro a 1440. Prossimo: punto 7, prova finale.
+- Colonna del tempo tolta e ricerca e filtri senza card in Pazienti, Piani e Alimenti (Andrea). Punto 7, prova finale: 29 schermate a 1440, 1280, 1024, 768 e 375 px, chiaro e scuro. Corretti la Settimana che a 1024 px scorreva di 4 px di lato e i nomi dei piani tagliati nelle schede. Vitest 750/750, vue-tsc e build puliti.

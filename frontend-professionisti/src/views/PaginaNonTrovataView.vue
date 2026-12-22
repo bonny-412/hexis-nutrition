@@ -12,11 +12,11 @@ const auth = useAuthStore()
     <div class="w-full">
       <div class="mb-10 flex items-center justify-center gap-3">
         <img src="@/assets/hexis-logo.svg" alt="" class="size-11 rounded-lg bg-(--side) p-0.5" />
-        <span class="font-heading text-xl font-semibold">Hexis Nutrition</span>
+        <span class="font-marchio text-xl font-semibold">Hexis Nutrition</span>
       </div>
 
       <p class="font-heading text-7xl leading-none text-primary sm:text-8xl">404</p>
-      <h1 class="mt-4 font-heading text-3xl italic sm:text-4xl">Pagina non trovata</h1>
+      <h1 class="mt-4 font-heading text-3xl sm:text-4xl">Pagina non trovata</h1>
       <p class="mt-3 text-sm leading-relaxed text-muted-foreground">
         Controlla l’indirizzo oppure usa il link qui sotto per continuare.
       </p>

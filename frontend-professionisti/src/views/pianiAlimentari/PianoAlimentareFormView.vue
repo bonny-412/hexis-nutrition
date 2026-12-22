@@ -763,9 +763,11 @@ function kcalPasto(pasto: PastoLocale) {
   return Math.round(pasto.righe.reduce((somma, r) => somma + macroRiga(r).kcal, 0))
 }
 function kcalGiorno(giorno: GiornoSettimana) {
+  // Si arrotonda solo alla fine, come nella tessera «Energia»: sommando i pasti già arrotondati i due numeri divergevano.
   return Math.round(
     pastiLocali.value.filter((p) => p.giornoSettimana === giorno)
-      .reduce((somma, p) => somma + kcalPasto(p), 0),
+      .flatMap((p) => p.righe)
+      .reduce((somma, r) => somma + macroRiga(r).kcal, 0),
   )
 }
 
@@ -1356,14 +1358,16 @@ function stampaPdf() {
       </Button>
 
       <div v-if="!pronto">
-        <h1 class="font-heading text-3xl italic text-(--fg)">Nuovo piano alimentare</h1>
+        <h1 class="font-heading text-3xl text-(--fg)">Nuovo piano alimentare</h1>
         <p class="mb-4 mt-1 text-sm text-(--fg3)">Seleziona il paziente per cui creare il nuovo piano.</p>
         <SelezionaPazienteCombobox v-model="pazienteSelezionato" />
       </div>
 
       <template v-else>
-        <div class="flex items-start justify-between gap-4 print:hidden lg:items-end">
-          <div class="min-w-0">
+        <!-- Il titolo a schermo è un campo: questo dà un nome alla pagina per i lettori di schermo. -->
+        <h1 class="sr-only">{{ nome || 'Nuovo piano alimentare' }}</h1>
+        <div class="flex flex-col items-start justify-between gap-3 print:hidden sm:flex-row sm:gap-4 lg:items-end">
+          <div class="min-w-0 max-w-full">
             <router-link
               v-if="idPazienteVisualizzato"
               :to="`/pazienti/${idPazienteVisualizzato}`"
@@ -1381,7 +1385,7 @@ function stampaPdf() {
             </router-link>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
               <div class="flex min-w-0 max-w-full items-center gap-2">
-                <Input v-model="nome" :maxlength="LIMITI_CAMPI.nomePiano" aria-label="Nome del piano" :readonly="solaLettura" class="w-auto max-w-full field-sizing-content font-heading! text-2xl! sm:text-3xl! italic! text-(--fg)! border-0 p-0 dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent" />
+                <Input v-model="nome" :maxlength="LIMITI_CAMPI.nomePiano" aria-label="Nome del piano" :readonly="solaLettura" class="w-auto max-w-full field-sizing-content font-heading text-xl! sm:text-3xl! text-(--fg)! border-0 p-0 dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent" />
                 <Pencil v-if="!solaLettura" :size="16" class="shrink-0 text-(--fg4)" />
               </div>
               <span
@@ -1447,18 +1451,20 @@ function stampaPdf() {
           </Button>
         </div>
 
-        <!-- Su mobile resta su una riga e scorre di lato (senza barra visibile) invece di andare a capo voce per voce. -->
-        <div v-if="modalitaModificabile" class="flex w-fit max-w-full gap-2 overflow-x-auto rounded-xl border border-(--bd2) p-1 [scrollbar-width:none] print:hidden">
-          <button
+        <!-- Su mobile le tre voci si dividono la riga e vanno a capo al loro interno: nessuna resta fuori schermo. -->
+        <div v-if="modalitaModificabile" class="flex w-full gap-1 rounded-xl border border-(--bd2) p-1 print:hidden sm:w-fit sm:gap-2">
+          <Button
             v-for="opzione in (['PASTI', 'MACRO', 'ESEMPI'] as ModalitaPiano[])"
             :key="opzione"
             type="button"
-            class="shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-bold"
+            variant="ghost"
+            :aria-pressed="modalitaScelta === opzione"
+            class="h-auto min-w-0 flex-1 whitespace-normal pointer-coarse:min-h-10 rounded-lg px-2 py-2 text-xs leading-tight font-bold sm:flex-none sm:px-3 sm:text-sm"
             :class="modalitaScelta === opzione ? 'bg-(--surf) text-(--green)' : 'text-(--fg3)'"
             @click="selezionaModalita(opzione)"
           >
             {{ ETICHETTA_MODALITA[opzione] }}
-          </button>
+          </Button>
         </div>
 
         <!-- In sola lettura i fieldset disabilitano i controlli che contengono (campi, date, pulsanti).
@@ -1485,7 +1491,7 @@ function stampaPdf() {
               <span
                 data-test="obiettivo-kcal-info"
                 :title="titleObiettivoKcal"
-                class="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full bg-(--sage)/35 text-[9px] font-bold text-(--green-d)"
+                class="flex size-4 cursor-help items-center justify-center rounded-full bg-(--surf) text-[11px] font-bold text-(--green-d)"
               >i</span>
             </span>
             <span class="flex items-center gap-2">
@@ -1528,7 +1534,7 @@ function stampaPdf() {
             :data-test="`sezione-esempi-${categoria.tipo}`"
           >
             <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-              <h3 class="font-heading text-lg italic text-(--fg)">{{ categoria.etichetta }}</h3>
+              <h3 class="font-heading text-lg text-(--fg)">{{ categoria.etichetta }}</h3>
               <span class="text-xs text-(--fg3)">
                 {{ esempiPerCategoria(categoria.tipo).length === 1 ? '1 esempio' : `${esempiPerCategoria(categoria.tipo).length} esempi` }}
               </span>
@@ -1575,10 +1581,10 @@ function stampaPdf() {
                 <!-- Alimenti: nome, grammi e kcal della riga -->
                 <ul v-if="esempio.righe.length" class="divide-y divide-(--div) border-t border-(--div)">
                   <li v-for="riga in esempio.righe" :key="riga.clientId" class="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2">
-                    <span class="min-w-0 flex-1 truncate text-sm text-(--fg)">{{ nomeAlimentoLeggibile(riga.nome) }}</span>
+                    <span class="min-w-0 flex-1 wrap-break-word text-sm text-(--fg)">{{ nomeAlimentoLeggibile(riga.nome) }}</span>
                     <span class="flex shrink-0 items-center gap-1">
                       <Input
-                        type="text" inputmode="decimal" class="h-7 w-14 text-right text-xs"
+                        type="text" inputmode="decimal" class="h-(--comando-sm) w-14 text-right text-xs"
                         :readonly="solaLettura"
                         :aria-label="`Grammi di ${nomeAlimentoLeggibile(riga.nome)}`"
                         :model-value="grammiVisualizzati(riga)" @keydown="bloccaTastoNonNumerico"
@@ -1609,7 +1615,7 @@ function stampaPdf() {
                 <div v-if="!solaLettura" class="px-4 py-3" :class="{ 'border-t border-(--div)': esempio.righe.length }">
                   <button
                     type="button"
-                    class="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-(--bd2) px-3 py-1.5 text-xs font-semibold text-(--fg3) transition-colors hover:border-(--green) hover:text-(--green-d)"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-(--bd2) px-3 py-1.5 pointer-coarse:min-h-10 text-xs font-semibold text-(--fg3) transition-colors hover:border-(--green) hover:text-(--green-d)"
                     @click="apriAggiungiAlimentoEsempio(esempio.clientId)"
                   >
                     <Plus :size="14" />
@@ -1667,7 +1673,7 @@ function stampaPdf() {
 
         </fieldset>
 
-      <div v-if="modalitaAttiva === 'MACRO'" class="flex flex-col gap-4 sm:grid sm:grid-cols-[200px_1fr] sm:items-start">
+      <div v-if="modalitaAttiva === 'MACRO'" class="flex flex-col gap-4 sm:grid sm:grid-cols-[200px_minmax(0,1fr)] sm:items-start">
         <!-- Dropdown Mobile -->
         <NativeSelect v-model="giornoSelezionato" class="w-full sm:hidden">
           <NativeSelectOption v-for="giorno in GIORNI" :key="giorno.chiave" :value="giorno.chiave">
@@ -1688,7 +1694,7 @@ function stampaPdf() {
             @click="giornoSelezionato = giorno.chiave"
           >
             <span class="text-sm">{{ giorno.etichetta }}</span>
-            <span class="text-xs font-normal opacity-75">{{ kcalTargetGiorno(giorno.chiave) || '—' }}</span>
+            <span class="text-xs font-normal">{{ kcalTargetGiorno(giorno.chiave) || '—' }}</span>
           </button>
         </div>
 
@@ -1789,7 +1795,7 @@ function stampaPdf() {
         </fieldset>
       </div>
 
-      <div v-if="modalitaAttiva === 'PASTI'" class="flex flex-col gap-4 sm:grid sm:grid-cols-[180px_1fr] sm:items-start">
+      <div v-if="modalitaAttiva === 'PASTI'" class="flex flex-col gap-4 sm:grid sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start">
         <NativeSelect v-model="giornoSelezionato" class="sm:hidden">
           <NativeSelectOption v-for="giorno in GIORNI" :key="giorno.chiave" :value="giorno.chiave">
             {{ giorno.etichetta }}{{ kcalGiorno(giorno.chiave) ? `, ${kcalGiorno(giorno.chiave)} kcal` : '' }}
@@ -1808,14 +1814,14 @@ function stampaPdf() {
             @click="giornoSelezionato = giorno.chiave"
           >
             <span class="text-sm">{{ giorno.etichetta }}</span>
-            <span class="text-xs font-normal opacity-75">{{ kcalGiorno(giorno.chiave) || '—' }}</span>
+            <span class="text-xs font-normal">{{ kcalGiorno(giorno.chiave) || '—' }}</span>
           </button>
         </div>
 
         <fieldset :disabled="solaLettura" class="contents" :class="classiSolaLettura">
         <div class="flex flex-col gap-3">
           <!-- Sempre visibili mentre si scorre tra i pasti: è il riscontro che serve mentre si compone il giorno. -->
-          <div class="sticky top-0 z-10 -mx-1 -mt-1 grid grid-cols-2 gap-2 bg-(--bg) px-1 pb-1 pt-1 sm:grid-cols-4 print:static" data-test="macro-card-giorno">
+          <div class="sticky top-0 z-10 -mx-1 -mt-1 grid grid-cols-2 gap-2 bg-(--bg) px-1 pb-1 pt-1 sm:grid-cols-[1.5fr_1fr_1fr_1fr] lg:grid-cols-4 print:static" data-test="macro-card-giorno">
             <div
               v-for="m in macroCardsGiorno" :key="m.label"
               class="rounded-xl border p-3"
@@ -1841,7 +1847,7 @@ function stampaPdf() {
           <div
             v-for="pasto in pastiDelGiorno" :key="pasto.clientId"
             data-test="card-pasto"
-            class="overflow-hidden rounded-2xl border border-(--bd) bg-(--surf)"
+            class="@container overflow-hidden rounded-2xl border border-(--bd) bg-(--surf)"
           >
             <!-- Header pasto con angoli superiori protetti e bordo inferiore -->
             <div class="flex items-center justify-between gap-3 border-b border-(--div) bg-(--soft) px-4 py-3">
@@ -1886,14 +1892,15 @@ function stampaPdf() {
               </div>
             </div>
 
-            <!-- Mobile: righe compatte invece della tabella, che scorreva di lato lasciando fuori la X. -->
-            <ul v-if="pasto.righe.length" data-test="righe-pasto-mobile" class="divide-y divide-(--div) md:hidden">
+            <!-- Card stretta (telefono, tablet): righe compatte invece della tabella, che scorreva di lato lasciando fuori la X.
+                 Conta la larghezza della card e non dello schermo: a parità di schermo la barra laterale la cambia. -->
+            <ul v-if="pasto.righe.length" data-test="righe-pasto-mobile" class="divide-y divide-(--div) @min-[44rem]:hidden">
               <li v-for="riga in pasto.righe" :key="riga.clientId" class="px-4 py-2.5">
                 <div class="flex items-center gap-2">
-                  <span class="min-w-0 flex-1 truncate text-sm font-semibold text-(--fg)">{{ nomeAlimentoLeggibile(riga.nome) }}</span>
+                  <span class="min-w-0 flex-1 wrap-break-word text-sm font-semibold text-(--fg)">{{ nomeAlimentoLeggibile(riga.nome) }}</span>
                   <span class="flex shrink-0 items-center gap-1">
                     <Input
-                      type="text" inputmode="decimal" class="h-7 w-14 text-right text-xs"
+                      type="text" inputmode="decimal" class="h-(--comando-sm) w-14 text-right text-xs"
                       :readonly="solaLettura"
                       :aria-label="`Grammi di ${nomeAlimentoLeggibile(riga.nome)}`"
                       :model-value="grammiVisualizzati(riga)" @keydown="bloccaTastoNonNumerico"
@@ -1924,6 +1931,10 @@ function stampaPdf() {
                   <span>Prot. {{ Math.round(macroRiga(riga).proteine) }} g</span>
                   <span>Carb. {{ Math.round(macroRiga(riga).carboidrati) }} g</span>
                   <span>Grassi {{ Math.round(macroRiga(riga).grassi) }} g</span>
+                  <span>Zucc. {{ Math.round(macroRiga(riga).zuccheri) }} g</span>
+                  <span>Fibra {{ Math.round(macroRiga(riga).fibre) }} g</span>
+                  <span>Ferro {{ Math.round(macroRiga(riga).ferro) }} mg</span>
+                  <span>Calcio {{ Math.round(macroRiga(riga).calcio) }} mg</span>
                 </div>
                 <p
                   v-if="erroriGrammi[riga.clientId]" :id="`errore-grammi-mobile-${riga.clientId}`"
@@ -1932,9 +1943,9 @@ function stampaPdf() {
               </li>
             </ul>
 
-            <!-- Tabella Alimenti (da 768 px) -->
-            <div v-if="pasto.righe.length" class="hidden overflow-x-auto md:block">
-              <table class="w-full min-w-185">
+            <!-- Tabella Alimenti (card da 704 px in su) -->
+            <div v-if="pasto.righe.length" class="hidden @min-[44rem]:block">
+              <table class="w-full">
                 <thead>
                   <tr class="border-b border-(--div)/50 bg-(--surf)/50">
                     <th class="px-4 pb-1.5 pt-2 text-left text-xs font-medium text-(--fg3)">Alimento</th>
@@ -1955,7 +1966,7 @@ function stampaPdf() {
                     <td class="p-2 pl-4 text-xs font-semibold text-(--fg)">{{ nomeAlimentoLeggibile(riga.nome) }}</td>
                     <td class="p-2 text-right">
                       <Input
-                        type="text" inputmode="decimal" class="h-7 w-16 text-right text-xs"
+                        type="text" inputmode="decimal" class="h-(--comando-sm) w-16 text-right text-xs"
                         :aria-label="`Grammi di ${nomeAlimentoLeggibile(riga.nome)}`"
                         :model-value="grammiVisualizzati(riga)" @keydown="bloccaTastoNonNumerico"
                         :aria-invalid="!!erroriGrammi[riga.clientId]"
@@ -1975,7 +1986,7 @@ function stampaPdf() {
                     <td class="p-2 text-right text-xs text-(--fg2)">{{ Math.round(macroRiga(riga).fibre) }}</td>
                     <td class="p-2 text-right text-xs text-(--fg2)">{{ Math.round(macroRiga(riga).ferro) }}</td>
                     <td class="p-2 pr-4 text-right text-xs text-(--fg2)">{{ Math.round(macroRiga(riga).calcio) }}</td>
-                    <td class="p-2 text-center">
+                    <td class="whitespace-nowrap p-2 text-center pointer-coarse:px-1">
                       <Button
                         v-if="!solaLettura" variant="ghost" size="icon-sm"
                         data-test="sostituisci-alimento"
@@ -1998,7 +2009,7 @@ function stampaPdf() {
               <button
                 data-test="apri-aggiungi-alimento"
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-(--bd2) px-3 py-1.5 text-xs font-semibold text-(--fg3) transition-colors hover:border-(--green) hover:text-(--green-d)"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-(--bd2) px-3 py-1.5 pointer-coarse:min-h-10 text-xs font-semibold text-(--fg3) transition-colors hover:border-(--green) hover:text-(--green-d)"
                 @click="apriAggiungiAlimento(pasto.clientId)"
               >
                 <Plus :size="14" />

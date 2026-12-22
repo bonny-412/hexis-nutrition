@@ -68,7 +68,7 @@ async function onInvita(p: Paziente) {
 <template>
   <section class="rounded-2xl border border-(--bd) bg-(--surf)" data-test="dashboard-da-fare">
     <header class="px-5 pt-4 pb-1">
-      <h2 class="font-heading text-lg italic text-(--fg)">Da fare</h2>
+      <h2 class="font-heading text-lg text-(--fg)">Da fare</h2>
     </header>
 
     <p v-if="tuttoFallito" class="px-5 pb-5 text-sm text-(--fg3)">Non è stato possibile caricare le attività.</p>
@@ -87,7 +87,7 @@ async function onInvita(p: Paziente) {
           v-for="{ id, nome, gruppo } in categorie"
           :key="id"
           :value="id"
-          class="tab-attivita flex grow shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-2 text-xs font-semibold text-(--fg3) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--green-d)"
+          class="tab-attivita flex grow shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-2 pointer-coarse:min-h-10 text-xs font-semibold text-(--fg3) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--green-d)"
         >
           {{ nome }}
           <span v-if="gruppo.voci !== null" class="conteggio shrink-0 rounded-full bg-(--surf) px-1.5 tabular-nums">{{ gruppo.totale }}</span>

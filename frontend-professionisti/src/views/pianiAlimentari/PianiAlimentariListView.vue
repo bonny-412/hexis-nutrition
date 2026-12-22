@@ -263,7 +263,7 @@ const conteggioTesto = computed(() => {
   <AppShell>
     <div class="mb-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 class="font-heading text-3xl italic text-(--fg)">Piani alimentari</h1>
+        <h1 class="font-heading text-3xl text-(--fg)">Piani alimentari</h1>
         <p class="mt-1 text-sm text-(--fg3)">Bozze, piani attivi e conclusi di tutti i pazienti.</p>
       </div>
       <Button as-child>
@@ -271,9 +271,9 @@ const conteggioTesto = computed(() => {
       </Button>
     </div>
 
-    <section class="mb-3.5 rounded-2xl border border-(--bd) bg-(--surf) p-3.5">
+    <section class="mb-3.5">
       <div class="flex flex-wrap items-center gap-2.5">
-        <Input v-model="ricercaInput" type="search" autocomplete="off" aria-label="Cerca paziente o piano" placeholder="Cerca paziente o piano…" class="min-w-40 flex-1 sm:min-w-70" />
+        <Input v-model="ricercaInput" type="search" autocomplete="off" aria-label="Cerca paziente o piano" placeholder="Cerca paziente o piano…" class="min-w-40 flex-1 sm:min-w-70 bg-(--surf) dark:bg-(--surf)" />
         <PulsanteFiltri v-model:aperto="filtriAvanzatiAperti" :attivi="filtriAvanzatiAttivi" />
         <div class="flex flex-wrap gap-1.5">
           <Button
@@ -286,7 +286,7 @@ const conteggioTesto = computed(() => {
         </div>
       </div>
 
-      <div v-if="filtriAvanzatiAperti" class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-2.5">
+      <div v-if="filtriAvanzatiAperti" class="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-2.5 rounded-xl border border-(--bd) bg-(--surf) p-3.5">
         <div class="flex flex-col gap-1.5">
           <Label class="text-xs font-medium text-(--fg3)">Data inizio da</Label>
           <DatePicker id="data-inizio-da" :model-value="dataInizioDa" :max="dataInizioA" @update:model-value="(v) => cambiaData('dataInizioDa', v)" />
@@ -328,7 +328,7 @@ const conteggioTesto = computed(() => {
         <!-- Schede: sempre su mobile, su desktop se scelte con l'interruttore. -->
         <ul
           data-test="schede-piani"
-          class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+          class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
           :class="[classiSchede(), { 'pointer-events-none opacity-60': aggiornamentoInCorso }]"
         >
           <li
@@ -344,7 +344,7 @@ const conteggioTesto = computed(() => {
                 <!-- Il link copre tutta la scheda; il menu azioni sta sopra (z-10) e resta cliccabile. -->
                 <router-link
                   :to="`/piani-alimentari/${riga.id}`"
-                  class="block truncate font-semibold text-(--fg) after:absolute after:inset-0 after:rounded-xl hover:text-(--green)"
+                  class="block font-semibold break-words text-(--fg) after:absolute after:inset-0 after:rounded-xl hover:text-(--green)"
                 >
                   {{ riga.nome }}
                 </router-link>
@@ -382,6 +382,7 @@ const conteggioTesto = computed(() => {
         </ul>
 
         <div class="overflow-x-auto xl:overflow-x-visible" :class="[classiTabella(), { 'pointer-events-none opacity-60': aggiornamentoInCorso }]">
+          <!-- Sotto xl nomi e piani vanno a capo e, sotto lg, le iniziali lasciano il posto: le azioni restano nello schermo. -->
           <Table>
             <TableHeader>
               <TableRow>
@@ -412,20 +413,20 @@ const conteggioTesto = computed(() => {
             <TableBody>
               <TableRow v-for="riga in paginaDati.contenuto" :key="riga.id" class="hover:bg-(--soft)">
                 <!-- Da xl la tabella non scorre di lato: paziente e piano si dividono lo spazio che resta e i nomi lunghi si troncano. -->
-                <TableCell class="xl:w-1/2 xl:max-w-0">
+                <TableCell class="max-xl:whitespace-normal xl:w-1/2 xl:max-w-0">
                   <div class="flex items-center gap-2.5">
-                    <span class="flex h-9 w-9 flex-none items-center justify-center rounded-full text-[13px] font-semibold" :class="CLASSI_STATO[riga.stato]">
+                    <span class="hidden h-9 w-9 shrink-0 items-center lg:flex justify-center rounded-full text-[13px] font-semibold" :class="CLASSI_STATO[riga.stato]">
                       {{ inizialiPaziente(riga.pazienteNome ?? '', riga.pazienteCognome ?? '') || '—' }}
                     </span>
                     <!-- Nome ed email come nella lista pazienti. -->
                     <div class="min-w-0">
-                      <div class="truncate font-semibold text-(--fg)" :title="riga.pazienteNomeCompleto ?? undefined">{{ riga.pazienteNomeCompleto }}</div>
-                      <div v-if="riga.pazienteEmail" class="truncate text-xs text-(--fg3)" :title="riga.pazienteEmail">{{ riga.pazienteEmail }}</div>
+                      <div class="truncate font-semibold text-(--fg) max-xl:whitespace-normal" :title="riga.pazienteNomeCompleto ?? undefined">{{ riga.pazienteNomeCompleto }}</div>
+                      <div v-if="riga.pazienteEmail" class="truncate text-xs text-(--fg3) max-lg:max-w-32 lg:max-xl:max-w-44" :title="riga.pazienteEmail">{{ riga.pazienteEmail }}</div>
                     </div>
                   </div>
                 </TableCell>
-                <TableCell class="xl:w-1/2 xl:max-w-0">
-                  <div class="truncate font-semibold text-(--fg)" :title="riga.nome">{{ riga.nome }}</div>
+                <TableCell class="max-xl:whitespace-normal xl:w-1/2 xl:max-w-0">
+                  <div class="truncate font-semibold text-(--fg) max-xl:whitespace-normal" :title="riga.nome">{{ riga.nome }}</div>
                   <div class="text-xs text-(--fg3)">{{ ETICHETTE_MODALITA[riga.modalita] }}</div>
                 </TableCell>
                 <TableCell><Badge :class="CLASSI_STATO[riga.stato]">{{ ETICHETTE_STATO[riga.stato] }}</Badge></TableCell>

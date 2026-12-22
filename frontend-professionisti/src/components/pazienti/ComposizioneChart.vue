@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
+import { useElementSize } from '@vueuse/core'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { ChartContainer, type ChartConfig } from '@/components/ui/chart'
 import { CurveType } from '@unovis/ts'
 import { VisAxis, VisLine, VisScatter, VisXYContainer } from '@unovis/vue'
-import { MAX_PUNTI_GRAFICO, diradaTick, suAnniDiversi, type Andamento } from '@/utils/andamento'
+import { MAX_PUNTI_GRAFICO, diradaTick, distanzaMinimaTick, suAnniDiversi, type Andamento } from '@/utils/andamento'
 import { formattaDataBreve, isoATimestamp } from '@/utils/data'
 import { formattaNumero } from '@/utils/visita'
 
@@ -49,8 +50,9 @@ const righe = computed<RigaGrafico[]>(() => {
 
 /** Un tick per visita disegnata, diradato ed etichettato come in `AndamentoChart`. */
 const tuttiTimestamp = computed<number[]>(() => righe.value.map((r) => r.timestamp))
-const tickDate = computed<number[]>(() => diradaTick(tuttiTimestamp.value))
 const conAnno = computed(() => suAnniDiversi(tuttiTimestamp.value))
+const { width: larghezza } = useElementSize(useTemplateRef<HTMLElement>('grafico'))
+const tickDate = computed<number[]>(() => diradaTick(tuttiTimestamp.value, distanzaMinimaTick(larghezza.value, conAnno.value)))
 function formattaTickData(tick: number | Date): string {
   return formattaDataBreve(tick instanceof Date ? tick.getTime() : tick, conAnno.value)
 }
@@ -96,6 +98,7 @@ const chartConfig: ChartConfig = {
         </div>
 
         <ChartContainer
+          ref="grafico"
           :config="chartConfig"
           class="mt-4 h-40 aspect-auto [--vis-scatter-point-label-text-font-size:11px] [--vis-scatter-point-label-text-font-weight:600]"
         >

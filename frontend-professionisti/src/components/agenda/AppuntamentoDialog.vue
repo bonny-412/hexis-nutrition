@@ -477,7 +477,7 @@ const titoloSovrapposizione = computed(() => {
   <Dialog :open="aperto" @update:open="onDialogOpen">
     <DialogContent class="sm:max-w-lg" data-test="appuntamento-dialog" @open-auto-focus="onOpenAutoFocus">
       <DialogHeader>
-        <DialogTitle :tabindex="ePromemoria ? -1 : undefined" class="font-heading text-xl italic outline-none" data-test="appuntamento-titolo">{{ titolo }}</DialogTitle>
+        <DialogTitle :tabindex="ePromemoria ? -1 : undefined" class="font-heading text-xl outline-none" data-test="appuntamento-titolo">{{ titolo }}</DialogTitle>
         <DialogDescription class="sr-only">Compila i campi e salva per aggiornare l'agenda.</DialogDescription>
       </DialogHeader>
 

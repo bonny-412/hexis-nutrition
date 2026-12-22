@@ -32,7 +32,7 @@ withDefaults(
       <component :is="icona" :size="compatto ? 20 : 40" :stroke-width="1.5" />
     </span>
     <div>
-      <component :is="livello" class="font-heading italic text-(--fg)" :class="compatto ? 'text-base' : 'text-lg'">{{ titolo }}</component>
+      <component :is="livello" class="font-heading text-(--fg)" :class="compatto ? 'text-base' : 'text-lg'">{{ titolo }}</component>
       <p v-if="testo" class="mx-auto mt-1 max-w-sm text-sm text-(--fg3)">{{ testo }}</p>
     </div>
     <div v-if="$slots.default" class="mt-1 flex flex-wrap items-center justify-center gap-2">

@@ -144,7 +144,7 @@ function nonChiudereSulCampo(evento: Event & { detail?: { originalEvent?: Event 
 }
 
 const classiVoce =
-  'flex h-8 w-full items-center justify-center rounded-md text-sm transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40'
+  'flex h-(--comando) w-full items-center justify-center rounded-md text-sm transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40'
 const classiVoceSelezionata = 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground'
 </script>
 

@@ -56,7 +56,7 @@ const pliche = computed(() => {
     :class="annidata ? 'rounded-xl bg-(--soft) p-4' : plicometria ? 'rounded-2xl border border-(--bd) bg-(--surf) p-5' : 'rounded-2xl border border-dashed border-(--bd2) px-5 py-3.5'"
     data-test="card-plicometria">
     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <h3 class="font-heading text-base italic text-(--fg)">Plicometria</h3>
+      <h3 class="font-heading text-base text-(--fg)">Plicometria</h3>
       <p v-if="didascalia && plicometria" class="text-xs text-(--fg3)">{{ didascalia }}</p>
     </div>
 

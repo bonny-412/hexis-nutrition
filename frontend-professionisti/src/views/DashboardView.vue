@@ -13,6 +13,7 @@ import { Plus, ChevronDown, UserPlus, ClipboardPlus, CalendarPlus, CalendarDays,
 import StatoVuoto from '@/components/StatoVuoto.vue'
 import DaFareCard, { type GruppoDaFare } from '@/components/dashboard/DaFareCard.vue'
 import ProteggiAccessoAvviso from '@/components/dashboard/ProteggiAccessoAvviso.vue'
+import GiornataTimeline from '@/components/dashboard/GiornataTimeline.vue'
 import SettimanaStrip from '@/components/dashboard/SettimanaStrip.vue'
 import PazientiDaRichiamareCard from '@/components/dashboard/PazientiDaRichiamareCard.vue'
 import { ETICHETTE_OBIETTIVO } from '@/utils/visita'
@@ -80,6 +81,9 @@ const gruppiAgenda = computed(() => {
   }
   return gruppi
 })
+
+/** La prima visita di oggi ancora da fare: solo la sua «Avvia visita» è piena, le altre hanno il bordo. */
+const primaDaAvviare = computed(() => prossimeVisite.value?.find((v) => v.data === oggi.value && v.pazienteId)?.id)
 
 /** Visite della settimana corrente, le stesse contate nella striscia. */
 const visiteSettimana = computed(() => {
@@ -224,12 +228,16 @@ watch(oggi, caricaTutto)
     >
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="min-w-60 flex-1">
-          <h1 class="font-heading text-3xl italic">Ciao, {{ auth.professionista?.nome }}</h1>
-          <p class="mt-1 text-sm text-(--on-hero-2)">{{ dataOggi }}</p>
-          <p v-if="riepilogo" class="mt-3 text-[15px] font-medium" data-test="dashboard-riepilogo">{{ riepilogo.frase }}</p>
-          <p v-if="riepilogo?.prossima" class="mt-0.5 text-sm text-(--on-hero-2)" data-test="dashboard-prossima">
-            Prossima visita alle {{ riepilogo.prossima.oraInizio }} · {{ nomePaziente(riepilogo.prossima) }}
-          </p>
+          <div class="flex flex-wrap items-baseline gap-x-3">
+            <h1 class="font-heading text-3xl">Ciao, {{ auth.professionista?.nome }}</h1>
+            <p class="text-sm text-(--on-hero-2)">{{ dataOggi }}</p>
+          </div>
+          <div v-if="riepilogo" class="mt-1.5 flex flex-wrap items-baseline gap-x-3">
+            <p class="text-[15px] font-semibold" data-test="dashboard-riepilogo">{{ riepilogo.frase }}</p>
+            <p v-if="riepilogo.prossima" class="text-sm text-(--on-hero-2)" data-test="dashboard-prossima">
+              Prossima visita alle {{ riepilogo.prossima.oraInizio }}, {{ nomePaziente(riepilogo.prossima) }}
+            </p>
+          </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -277,6 +285,8 @@ watch(oggi, caricaTutto)
           </DropdownMenu>
         </div>
       </div>
+
+      <GiornataTimeline v-if="agendaSettimana" :appuntamenti="agendaSettimana" :momento="momento" />
     </section>
 
     <ProteggiAccessoAvviso class="mt-4" />
@@ -284,12 +294,12 @@ watch(oggi, caricaTutto)
     <!-- La settimana a colpo d'occhio, subito sotto il saluto: ogni giorno apre l'agenda su quella data. -->
     <SettimanaStrip class="mt-4" :oggi="oggi" :appuntamenti="agendaSettimana" :errore="erroreAgenda" />
 
-    <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+    <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
       <div class="min-w-0 space-y-4">
         <!-- Protagonista della pagina: l'unico riquadro con elevazione. -->
         <section class="overflow-clip rounded-2xl border border-(--bd) bg-(--surf) shadow-(--elev)" data-test="dashboard-prossime-visite">
           <header class="flex items-baseline justify-between gap-3 px-5 pt-4 pb-3">
-            <h2 class="font-heading text-lg italic text-(--fg)">Prossimi impegni</h2>
+            <h2 class="font-heading text-lg text-(--fg)">Prossimi impegni</h2>
             <Button as-child variant="ghost-primary" size="sm" class="group font-semibold">
               <router-link to="/agenda">Vedi l'agenda <ChevronRight aria-hidden="true" class="transition-transform duration-150 motion-safe:group-hover:translate-x-0.5" /></router-link>
             </Button>
@@ -339,7 +349,7 @@ watch(oggi, caricaTutto)
                           :class="pianoPaziente(v.pazienteId)!.classi"
                           data-test="dashboard-visita-piano"
                         >{{ pianoPaziente(v.pazienteId)!.testo }}</span>
-                        <span v-if="v.testo" class="truncate">{{ v.testo }}</span>
+                        <span v-if="v.testo" class="min-w-0 wrap-break-word">{{ v.testo }}</span>
                       </p>
                     </div>
                     <span v-if="v.tipo === 'VIDEOCONSULTO'" class="inline-flex shrink-0 items-center gap-1 text-xs text-(--fg3)">
@@ -349,7 +359,7 @@ watch(oggi, caricaTutto)
                     <ChevronRight :size="16" aria-hidden="true" class="shrink-0 text-(--fg4) transition-transform duration-150 motion-safe:group-hover:translate-x-0.5" :class="v.tipo !== 'PROMEMORIA' && v.data === oggi && v.pazienteId ? 'max-sm:hidden' : ''" />
                   </router-link>
                   <!-- Le visite di oggi si avviano da qui: stesso flusso di "Avvia visita" in agenda (l'appuntamento si conclude al salvataggio). -->
-                  <Button v-if="v.tipo !== 'PROMEMORIA' && v.data === oggi && v.pazienteId" as-child size="sm" class="mr-5 shrink-0">
+                  <Button v-if="v.tipo !== 'PROMEMORIA' && v.data === oggi && v.pazienteId" as-child :variant="v.id === primaDaAvviare ? 'default' : 'neutral'" size="sm" class="mr-5 shrink-0">
                     <router-link :to="`/pazienti/${v.pazienteId}/visite/nuova?appuntamentoId=${v.id}`" data-test="dashboard-avvia-visita">
                       <Play :size="14" /> Avvia visita
                     </router-link>

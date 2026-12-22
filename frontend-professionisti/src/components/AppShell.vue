@@ -1,12 +1,21 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useSessionStorage } from '@vueuse/core'
+import { computed, ref } from 'vue'
+import { StorageSerializers, useMediaQuery, useSessionStorage } from '@vueuse/core'
 import AppSidebar from './AppSidebar.vue'
 import AppHeader from './AppHeader.vue'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 
 const sidebarAperta = ref(false)
-const sidebarCompressa = useSessionStorage('hexis-sidebar-compressa', false, { flush: 'sync' })
+// Finché non si sceglie, la barra è compressa tra 1024 e 1279 px (larga toglierebbe un quarto della pagina); poi vale la scelta.
+const sceltaCompressa = useSessionStorage<boolean | null>('hexis-sidebar-compressa', null, {
+  flush: 'sync',
+  serializer: StorageSerializers.boolean,
+})
+const schermoStretto = useMediaQuery('(max-width: 1279.98px)')
+const sidebarCompressa = computed({
+  get: () => sceltaCompressa.value ?? schermoStretto.value,
+  set: (valore: boolean) => { sceltaCompressa.value = valore },
+})
 </script>
 
 <template>

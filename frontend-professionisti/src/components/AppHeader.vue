@@ -43,7 +43,7 @@ onUnmounted(() => notifiche.fermaPolling())
       class="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--green) lg:hidden"
     >
       <img src="@/assets/hexis-logo.svg" alt="" class="h-9 w-9" />
-      <span class="font-heading text-xl font-semibold text-(--fg)">Hexis</span>
+      <span class="font-marchio text-xl font-semibold text-(--fg)">Hexis</span>
     </router-link>
 
     <div class="flex items-center gap-2.5">

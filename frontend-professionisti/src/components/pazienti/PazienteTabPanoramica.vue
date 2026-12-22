@@ -50,8 +50,8 @@ const misureMancanti = computed(() => {
         Non è stato possibile caricare lo storico delle visite.
       </div>
 
-      <div v-else-if="visiteInCaricamento" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <div v-for="n in 3" :key="n" data-test="andamento-chart-skeleton" class="h-48 animate-pulse rounded-xl bg-(--hover)" />
+      <div v-else-if="visiteInCaricamento" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div v-for="n in 2" :key="n" data-test="andamento-chart-skeleton" class="h-48 animate-pulse rounded-xl bg-(--hover)" />
       </div>
 
       <div v-else-if="visite.length === 0" class="rounded-2xl border border-(--bd) bg-(--surf)">
@@ -79,9 +79,8 @@ const misureMancanti = computed(() => {
         >
           I grafici dell'andamento compaiono dalla seconda visita.
         </p>
-        <div v-if="visite.length > 1" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <AndamentoChart titolo="Peso" unita="kg" :andamento="andamento.peso" colore="var(--chart-1)" :decimali="2" />
-          <!-- Peso e BMI sono grafici a una serie affiancati: stesso petrolio, il titolo basta a distinguerli. -->
+        <div v-if="visite.length > 1" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <!-- Il peso è nella fascia in alto (PercorsoPaziente), con i piani sullo stesso asse. -->
           <AndamentoChart titolo="BMI" unita="" :andamento="andamento.bmi" colore="var(--chart-1)" />
 
           <ComposizioneChart :grasso="andamento.percentualeGrassoCorporeo" :magra="andamento.massaMagra" />

@@ -43,7 +43,7 @@ async function onSubmit() {
           <MailCheck :size="24" />
         </span>
         <div>
-          <h1 class="font-heading text-3xl italic text-(--fg)">Controlla la posta</h1>
+          <h1 class="font-heading text-3xl text-(--fg)">Controlla la posta</h1>
           <p class="mt-2 text-sm text-(--fg3)">
             Se l'indirizzo esiste, riceverai un'email con le istruzioni per reimpostare la password.
           </p>
@@ -53,7 +53,7 @@ async function onSubmit() {
 
     <template v-else>
       <div class="mb-8">
-        <h1 class="font-heading text-3xl italic text-(--fg)">Password dimenticata</h1>
+        <h1 class="font-heading text-3xl text-(--fg)">Password dimenticata</h1>
         <p class="mt-2 text-sm text-(--fg3)">Inserisci l'email dello studio: ti mandiamo un link per sceglierne una nuova.</p>
       </div>
 

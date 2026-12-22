@@ -84,7 +84,7 @@ const testi = computed(() => [
   <aside class="rounded-2xl border border-(--bd) bg-(--surf) p-5" data-test="card-profilo">
     <div class="mb-5 flex items-start justify-between gap-3">
       <div>
-        <h3 class="font-heading text-lg italic text-(--fg)">Profilo</h3>
+        <h3 class="font-heading text-lg text-(--fg)">Profilo</h3>
         <p class="text-xs text-(--fg3)">Dati anagrafici e contatti</p>
       </div>
       <Button
@@ -144,7 +144,7 @@ const testi = computed(() => [
             type="button"
             variant="link"
             size="xs"
-            class="h-auto px-0"
+            class="h-auto px-0 pointer-coarse:min-h-10"
             @click="emit('modifica')"
           >
             <Plus /> Aggiungi

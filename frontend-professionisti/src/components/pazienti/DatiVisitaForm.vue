@@ -285,11 +285,12 @@ defineExpose({
 </script>
 
 <template>
-  <div>
-    <h2 class="font-heading text-xl italic text-(--fg)">Dati della visita</h2>
+  <!-- Le colonne seguono la larghezza della scheda, non della finestra: accanto può esserci il riepilogo. -->
+  <div class="@container">
+    <h2 class="font-heading text-xl text-(--fg)">Dati della visita</h2>
 
-    <div class="mt-5 grid gap-5 sm:grid-cols-2">
-      <div class="flex flex-col gap-1.5">
+    <div class="mt-5 grid grid-cols-2 items-start gap-5 @min-[32rem]:grid-cols-6 @min-[52rem]:grid-cols-[1.5fr_1.3fr_0.9fr_0.9fr_1.2fr]">
+      <div class="col-span-2 flex min-w-0 flex-col gap-1.5 @min-[32rem]:col-span-3 @min-[52rem]:col-span-1">
         <Label for="obiettivo" class="text-[13px] font-medium text-(--fg2)">Obiettivo</Label>
         <Select :model-value="obiettivo" @update:model-value="onObiettivoChange">
           <SelectTrigger id="obiettivo" class="w-full">
@@ -309,32 +310,32 @@ defineExpose({
         </Select>
       </div>
 
-      <div class="flex flex-col gap-1.5">
+      <div class="col-span-2 flex min-w-0 flex-col gap-1.5 @min-[32rem]:col-span-3 @min-[52rem]:col-span-1">
         <Label for="data-visita" class="text-[13px] font-medium text-(--fg2)">Data visita</Label>
         <DatePicker id="data-visita" v-model="dataVisita" />
       </div>
 
-      <div class="flex flex-col gap-1.5">
+      <div class="flex min-w-0 flex-col gap-1.5 @min-[32rem]:col-span-2 @min-[52rem]:col-span-1">
         <Label for="altezza" class="text-[13px] font-medium text-(--fg2)">Altezza (cm)*</Label>
         <Input id="altezza" :model-value="altezzaCm" @update:model-value="onAltezzaInput" type="text" inputmode="numeric" :aria-invalid="!!errori.altezzaCm" :aria-describedby="errori.altezzaCm ? 'visita-errore-altezzaCm' : undefined" placeholder="Es. 178" />
         <p id="visita-errore-altezzaCm" v-if="errori.altezzaCm" class="text-xs font-medium text-(--danger)">{{ errori.altezzaCm }}</p>
       </div>
 
-      <div class="flex flex-col gap-1.5">
+      <div class="flex min-w-0 flex-col gap-1.5 @min-[32rem]:col-span-2 @min-[52rem]:col-span-1">
         <Label for="peso" class="text-[13px] font-medium text-(--fg2)">Peso (kg)*</Label>
         <Input id="peso" :model-value="pesoKg" @update:model-value="onPesoInput" type="text" inputmode="decimal" :aria-invalid="!!errori.pesoKg" :aria-describedby="errori.pesoKg ? 'visita-errore-pesoKg' : undefined" placeholder="Es. 78,50" />
         <p id="visita-errore-pesoKg" v-if="errori.pesoKg" class="text-xs font-medium text-(--danger)">{{ errori.pesoKg }}</p>
       </div>
-    </div>
 
-    <!-- Valore calcolato, non un campo: niente input disabilitato con il placeholder troncato. -->
-    <div class="mt-5 flex flex-col gap-1.5">
-      <span id="bmi-etichetta" class="text-[13px] font-medium text-(--fg2)">BMI</span>
-      <div class="flex items-baseline gap-2.5" aria-labelledby="bmi-etichetta" data-test="bmi-calcolato">
-        <span class="font-heading text-2xl tabular-nums text-(--fg)">{{ bmi !== null ? formattaNumero(bmi, 1) : '—' }}</span>
-        <span class="text-xs text-(--fg3)">
-          {{ bmi !== null ? 'calcolato da altezza e peso' : 'si calcola inserendo altezza e peso' }}
-        </span>
+      <!-- Valore calcolato, non un campo: niente input disabilitato. Alto come i campi, così sta sulla loro riga. -->
+      <div class="col-span-2 flex min-w-0 flex-col gap-1.5 @min-[52rem]:col-span-1">
+        <span id="bmi-etichetta" class="text-[13px] font-medium text-(--fg2)">BMI</span>
+        <div class="flex min-h-(--comando) items-center gap-2.5" aria-labelledby="bmi-etichetta" data-test="bmi-calcolato">
+          <span class="font-heading text-2xl leading-none tabular-nums text-(--fg)">{{ bmi !== null ? formattaNumero(bmi, 1) : '—' }}</span>
+          <span class="text-xs leading-tight text-(--fg3)">
+            {{ bmi !== null ? 'calcolato da altezza e peso' : 'si calcola inserendo altezza e peso' }}
+          </span>
+        </div>
       </div>
     </div>
 
@@ -344,11 +345,11 @@ defineExpose({
       <ContatoreCaratteri :valore="note" :max="LIMITI_CAMPI.noteVisita" sempre />
     </div>
 
-    <BiaCaricamento class="mt-6" />
+    <BiaCaricamento class="mt-5" />
 
-    <Accordion v-model="accordionPlicometriaAperto" type="single" collapsible class="mt-6">
-      <AccordionItem value="plicometria" class="overflow-hidden rounded-xl border border-(--bd)">
-        <AccordionTrigger class="group px-4 py-3.5 hover:no-underline sm:px-5">
+    <Accordion v-model="accordionPlicometriaAperto" type="single" collapsible>
+      <AccordionItem value="plicometria" class="border-t border-(--div)">
+        <AccordionTrigger class="group items-center px-1 py-4 hover:no-underline">
           <div class="flex items-center gap-3">
             <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-(--mint) text-(--green-d)">
               <ScissorsLineDashed :size="18" />
@@ -361,17 +362,16 @@ defineExpose({
           </div>
         </AccordionTrigger>
         <AccordionContent>
-          <div class="mx-2 border-t-2 border-t-(--bd)"></div>
-          <div class="px-6 py-4">
+          <div class="px-1 pt-1 pb-5 @min-[32rem]:pl-13">
             <PlicometriaForm ref="plicometriaForm" :sesso="props.sesso" :dati-iniziali="props.datiIniziali?.plicometria" />
           </div>
         </AccordionContent>
       </AccordionItem>
     </Accordion>
 
-    <Accordion v-model="accordionAperto" type="single" collapsible class="mt-6">
-      <AccordionItem value="circonferenze" class="overflow-hidden rounded-xl border border-(--bd)">
-        <AccordionTrigger class="group px-4 py-3.5 hover:no-underline sm:px-5">
+    <Accordion v-model="accordionAperto" type="single" collapsible>
+      <AccordionItem value="circonferenze" class="border-t border-(--div)">
+        <AccordionTrigger class="group items-center px-1 py-4 hover:no-underline">
           <div class="flex items-center gap-3">
             <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-(--mint) text-(--green-d)">
               <Ruler :size="18" />
@@ -384,8 +384,7 @@ defineExpose({
           </div>
         </AccordionTrigger>
         <AccordionContent>
-          <div class="mx-2 border-t-2 border-t-(--bd)"></div>
-          <div class="grid gap-5 py-4 px-6 sm:grid-cols-2">
+          <div class="grid gap-5 px-1 pt-1 pb-5 @min-[32rem]:grid-cols-2 @min-[32rem]:pl-13 @min-[52rem]:grid-cols-4">
             <div class="flex flex-col gap-1.5">
               <Label for="circonferenza-vita" class="text-[13px] font-medium text-(--fg2)">Circonferenza vita</Label>
               <Input id="circonferenza-vita" :model-value="circonferenzaVita" @update:model-value="onCirconferenzaVitaInput" type="text" placeholder="Es. 72,0" inputmode="decimal" :aria-invalid="!!errori.circonferenzaVita" :aria-describedby="errori.circonferenzaVita ? 'visita-errore-circonferenzaVita' : undefined" />
@@ -410,10 +409,10 @@ defineExpose({
               <p id="visita-errore-circonferenzaTorace" v-if="errori.circonferenzaTorace" class="text-xs font-medium text-(--danger)">{{ errori.circonferenzaTorace }}</p>
             </div>
 
-            <div class="flex flex-col gap-1.5 sm:col-span-2">
+            <div class="flex flex-col gap-1.5">
               <Label for="parte-dominante" class="text-[13px] font-medium text-(--fg2)">Parte dominante</Label>
               <Select :model-value="parteDominante || VALORE_SELEZIONA" @update:model-value="onParteDominanteChange">
-                <SelectTrigger id="parte-dominante" class="w-full sm:w-1/2">
+                <SelectTrigger id="parte-dominante" class="w-full">
                   <SelectValue placeholder="Seleziona" />
                 </SelectTrigger>
                 <SelectContent>
@@ -424,7 +423,7 @@ defineExpose({
               </Select>
             </div>
 
-            <h3 class="text-sm font-bold text-(--fg) sm:col-span-2">Parte non dominante</h3>
+            <h3 class="text-sm font-bold text-(--fg) col-span-full">Parte non dominante</h3>
 
             <div class="flex flex-col gap-1.5">
               <Label for="circonferenza-braccio-rilassato" class="text-[13px] font-medium text-(--fg2)">Braccio rilassato</Label>
@@ -450,13 +449,13 @@ defineExpose({
               <p id="visita-errore-circonferenzaPolpaccio" v-if="errori.circonferenzaPolpaccio" class="text-xs font-medium text-(--danger)">{{ errori.circonferenzaPolpaccio }}</p>
             </div>
 
-            <label class="flex items-center gap-2 text-sm text-(--fg2) sm:col-span-2">
+            <label class="flex items-center gap-2 text-sm text-(--fg2) col-span-full">
               <Checkbox id="con-parte-dominante" :model-value="conParteDominante" @update:model-value="onConParteDominanteChange" />
               Aggiungi anche le circonferenze della parte dominante
             </label>
 
             <template v-if="conParteDominante">
-              <h3 class="text-sm font-bold text-(--fg) sm:col-span-2">Parte dominante</h3>
+              <h3 class="text-sm font-bold text-(--fg) col-span-full">Parte dominante</h3>
 
               <div class="flex flex-col gap-1.5">
                 <Label for="circonferenza-braccio-rilassato-dominante" class="text-[13px] font-medium text-(--fg2)">Braccio rilassato</Label>

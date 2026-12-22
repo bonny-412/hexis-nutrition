@@ -48,11 +48,11 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 <template>
   <DefineMonthTemplate v-slot="{ date }">
       <div class="relative">
-        <div class="absolute inset-0 flex h-full items-center text-sm pl-2 pointer-events-none">
+        <div class="absolute inset-0 flex h-full items-center text-sm pl-2.5 pointer-events-none">
           {{ formatter.custom(toDate(date), { month: 'short' }) }}
         </div>
         <NativeSelect
-          class="w-20 text-xs h-8 pr-6 pl-2 text-transparent"
+          class="w-20 text-transparent"
           @change="(e: Event) => {
             placeholder = placeholder.set({
               month: Number((e?.target as any)?.value),
@@ -68,11 +68,11 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 
   <DefineYearTemplate v-slot="{ date }">
       <div class="relative">
-        <div class="absolute inset-0 flex h-full items-center text-sm pl-2 pointer-events-none">
+        <div class="absolute inset-0 flex h-full items-center text-sm pl-2.5 pointer-events-none">
           {{ formatter.custom(toDate(date), { year: 'numeric' }) }}
         </div>
         <NativeSelect
-          class="w-20 text-xs h-8 pr-6 pl-2 text-transparent"
+          class="w-20 text-transparent"
           @change="(e: Event) => {
             placeholder = placeholder.set({
               year: Number((e?.target as any)?.value),

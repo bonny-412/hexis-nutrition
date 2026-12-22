@@ -44,8 +44,9 @@ const router = useRouter()
 
 const pazienteIdRoute = route.params.id as string | undefined
 const visitaId = route.params.visitaId as string | undefined
-// Presente quando si arriva da "Avvia visita" dell'agenda: l'appuntamento viene concluso alla registrazione.
-const appuntamentoId = typeof route.query.appuntamentoId === 'string' ? route.query.appuntamentoId : undefined
+// Presente quando si arriva da "Avvia visita" dell'agenda o si sceglie una visita di oggi dall'elenco dei pazienti:
+// l'appuntamento viene concluso alla registrazione.
+const appuntamentoId = ref(typeof route.query.appuntamentoId === 'string' ? route.query.appuntamentoId : undefined)
 const modalitaModifica = computed(() => !!visitaId)
 
 const paziente = ref<Paziente | null>(null)
@@ -133,7 +134,8 @@ async function caricaConPazienteNoto(pazienteId: string) {
   }
 }
 
-async function onPazienteCambiato(selezionato: Paziente | null) {
+async function onPazienteCambiato(selezionato: Paziente | null, appuntamentoScelto?: string) {
+  appuntamentoId.value = appuntamentoScelto
   ultimaVisita.value = null
   visiteDelPaziente.value = []
   riepilogoAperto.value = false
@@ -225,13 +227,13 @@ async function onSubmit() {
       await aggiornaVisita(paziente.value.id, visitaId, dati)
       toast.success('Visita aggiornata.')
     } else {
-      await creaVisita(paziente.value.id, dati, appuntamentoId, chiaveCreazione)
+      await creaVisita(paziente.value.id, dati, appuntamentoId.value, chiaveCreazione)
       toast.success('Visita registrata.')
     }
     consentiUscita()
     router.push(`/pazienti/${paziente.value.id}`)
   } catch (errore) {
-    if (appuntamentoId && errore instanceof ApiError && (errore.status === 400 || errore.status === 404)) {
+    if (appuntamentoId.value && errore instanceof ApiError && (errore.status === 400 || errore.status === 404)) {
       toast.error("L'appuntamento non è più valido: la visita non è stata salvata. Riapri la visita dall'agenda o dalla scheda paziente.")
     } else {
       toast.error(messaggioErroreSalvataggio(errore, 'Non è stato possibile salvare la visita. Controlla i dati e riprova.'))
@@ -252,7 +254,7 @@ async function onSubmit() {
           {{ testoLinkIndietro }}
         </router-link>
       </Button>
-      <h1 class="font-heading text-3xl italic text-(--fg)">{{ modalitaModifica ? 'Modifica visita' : 'Nuova visita' }}</h1>
+      <h1 class="font-heading text-3xl text-(--fg)">{{ modalitaModifica ? 'Modifica visita' : 'Nuova visita' }}</h1>
       <p v-if="sottotitolo" class="mt-1 text-sm text-(--fg3)">{{ sottotitolo }}</p>
       </div>
 
@@ -285,6 +287,8 @@ async function onSubmit() {
     <template v-else>
       <SelezionaPazienteCombobox
         v-if="!pazienteIdRoute"
+        fuoco-automatico
+        con-visite-di-oggi
         class="mb-6"
         :model-value="paziente"
         @update:model-value="onPazienteCambiato"

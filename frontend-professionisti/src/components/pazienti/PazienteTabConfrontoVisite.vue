@@ -18,13 +18,14 @@ const props = defineProps<{
   archiviato?: boolean
 }>()
 
-const idxA = ref(0)
+// Si parte dalle ultime due visite: è il confronto che serve in visita. La prima resta nel menu.
+const idxA = ref(Math.max(props.visite.length - 2, 0))
 const idxB = ref(Math.max(props.visite.length - 1, 0))
 
 watch(
   () => props.visite.length,
   (lunghezza) => {
-    idxA.value = 0
+    idxA.value = Math.max(lunghezza - 2, 0)
     idxB.value = Math.max(lunghezza - 1, 0)
   },
 )
@@ -98,14 +99,20 @@ function classeVariazione(r: Riga & { variazione: number | null }): string {
   return CLASSE_ESITO[esitoVariazione(visitaB.value?.obiettivo, r.parametro, r.variazione)]
 }
 
+/** «23,00%» attaccato, come nel resto dell'app; le altre unità con lo spazio. */
+function suffissoUnita(unita: string): string {
+  if (!unita) return ''
+  return unita === '%' ? unita : ` ${unita}`
+}
+
 function formattaCella(valore: number | null, unita: string, decimali?: number): string {
-  return valore === null ? '—' : `${formattaNumero(valore, decimali)}${unita ? ' ' + unita : ''}`
+  return valore === null ? '—' : `${formattaNumero(valore, decimali)}${suffissoUnita(unita)}`
 }
 
 function formattaVariazione(variazione: number | null, unita: string, decimali?: number): string {
   if (variazione === null) return '—'
   const segno = variazione > 0 ? '+' : ''
-  return `${segno}${formattaNumero(variazione, decimali)}${unita ? ' ' + unita : ''}`
+  return `${segno}${formattaNumero(variazione, decimali)}${suffissoUnita(unita)}`
 }
 </script>
 
@@ -168,7 +175,8 @@ function formattaVariazione(variazione: number | null, unita: string, decimali?:
 
     <div class="overflow-clip rounded-2xl border border-(--bd) bg-(--surf)">
       <div class="overflow-x-auto xl:overflow-x-visible">
-        <table class="w-full min-w-140 border-collapse text-sm">
+        <!-- Da mobile celle più strette: visita B e variazione devono stare nello schermo, sono il confronto. -->
+        <table class="w-full border-collapse text-sm max-sm:text-xs max-sm:[&_td]:px-1.5 max-sm:[&_th]:px-1.5 sm:min-w-140">
           <!-- Intestazione fissa durante lo scroll da xl, come in components/ui/table. -->
           <thead class="xl:sticky xl:-top-4 xl:z-10 xl:shadow-[0_1px_0_var(--bd)]">
             <tr class="bg-(--soft) text-xs font-semibold text-(--fg3)">

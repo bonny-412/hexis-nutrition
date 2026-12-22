@@ -50,7 +50,7 @@ function sposta(direzione: 1 | -1) {
 <template>
   <!-- Da 640 px una riga: periodo, frecce, vista, filtro, «Nuovo». Sotto, due: periodo e «Nuovo», poi il resto. -->
   <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-    <h2 class="min-w-0 flex-1 font-heading text-xl italic text-(--fg) sm:min-w-52 sm:flex-none" data-test="agenda-etichetta">{{ etichetta }}</h2>
+    <h2 class="min-w-0 flex-1 font-heading text-xl text-(--fg) sm:min-w-52 sm:flex-none" data-test="agenda-etichetta">{{ etichetta }}</h2>
 
     <!-- Da 640 px un gruppo solo, che va a capo intero se il periodo è lungo; sotto, i due blocchi stanno sciolti nella barra. -->
     <div class="contents sm:flex sm:grow sm:items-center sm:gap-3">

@@ -21,7 +21,7 @@ const esci = useEsci()
 
 <template>
   <AccessoLayout>
-    <h1 class="font-heading text-3xl italic text-(--fg)">Attiva l'accesso a due fattori</h1>
+    <h1 class="font-heading text-3xl text-(--fg)">Attiva l'accesso a due fattori</h1>
     <div class="mt-6">
       <AttivazioneDueFattori obbligatoria @attivato="attivato" />
     </div>

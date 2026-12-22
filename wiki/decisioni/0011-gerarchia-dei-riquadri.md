@@ -3,7 +3,7 @@ title: 0011 - Gerarchia dei riquadri (protagonista, strumenti, contesto)
 tags: [adr, ui, frontend, layout]
 stato: in-discussione
 creato: 2026-11-26
-aggiornato: 2026-12-21
+aggiornato: 2026-12-22
 fonti: [../log.md]
 ---
 
@@ -19,15 +19,15 @@ Tre livelli, applicati per ora a **Dashboard** e **scheda paziente**:
 
 | Livello | Aspetto | Dove |
 |---|---|---|
-| Protagonista | card con ombra `--elev` (una per pagina o per tab) | Dashboard: "Prossimi impegni". Panoramica: grafici Peso, BMI, Composizione |
-| Strumento | card piatta (bordo, nessuna ombra) | striscia della settimana, "Da fare", "Pazienti da richiamare", Profilo, card Plicometria e Circonferenze con dati |
-| Contesto | nessun riquadro, appoggiato allo sfondo, separatori sottili | contatori della Dashboard, fascia degli indicatori del paziente (numeri in Fraunces più grandi) |
+| Protagonista | card con ombra `--elev` (una per pagina o per tab) | Dashboard: "Prossimi impegni". Panoramica: grafici BMI e Composizione (il peso sta nella fascia dal 2026-12-22) |
+| Strumento | card piatta (bordo, nessuna ombra) | "Da fare", "Pazienti da richiamare", Profilo, card Plicometria e Circonferenze con dati |
+| Contesto | nessun riquadro, appoggiato allo sfondo, separatori sottili | striscia della settimana (dal 2026-12-22), contatori della Dashboard |
 
 Regola: un blocco con **azioni per riga** (pulsanti, "Completa", "Nuovo appuntamento") è uno strumento e resta in card. Il livello contesto è solo per numeri e informazioni da leggere. "Pazienti da richiamare" era stata provata senza riquadro e scartata da Andrea: una lista di righe con pulsanti, senza contorno, sembrava sciolta nella pagina.
 
 Le sezioni vuote (Plicometria e Circonferenze senza dati) diventano un riquadro tratteggiato, come la riga della BIA, invece di una card piena.
 
-La testata petrolio (Dashboard e paziente) resta com'è: è l'identità della pagina, non un riquadro di contenuto.
+La testata petrolio (Dashboard e paziente) è l'identità della pagina, non un riquadro di contenuto. Dal 2026-12-22 contiene anche il dato più importante: la giornata in Dashboard, indicatori e curva nella scheda paziente.
 
 `--elev` sta in `main.css` in entrambi i temi. In scuro l'ombra è più profonda, perché un'ombra chiara sul petrolio non si vedrebbe.
 
@@ -42,7 +42,16 @@ La testata petrolio (Dashboard e paziente) resta com'è: è l'identità della pa
 
 ## Misure comuni (2026-12-21)
 
+- **Linea della giornata** (2026-12-22, `components/dashboard/GiornataTimeline.vue`): nella fascia della Dashboard, dalle 7 alle 20 (si allarga se un impegno sta fuori), con l'ora corrente in lime. Visite da fare chiare, fatte o passate scure, promemoria ambra, indisponibilità sullo sfondo; le annullate non ci sono. Ogni impegno apre il dettaglio in agenda. Nome, iniziali o solo il riquadro secondo la larghezza. Non compare se oggi non c'è nulla con un orario. In «Prossimi impegni» solo la prima «Avvia visita» è piena.
+- **Percorso del paziente** (2026-12-22, `components/pazienti/PercorsoPaziente.vue` e `PercorsoCurva.vue`): indicatori nella fascia e, solo in Panoramica, la curva delle ultime 5 visite con i piani alimentari sullo stesso asse del tempo.
+  - *Indicatori*: tutti con la cornice. Quelli che cambiano la curva hanno contorno più chiaro, icona del grafico e cursore a mano; quello scelto è pieno. Con una sola misurazione, o visite tutte dello stesso giorno, l'indicatore non è cliccabile (cornice tenue, cursore a freccia; richieste di Andrea). Le variazioni verdi e rosse stanno in una targhetta, perché sul petrolio non si leggono.
+  - *Asse*: distanze vere. Arriva alla cosa più lontana tra oggi, prossima visita e fine dei piani, ma il futuro non supera la durata delle visite mostrate (minimo 60 giorni): se oggi è oltre, la linea non c'è.
+  - *Piani*: bozze escluse, attivo pieno, conclusi a contorno; ognuno finisce al più tardi quando inizia il successivo e apre il piano. Se non si caricano, la curva resta senza.
+- **Ricerca e filtri** (Andrea, 2026-12-22): in Pazienti, Piani e Alimenti stanno direttamente sulla pagina, senza card; il campo ha il fondo `--surf`. Solo il pannello dei filtri aperto ha un riquadro, perché tiene insieme molti campi. «Tabella/Schede» resta su una riga a parte.
+- **Colonna del tempo in Pazienti**: provata e tolta il 2026-12-22 (Andrea). Ripeteva le due date già scritte accanto, e per farla entrare i nomi andavano a capo e le iniziali sparivano a 1024 px. Chi non ha una prossima visita si vede già dal trattino e da «Pazienti da richiamare».
+- **Form della visita** (2026-12-22, `DatiVisitaForm.vue`): obiettivo, data, altezza, peso e BMI su una riga, tutti alti uguali; due righe quando la scheda è stretta. Le colonne seguono la larghezza della scheda (`@container`), non della finestra, perché accanto può esserci il riepilogo. BIA, plicometria e circonferenze sono righe con un separatore, non riquadri dentro la card.
 - **Altezza dei controlli**: 32 px per pulsanti, campi, filtri a pillola e selettori a segmenti, così in una barra sono tutti allineati.
-- **Spazio interno delle card**: 14 px (`p-3.5`) per le barre di strumenti, 20 px (`p-5`) per i contenuti.
+- **Al tocco 40 px** (Andrea, 2026-12-22): dove il puntatore principale è il dito (`pointer: coarse`) pulsanti, campi, voci dei menu e giorni del calendario salgono a 40 px; con il mouse non cambia nulla. Le misure sono le variabili `--comando*` in `main.css`: per un controllo nuovo usare quelle, non `h-8` o `h-7`. Eccezione: i pulsanti dentro gli impegni dell'agenda, perché mezz'ora è alta 32 px (le stesse azioni sono nel dettaglio).
+- **Spazio interno delle card**: 14 px (`p-3.5`) per i pannelli di strumenti, 20 px (`p-5`) per i contenuti.
 - **Selezione** in tab e selettori: menta con testo petrolio (`--mint`, `--green-d`); il verde pieno è solo dell'azione principale.
 - **Link «Torna a…»**: allineato al bordo del titolo, con 8 px di stacco.

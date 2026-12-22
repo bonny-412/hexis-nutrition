@@ -46,7 +46,7 @@ const ORE = Array.from({ length: 13 }, (_, i) => 7 + i)
 const STRISCIA_PX = 48
 /** Con una colonna larga la striscia ha posto per il nome. */
 const STRISCIA_LARGA_PX = 180
-const COLONNA_LARGA_PX = 720
+const COLONNA_LARGA_PX = 560
 /** Sotto questa larghezza dell'annullato si vede solo l'icona. */
 const MINIMO_NOME_PX = 120
 const PROMEMORIA_PCT = 50
@@ -260,7 +260,7 @@ watch(() => props.giorno, posiziona, { flush: 'post' })
     >
       <p v-if="filtroAttivo && !vuotoDavvero" class="text-sm text-(--fg3)">Nessun impegno di questo tipo. Gli altri impegni del giorno sono nascosti dal filtro.</p>
       <template v-else>
-        <p class="font-heading text-base italic text-(--fg)">Nessun impegno</p>
+        <p class="font-heading text-base text-(--fg)">Nessun impegno</p>
         <Button size="sm" class="text-sm" @click="emit('nuovo', giorno)"><CalendarPlus :size="14" /> Nuovo appuntamento</Button>
       </template>
     </div>
@@ -310,11 +310,12 @@ watch(() => props.giorno, posiziona, { flush: 'post' })
               <Plus :size="14" class="flex-none" aria-hidden="true" />
             </button>
 
+            <!-- I pulsanti qui dentro non crescono al tocco: un impegno di mezz'ora è alto 32 px. Le stesse azioni sono nel dettaglio. -->
             <!-- Il pulsante del dettaglio riempie il riquadro; «Avvia visita» e il menu gli stanno accanto, non dentro. -->
             <div
               v-for="e in eventi"
               :key="e.a.id"
-              class="@container absolute scroll-mt-4 focus-within:z-20!"
+              class="@container absolute scroll-mt-4 [--comando-sm:1.75rem] [--comando:2rem] focus-within:z-20!"
               :style="{ top: `${e.topPx}px`, height: `${e.altezzaPx}px`, ...e.posizione }"
               :data-test="`giorno-impegno-${e.a.id}`"
             >

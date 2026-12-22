@@ -133,7 +133,7 @@ function onDuplica(piano: PianoAlimentareRigaLista) {
               <span class="text-xs font-semibold text-(--fg3)">Piano attivo</span>
               <Badge variant="secondary" class="bg-(--mint) text-(--green-d)">{{ ETICHETTE_MODALITA[pianoAttivo.modalita] }}</Badge>
             </div>
-            <div class="font-heading mt-1 text-[21px] font-medium italic text-(--fg)">{{ pianoAttivo.nome }}</div>
+            <div class="font-heading mt-1 text-[21px] text-(--fg)">{{ pianoAttivo.nome }}</div>
             <div class="mt-0.5 text-[12.5px] text-(--fg3)">
               {{ periodo(pianoAttivo) }}<template v-if="pianoAttivo.obiettivoKcal != null"> · {{ target(pianoAttivo) }}/giorno</template>
             </div>
@@ -169,7 +169,7 @@ function onDuplica(piano: PianoAlimentareRigaLista) {
             <span class="text-xs font-semibold text-(--fg3)">Nessun piano attivo · ultima bozza</span>
             <Badge variant="secondary" :class="TONI_STATO.daFare">Bozza</Badge>
           </div>
-          <div class="font-heading mt-1 text-[21px] font-medium italic text-(--fg)">{{ bozzaRecente.nome }}</div>
+          <div class="font-heading mt-1 text-[21px] text-(--fg)">{{ bozzaRecente.nome }}</div>
           <div class="mt-0.5 text-[12.5px] text-(--fg3)">
             {{ periodo(bozzaRecente) }}<template v-if="bozzaRecente.obiettivoKcal != null"> · {{ target(bozzaRecente) }}/giorno</template>
           </div>
@@ -200,6 +200,20 @@ function onDuplica(piano: PianoAlimentareRigaLista) {
 
     <div v-if="pianiPrecedenti && pianiPrecedenti.contenuto.length > 0" class="overflow-clip rounded-2xl border border-(--bd) bg-(--surf)">
       <div class="font-heading border-b border-(--div) px-4.5 py-3.5 text-[15px] font-semibold">Piani precedenti</div>
+      <!-- Da mobile un elenco: nella tabella il pulsante per aprire il piano restava fuori schermo. -->
+      <ul class="divide-y divide-(--div) sm:hidden" :class="aggiornamentoInCorso ? 'opacity-60' : ''">
+        <li v-for="piano in pianiPrecedenti.contenuto" :key="piano.id" data-test="piano-precedente-mobile">
+          <router-link :to="linkPiano(piano)" class="flex items-center gap-3 px-4.5 py-3 transition-colors hover:bg-(--soft)">
+            <span class="min-w-0 flex-1">
+              <span class="block wrap-break-word text-sm font-semibold text-(--fg)">{{ piano.nome }}</span>
+              <span class="block text-xs text-(--fg2)">{{ periodo(piano) }}</span>
+              <span class="block text-xs text-(--fg3)">{{ ETICHETTE_MODALITA[piano.modalita] }}<template v-if="piano.obiettivoKcal != null">, {{ target(piano) }}</template></span>
+            </span>
+            <ChevronRight :size="16" class="shrink-0 text-(--fg3)" aria-hidden="true" />
+          </router-link>
+        </li>
+      </ul>
+      <div class="hidden sm:block">
       <Table class="min-w-150" :class="aggiornamentoInCorso ? 'opacity-60' : ''">
         <TableHeader>
           <TableRow class="bg-(--soft)">
@@ -224,6 +238,7 @@ function onDuplica(piano: PianoAlimentareRigaLista) {
           </TableRow>
         </TableBody>
       </Table>
+      </div>
       <div class="flex items-center justify-between gap-3 border-t border-(--div) bg-(--soft) px-4.5 py-3">
         <span class="text-xs text-(--fg3)">{{ conteggioTesto }}</span>
         <!-- Con una pagina sola i pulsanti sarebbero entrambi disattivati: resta solo il conteggio. -->

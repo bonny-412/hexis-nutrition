@@ -168,13 +168,13 @@ function vediTuttiRisultati() {
 <template>
   <button
     type="button"
-    aria-label="Cerca ovunque"
+    aria-label="Cerca pazienti o azioni"
     data-test="command-palette-trigger"
-    class="flex items-center gap-2.5 rounded-lg border border-(--bd2) bg-(--surf) px-3 py-2 text-(--fg3) transition-colors hover:border-(--sage)"
+    class="flex items-center justify-center gap-2.5 rounded-lg border border-(--bd2) bg-(--surf) px-3 py-2 pointer-coarse:min-h-10 pointer-coarse:min-w-10 text-(--fg3) transition-colors hover:border-(--sage)"
     @click="apri"
   >
     <Search :size="14" />
-    <span class="hidden text-xs font-medium lg:inline">Cerca ovunque</span>
+    <span class="hidden text-xs font-medium lg:inline">Cerca pazienti o azioni</span>
     <kbd class="hidden rounded-md border border-(--bd2) px-1.5 py-0.5 text-[10px] font-semibold text-(--fg3) lg:inline">Ctrl K</kbd>
   </button>
 
@@ -189,7 +189,7 @@ function vediTuttiRisultati() {
         loop
         role="dialog"
         aria-modal="true"
-        aria-label="Cerca ovunque"
+        aria-label="Cerca pazienti o azioni"
         class="w-full max-w-130 overflow-hidden rounded-2xl border border-(--bd) bg-(--surf) shadow-2xl"
         @click.stop
       >

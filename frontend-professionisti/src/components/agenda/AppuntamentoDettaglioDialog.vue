@@ -101,7 +101,7 @@ function esegui(azione: AzioneAppuntamento) {
         <DialogHeader class="shrink-0">
           <!-- Promemoria e indisponibilità hanno un titolo fisso: il loro testo compare solo nel corpo, non due volte. -->
           <p v-if="eVisita" class="text-xs font-semibold text-(--fg3)" data-test="dettaglio-tipo">{{ etichettaTipo(a) }}<template v-if="sospeso"> · da concludere</template></p>
-          <DialogTitle class="font-heading text-xl italic" data-test="dettaglio-titolo">{{ titoloDialog }}</DialogTitle>
+          <DialogTitle class="font-heading text-xl" data-test="dettaglio-titolo">{{ titoloDialog }}</DialogTitle>
           <DialogDescription class="sr-only">Dettaglio dell'impegno selezionato in agenda.</DialogDescription>
         </DialogHeader>
 

@@ -47,7 +47,7 @@ watch(() => props.oggi, carica)
 <template>
   <section class="overflow-clip rounded-2xl border border-(--bd) bg-(--surf)" aria-labelledby="titolo-pazienti-da-richiamare">
     <header class="px-5 pt-4 pb-3">
-      <h2 id="titolo-pazienti-da-richiamare" class="font-heading text-lg italic text-(--fg)">Pazienti da richiamare</h2>
+      <h2 id="titolo-pazienti-da-richiamare" class="font-heading text-lg text-(--fg)">Pazienti da richiamare</h2>
       <p class="mt-1 text-xs text-(--fg3)">Ultima visita almeno {{ SETTIMANE_SOGLIA }} settimane fa e nessuna prossima visita.</p>
     </header>
     <CaricamentoLista v-if="caricamento" etichetta="Caricamento dei pazienti da richiamare" :righe="2" />

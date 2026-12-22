@@ -58,6 +58,16 @@ export function diradaTick(timestamp: number[], distanzaMinima = 0.22): number[]
   return tenuti
 }
 
+/**
+ * Distanza minima tra due tick (frazione dell'intervallo) perché le etichette abbiano aria nella larghezza del
+ * grafico. Dalla larghezza si tolgono i margini laterali, dove non cadono punti. Mai sotto il valore di `diradaTick`.
+ */
+export function distanzaMinimaTick(larghezza: number, conAnno: boolean): number {
+  const utile = larghezza - 96
+  if (utile <= 0) return 0.22
+  return Math.max(0.22, (conAnno ? 72 : 50) / utile)
+}
+
 /** Vero se le date mostrate cadono in anni diversi: allora le etichette dell'asse riportano l'anno. */
 export function suAnniDiversi(timestamp: number[]): boolean {
   if (timestamp.length < 2) return false

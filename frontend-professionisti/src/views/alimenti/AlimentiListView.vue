@@ -189,7 +189,7 @@ const conteggioTesto = computed(() => {
   <AppShell>
     <div class="mb-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 class="font-heading text-3xl italic text-(--fg)">Alimenti</h1>
+        <h1 class="font-heading text-3xl text-(--fg)">Alimenti</h1>
         <p class="mt-1 text-sm text-(--fg3)">Banca Dati Alimenti in sola lettura e i tuoi alimenti personalizzati, in un'unica tabella.</p>
       </div>
       <Button @click="apriCreazione">
@@ -197,9 +197,9 @@ const conteggioTesto = computed(() => {
       </Button>
     </div>
 
-    <section class="mb-3.5 rounded-2xl border border-(--bd) bg-(--surf) p-3.5">
+    <section class="mb-3.5">
       <div class="flex flex-wrap items-center gap-2.5">
-        <Input v-model="ricercaInput" type="search" autocomplete="off" aria-label="Cerca alimento o categoria" placeholder="Cerca alimento o categoria…" class="min-w-70 flex-1" />
+        <Input v-model="ricercaInput" type="search" autocomplete="off" aria-label="Cerca alimento o categoria" placeholder="Cerca alimento o categoria…" class="min-w-70 flex-1 bg-(--surf) dark:bg-(--surf)" />
         <div class="flex flex-wrap gap-1.5">
           <Button
             v-for="chip in chipFonte"

@@ -83,7 +83,7 @@ async function onSubmit() {
   <AccessoLayout>
     <template v-if="sfida">
       <div class="mb-8">
-        <h1 class="font-heading text-3xl italic text-(--fg)">Verifica il tuo accesso</h1>
+        <h1 class="font-heading text-3xl text-(--fg)">Verifica il tuo accesso</h1>
         <p class="mt-2 text-sm text-(--fg3)">Per entrare serve anche il codice del secondo fattore.</p>
       </div>
       <CodiceSecondoFattore :sfida="sfida.sfida" @fatto="vaiAvanti" @ricomincia="ricominciaDallaPassword" />
@@ -91,7 +91,7 @@ async function onSubmit() {
 
     <template v-else>
       <div class="mb-8">
-        <h1 class="font-heading text-3xl italic text-(--fg)">Accedi</h1>
+        <h1 class="font-heading text-3xl text-(--fg)">Accedi</h1>
         <p class="mt-2 text-sm text-(--fg3)">Inserisci le tue credenziali per entrare nel tuo studio</p>
       </div>
 

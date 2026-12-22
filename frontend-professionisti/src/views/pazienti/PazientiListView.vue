@@ -340,7 +340,7 @@ const conteggioTesto = computed(() => {
   <AppShell>
     <div class="mb-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 class="font-heading text-3xl italic text-(--fg)">Pazienti</h1>
+        <h1 class="font-heading text-3xl text-(--fg)">Pazienti</h1>
         <p class="mt-1 text-sm text-(--fg3)">{{ AREA_PAZIENTE_ATTIVA ? "Cartelle cliniche, inviti all'app e prossime visite." : 'Cartelle cliniche e prossime visite.' }}</p>
       </div>
       <Button as-child>
@@ -348,14 +348,14 @@ const conteggioTesto = computed(() => {
       </Button>
     </div>
 
-    <section class="mb-3.5 rounded-2xl border border-(--bd) bg-(--surf) p-3.5">
+    <section class="mb-3.5">
       <div class="flex flex-wrap items-center gap-2.5">
         <Input
           v-model="ricercaInput"
           type="search"
           aria-label="Cerca per nome, email o codice fiscale"
           autocomplete="off" placeholder="Cerca per nome, email o codice fiscale…"
-          class="min-w-40 flex-1 sm:min-w-70"
+          class="min-w-40 flex-1 sm:min-w-70 bg-(--surf) dark:bg-(--surf)"
         />
         <PulsanteFiltri v-model:aperto="filtriAvanzatiAperti" :attivi="filtriAvanzatiAttivi" />
         <div v-if="AREA_PAZIENTE_ATTIVA" class="flex flex-wrap gap-1.5">
@@ -373,7 +373,7 @@ const conteggioTesto = computed(() => {
         </div>
       </div>
 
-      <div v-if="filtriAvanzatiAperti" class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-2.5">
+      <div v-if="filtriAvanzatiAperti" class="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-2.5 rounded-xl border border-(--bd) bg-(--surf) p-3.5">
         <div class="flex flex-col gap-1.5">
           <Label class="text-xs font-medium text-(--fg3)">Obiettivo</Label>
           <Select :model-value="obiettivo" @update:model-value="onObiettivoChange">
@@ -405,7 +405,7 @@ const conteggioTesto = computed(() => {
             </SelectContent>
           </Select>
         </div>
-        <div class="flex h-8 items-center gap-2">
+        <div class="flex h-(--comando) items-center gap-2">
           <Switch id="filtro-mostra-archiviati" :model-value="mostraArchiviati" @update:model-value="onMostraArchiviatiChange" />
           <Label for="filtro-mostra-archiviati" class="text-xs font-bold whitespace-nowrap text-(--fg2)">Mostra pazienti archiviati</Label>
         </div>
@@ -434,7 +434,7 @@ const conteggioTesto = computed(() => {
         <!-- Schede: sempre su mobile, su desktop se scelte con l'interruttore. -->
         <ul
           data-test="schede-pazienti"
-          class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+          class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
           :class="[classiSchede(), { 'pointer-events-none opacity-60': aggiornamentoInCorso }]"
         >
           <li
@@ -505,7 +505,7 @@ const conteggioTesto = computed(() => {
               </div>
               <div>
                 <dt class="text-(--fg3)">Piano</dt>
-                <dd class="truncate font-semibold" :class="paziente.pianoStato ? CLASSE_TESTO_STATO_PIANO[paziente.pianoStato] : ''">
+                <dd class="font-semibold break-words" :class="paziente.pianoStato ? CLASSE_TESTO_STATO_PIANO[paziente.pianoStato] : ''">
                   <template v-if="paziente.pianoNome">{{ paziente.pianoNome }}</template>
                   <span v-else class="font-normal text-(--fg3)">—</span>
                 </dd>
@@ -515,6 +515,7 @@ const conteggioTesto = computed(() => {
         </ul>
 
         <div class="overflow-x-auto xl:overflow-x-visible" :class="[classiTabella(), { 'pointer-events-none opacity-60': aggiornamentoInCorso }]">
+          <!-- Sotto xl nomi e piani vanno a capo e, sotto lg, le iniziali lasciano il posto: le azioni restano nello schermo. -->
           <Table>
             <TableHeader>
               <TableRow>
@@ -550,24 +551,24 @@ const conteggioTesto = computed(() => {
             <TableBody>
               <TableRow v-for="paziente in paginaDati.contenuto" :key="paziente.id" class="hover:bg-(--soft)">
                 <!-- Da xl la tabella non scorre di lato: paziente e piano si dividono lo spazio che resta e i nomi lunghi si troncano. -->
-                <TableCell class="xl:w-1/2 xl:max-w-0">
+                <TableCell class="max-xl:whitespace-normal xl:w-1/2 xl:max-w-0">
                   <div class="flex items-center gap-2.5">
                     <span
-                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold"
+                      class="hidden h-9 w-9 shrink-0 items-center lg:flex justify-center rounded-full text-[13px] font-semibold"
                       :class="classiAvatarPaziente(paziente)"
                     >
                       {{ inizialiPaziente(paziente.nome, paziente.cognome) }}
                     </span>
                     <div class="min-w-0">
                       <!-- Nome non cliccabile: la scheda si apre dall'icona cartella, come nella tabella dei piani. -->
-                      <div class="truncate font-semibold text-(--fg)" :title="`${paziente.nome} ${paziente.cognome}`">{{ paziente.nome }} {{ paziente.cognome }}</div>
+                      <div class="truncate font-semibold text-(--fg) max-xl:whitespace-normal" :title="`${paziente.nome} ${paziente.cognome}`">{{ paziente.nome }} {{ paziente.cognome }}</div>
                       <!-- Solo l'email: col codice fiscale la tabella non entrava a 1280 px (serve per l'intestazione fissa).
                         Il CF resta cercabile e compare passando il mouse. -->
-                      <div class="truncate text-xs text-(--fg3)" :title="`${paziente.email} · Codice fiscale: ${paziente.codiceFiscale}`">{{ paziente.email }}</div>
+                      <div class="truncate text-xs text-(--fg3) max-lg:max-w-32 lg:max-xl:max-w-44" :title="`${paziente.email} · Codice fiscale: ${paziente.codiceFiscale}`">{{ paziente.email }}</div>
                     </div>
                   </div>
                 </TableCell>
-                <TableCell>
+                <TableCell class="max-xl:whitespace-normal">
                   <template v-if="paziente.obiettivoUltimaVisita">
                     <div class="font-semibold text-(--fg)">{{ ETICHETTE_OBIETTIVO[paziente.obiettivoUltimaVisita] }}</div>
                     <div v-if="paziente.dataInizioObiettivo" class="text-xs text-(--fg3)">dal {{ formattaDataItalianaConMese(paziente.dataInizioObiettivo) }}</div>
@@ -590,9 +591,9 @@ const conteggioTesto = computed(() => {
                   </template>
                   <span v-else class="text-(--fg3)">—</span>
                 </TableCell>
-                <TableCell class="xl:w-1/2 xl:max-w-0">
+                <TableCell class="max-xl:whitespace-normal xl:w-1/2 xl:max-w-0">
                   <template v-if="paziente.pianoNome">
-                    <div class="truncate font-semibold" :title="paziente.pianoNome" :class="CLASSE_TESTO_STATO_PIANO[paziente.pianoStato!]">{{ paziente.pianoNome }}</div>
+                    <div class="truncate font-semibold max-xl:whitespace-normal" :title="paziente.pianoNome" :class="CLASSE_TESTO_STATO_PIANO[paziente.pianoStato!]">{{ paziente.pianoNome }}</div>
                     <div class="truncate text-xs text-(--fg3)">{{ notaPiano(paziente) }}</div>
                   </template>
                   <span v-else class="text-(--fg3)">—</span>

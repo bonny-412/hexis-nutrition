@@ -21,7 +21,7 @@ const opzioni: readonly { valore: PreferenzaTema; etichetta: string; icona: type
           <Palette :size="20" :stroke-width="1.8" />
         </span>
         <div class="min-w-0">
-          <CardTitle class="font-heading text-xl italic text-(--fg)">
+          <CardTitle class="font-heading font-semibold text-xl text-(--fg)">
             <h2>Aspetto</h2>
           </CardTitle>
           <CardDescription class="mt-1 max-w-xl text-(--fg3)">

@@ -155,7 +155,7 @@ async function onTestoInput(valore: string | number) {
               type="button"
               aria-label="Apri il calendario"
               title="Apri il calendario"
-              class="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-(--fg3) transition-colors hover:text-(--fg)"
+              class="absolute right-1 top-1/2 flex size-(--comando-xs) pointer-coarse:right-0 -translate-y-1/2 items-center justify-center rounded-md text-(--fg3) transition-colors hover:text-(--fg)"
             >
               <CalendarIcon :size="16" />
             </button>

@@ -275,10 +275,11 @@ function valoreMacro(testo: string, unita: string) {
 
 .sp-titolo {
   margin: 18pt 0 8pt;
-  font-family: 'Fraunces', Georgia, serif;
-  font-style: italic;
-  font-weight: 500;
-  font-size: 24pt;
+  font-family: 'Archivo', 'Figtree', system-ui, sans-serif;
+  font-stretch: 112%;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-size: 22pt;
   line-height: 1.15;
 }
 
@@ -331,14 +332,17 @@ function valoreMacro(testo: string, unita: string) {
   align-items: baseline;
   justify-content: space-between;
   margin: 0 0 6pt;
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: 'Archivo', 'Figtree', system-ui, sans-serif;
+  font-stretch: 112%;
   font-weight: 600;
-  font-size: 14pt;
+  letter-spacing: -0.015em;
+  font-size: 13pt;
   color: var(--sp-accento);
   break-after: avoid;
 }
 .sp-kcal {
   font-family: 'Figtree', system-ui, sans-serif;
+  letter-spacing: normal;
   font-weight: 500;
   font-size: 9pt;
   color: var(--sp-tenue);

@@ -180,7 +180,7 @@ const righe = computed<RigaStorico[]>(() =>
         <button
           type="button"
           data-test="storico-riga"
-          class="flex w-full flex-wrap items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-(--soft)"
+          class="relative flex w-full flex-wrap items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-(--soft)"
           @click="toggle(riga.visita.id)"
         >
           <div class="flex min-w-24 flex-col gap-0.5">
@@ -190,9 +190,10 @@ const righe = computed<RigaStorico[]>(() =>
 
           <Badge class="bg-(--mint) text-(--green-d)">{{ ETICHETTE_OBIETTIVO[riga.visita.obiettivo] }}</Badge>
 
-          <div class="flex flex-1 flex-wrap gap-6">
+          <!-- Da mobile i valori hanno una riga loro e la freccia sta in alto a destra, invece di andare a capo da sola. -->
+          <div class="flex flex-1 flex-wrap gap-6 max-sm:basis-full max-sm:gap-x-4 max-sm:gap-y-2">
             <div class="flex flex-col gap-0.5">
-              <span class="font-heading text-lg text-(--fg)">{{ formattaNumero(riga.visita.pesoKg) }} <span class="text-xs font-sans text-(--fg3)">kg</span></span>
+              <span class="font-heading text-lg text-(--fg)">{{ formattaNumero(riga.visita.pesoKg) }} <span class="font-sans text-xs font-normal tracking-normal text-(--fg3)">kg</span></span>
               <span
                 v-if="riga.deltaPeso !== null"
                 class="text-xs font-bold"
@@ -204,11 +205,11 @@ const righe = computed<RigaStorico[]>(() =>
             </div>
 
             <div v-if="riga.visita.bmi !== null" class="flex flex-col gap-0.5">
-              <span class="font-heading text-lg text-(--fg)">{{ formattaNumero(riga.visita.bmi, 1) }} <span class="text-xs font-sans text-(--fg3)">BMI</span></span>
+              <span class="font-heading text-lg text-(--fg)">{{ formattaNumero(riga.visita.bmi, 1) }} <span class="font-sans text-xs font-normal tracking-normal text-(--fg3)">BMI</span></span>
             </div>
 
             <div v-if="riga.visita.plicometria" class="flex flex-col gap-0.5">
-              <span class="font-heading text-lg text-(--fg)">{{ formattaNumero(riga.visita.plicometria.percentualeGrassoCorporeo) }}% <span class="text-xs font-sans text-(--fg3)">massa grassa</span></span>
+              <span class="font-heading text-lg text-(--fg)">{{ formattaNumero(riga.visita.plicometria.percentualeGrassoCorporeo) }}% <span class="font-sans text-xs font-normal tracking-normal text-(--fg3)">massa grassa</span></span>
               <span
                 v-if="riga.deltaMg !== null"
                 class="text-xs font-bold"
@@ -219,7 +220,7 @@ const righe = computed<RigaStorico[]>(() =>
             </div>
           </div>
 
-          <ChevronDown :size="16" class="shrink-0 text-(--fg3) transition-transform" :class="{ 'rotate-180': idAperto === riga.visita.id }" />
+          <ChevronDown :size="16" class="shrink-0 text-(--fg3) transition-transform max-sm:absolute max-sm:right-5 max-sm:top-6" :class="{ 'rotate-180': idAperto === riga.visita.id }" />
         </button>
 
         <div v-if="idAperto === riga.visita.id" data-test="storico-dettaglio" class="border-t border-(--div) px-5 pb-5 pt-4">

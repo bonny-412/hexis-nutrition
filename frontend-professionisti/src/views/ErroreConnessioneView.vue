@@ -14,12 +14,12 @@ const online = useOnline()
     <div class="w-full">
       <div class="mb-10 flex items-center justify-center gap-3">
         <img src="@/assets/hexis-logo.svg" alt="" class="size-11 rounded-lg bg-(--side) p-0.5" />
-        <span class="font-heading text-xl font-semibold">Hexis Nutrition</span>
+        <span class="font-marchio text-xl font-semibold">Hexis Nutrition</span>
       </div>
 
       <WifiOff aria-hidden="true" class="mx-auto size-14 text-primary" />
       <div role="status">
-        <h1 class="mt-4 font-heading text-3xl italic sm:text-4xl">
+        <h1 class="mt-4 font-heading text-3xl sm:text-4xl">
           {{ online ? 'Non riusciamo a raggiungere il server' : 'Sei offline' }}
         </h1>
         <p class="mt-3 text-sm leading-relaxed text-muted-foreground">

@@ -63,20 +63,21 @@ function periodoPiano(piano: PianoAlimentareRigaLista): string {
 </script>
 
 <template>
-  <!-- Sotto i 1024px il pannello è un overlay: il velo scurisce la pagina (stesso stile del velo dei pannelli
-    e dei menu) e un clic fuori lo chiude. Da 1024px in su il pannello è affiancato e il velo non c'è. -->
+  <!-- Sotto i 1280px il pannello è un overlay: il velo scurisce la pagina (stesso stile del velo dei pannelli
+    e dei menu) e un clic fuori lo chiude. Da 1280px in su il pannello è affiancato, il velo non c'è
+    e scorre con la pagina: uno scroll suo darebbe due barre vicine. -->
   <div
     data-test="velo-riepilogo"
-    class="fixed inset-0 z-40 bg-black/10 supports-backdrop-filter:backdrop-blur-xs lg:hidden"
+    class="fixed inset-0 z-40 bg-black/10 supports-backdrop-filter:backdrop-blur-xs xl:hidden"
     @click="$emit('chiudi')"
   />
   <aside
     data-test="riepilogo-precedente"
-    class="fixed inset-y-0 right-0 z-50 flex w-[min(380px,100%)] flex-col overflow-hidden border-l border-(--bd) bg-(--surf) shadow-xl lg:sticky lg:top-6 lg:z-auto lg:max-h-[calc(100vh-3rem)] lg:w-95 lg:flex-none lg:rounded-2xl lg:border lg:shadow-none"
+    class="fixed inset-y-0 right-0 z-50 flex w-[min(380px,100%)] flex-col overflow-hidden border-l border-(--bd) bg-(--surf) shadow-xl xl:static xl:z-auto xl:w-95 xl:flex-none xl:rounded-2xl xl:border xl:shadow-none"
   >
     <header class="flex flex-none items-start justify-between gap-3 border-b border-(--div) px-4 py-3.5">
       <div>
-        <h2 class="font-heading font-semibold italic text-xl text-(--fg)">Riepilogo precedente</h2>
+        <h2 class="font-heading font-semibold text-xl text-(--fg)">Riepilogo precedente</h2>
         <p class="text-xs text-(--fg3)">Sola lettura</p>
       </div>
       <Button type="button" variant="ghost" size="icon-sm" data-test="chiudi-riepilogo" aria-label="Chiudi" title="Chiudi" @click="$emit('chiudi')">
@@ -84,7 +85,7 @@ function periodoPiano(piano: PianoAlimentareRigaLista): string {
       </Button>
     </header>
 
-    <div class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4">
+    <div class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4 xl:overflow-visible">
       <section class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-sm font-bold text-(--fg)">Ultima visita</h3>

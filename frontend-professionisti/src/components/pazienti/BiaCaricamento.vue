@@ -66,8 +66,8 @@ function formattaDimensione(byte: number): string {
 <!-- Testi in <div> e non in <p>: AccordionContent dà mb-4 ai <p> che non sono ultimi, sommato al gap. -->
 <template>
   <Accordion v-model="aperto" type="single" collapsible>
-    <AccordionItem value="bia" class="overflow-hidden rounded-xl border border-(--bd)">
-      <AccordionTrigger class="group px-4 py-3.5 hover:no-underline sm:px-5">
+    <AccordionItem value="bia" class="border-t border-(--div)">
+      <AccordionTrigger class="group items-center px-1 py-4 hover:no-underline">
         <div class="flex items-center gap-3">
           <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-(--mint) text-(--green-d)">
             <Activity :size="18" />
@@ -82,10 +82,9 @@ function formattaDimensione(byte: number): string {
         </div>
       </AccordionTrigger>
       <AccordionContent>
-        <div class="mx-2 border-t-2 border-t-(--bd)"></div>
         <!-- Si può trascinare su tutta la sezione: con i file già caricati l'area grande sparisce e resta una riga. -->
         <div
-          class="relative flex flex-col gap-4 px-6 py-4"
+          class="relative flex flex-col gap-4 px-1 pt-1 pb-5 @min-[32rem]:pl-13"
           @dragover.prevent="trascinando = true"
           @dragleave.self.prevent="trascinando = false"
           @drop.prevent="onDrop"

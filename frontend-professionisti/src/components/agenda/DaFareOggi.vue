@@ -17,7 +17,7 @@ const momento = useMomento()
 
 <template>
   <aside class="bg-(--soft) p-3.5" data-test="agenda-da-fare">
-    <h3 class="mb-2 font-heading text-base italic text-(--fg)">{{ oggi ? 'Da fare oggi' : 'Da fare' }}</h3>
+    <h3 class="mb-2 font-heading text-base text-(--fg)">{{ oggi ? 'Da fare oggi' : 'Da fare' }}</h3>
     <ul class="flex flex-col gap-1">
       <li v-for="a in promemoria" :key="a.id" class="flex items-center gap-2.5">
         <Checkbox
