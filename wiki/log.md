@@ -1475,3 +1475,10 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 - Punto 5, Scheda paziente: indicatori e curva nella fascia, piani sotto lo stesso asse, tolto il grafico del peso dalla Panoramica; indicatori riconoscibili come pulsanti e cursori distinti (Andrea). Vitest 726/726, vue-tsc pulito, browser da 375 a 1440 px, scuro a 1440. Prossimo: punto 6.
 - Test di `GiornataTimeline`, `PercorsoPaziente` e `PercorsoCurva` (24, chiesti da Andrea). Punto 6, Pazienti: colonna del tempo da 1024 px; «Tabella/Schede» resta su una riga a parte (Andrea). Vitest 750/750, vue-tsc pulito, browser da 375 a 1600 px, scuro a 1440. Prossimo: punto 7, prova finale.
 - Colonna del tempo tolta e ricerca e filtri senza card in Pazienti, Piani e Alimenti (Andrea). Punto 7, prova finale: 29 schermate a 1440, 1280, 1024, 768 e 375 px, chiaro e scuro. Corretti la Settimana che a 1024 px scorreva di 4 px di lato e i nomi dei piani tagliati nelle schede. Vitest 750/750, vue-tsc e build puliti.
+
+## [2026-12-22] handoff | Giro con due agenti, 15 lavori da fare
+
+- Due agenti hanno usato tutta l'area professionista (chiarezza e impatto visivo), Claude ha ricontrollato i punti. Nessuna modifica al codice.
+- Andrea ha messo tutti i punti tra le cose da fare: 4 bug, 5 di chiarezza, 6 di aspetto. Elenco con file e prove nel [documento del giro](../docs/ui-review-2026-12-22-giro-agenti.md).
+- Punto di ripresa in [stato](stato.md#prossimo-passo-consigliato): bug, ricerca per più parole e interventi piccoli. Per la settimana del piano serve prima un bozzetto.
+- Deciso da Andrea: corretti tutti i punti, secondo giro con gli agenti sui flussi non provati, con permesso di inserire, modificare e cancellare i dati di prova.

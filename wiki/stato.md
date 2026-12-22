@@ -41,6 +41,8 @@ Sessione del 22 dicembre 2026: **nuova agenda, eventi Google nel formato V44 e r
 
 Sessione del 22 dicembre 2026 (seconda parte, nessun codice): **giro di design completo con bozzetti di tutte le schermate principali**. Direzione proposta e **in attesa della conferma di Andrea**. Vedi "Prossimo passo consigliato" e [`docs/ui-review-2026-12-22-direzione.md`](../docs/ui-review-2026-12-22-direzione.md).
 
+Sessione del 22 dicembre 2026 (ultima parte, nessun codice): **giro dell'app con due agenti**, da cui 15 lavori da fare (4 bug, 5 di chiarezza, 6 di aspetto). Vedi "Prossimo passo consigliato" e [`docs/ui-review-2026-12-22-giro-agenti.md`](../docs/ui-review-2026-12-22-giro-agenti.md).
+
 Il progetto vive in **un unico repo git**, `bonny-412/hexis-nutrition`, con la radice in `progetti/hexis-nutrition/`.
 
 Sessione del 16 novembre 2026 (revisione UI): **tema scuro rifatto** ("Notte di petrolio", provato nel browser), palette dei grafici con quattro tinte distinte, Dashboard con "Prossime visite" e "Piani in bozza", fascia "Oggi" tolta dall'agenda, sovrapposizioni a cascata, tabelle senza maiuscolo e serif. Dettagli in [decisioni/0009](decisioni/0009-palette-verde-petrolio-lime.md) e nel log. Nessun commit.
@@ -819,6 +821,19 @@ Sessione senza codice. Andrea riporta la conversazione del 26 novembre con Edoar
 **Non verificato in browser**: colori con obiettivi direzionali su dati reali (tutti i pazienti con più visite hanno "Mantenimento"; Dimagrimento e Aumento peso provati simulando la risposta solo nel browser, nessun dato cambiato); piano in sola lettura senza barra azioni (solo per codice, `v-if`).
 
 ## Prossimo passo consigliato
+
+**Aggiornato il 22 dicembre 2026, notte fonda — handoff: 15 lavori da fare dal giro con due agenti** (sostituisce «Da dove ripartire» della voce sotto; il resto di quella voce vale).
+
+- **Fatto**: due agenti hanno usato tutta l'area professionista, uno per la chiarezza e uno per l'impatto visivo; Claude ha ricontrollato i punti. **Nessuna modifica al codice.**
+- **Deciso da Andrea**: tutti i punti sono da fare. Dettagli, file da toccare e prove nel [documento del giro](../docs/ui-review-2026-12-22-giro-agenti.md).
+- **Bug**: B1 paziente con data di nascita futura; B2 «1760.34» nell'obiettivo calorico svuotato; B3 doppio scroll in «Sostituisci alimento»; B4 schermo bianco alla ricarica finché il server non risponde.
+- **Più chiara**: C1 ricerca per più parole («Anna Ferri», «pollo petto»); C2 più alimenti senza riaprire la finestra; C3 «Attiva piano» visibile; C4 visite da concludere in Dashboard; C5 data di nascita digitabile e fino a oggi.
+- **Più accattivante**: V1 Confronto visite; V2 Panoramica senza il grafico BMI; V3 scadenze vicine in ambra; V4 agenda, passate e da concludere distinte; V5 messaggi di conferma, voce attiva della barra, aloni del login; V6 settimana del piano.
+- **Da dove ripartire**: B1-B4, C1 e gli interventi piccoli (C3, C5, V3, V5); poi C4 con V4; poi V1 e V2; infine C2 e V6. **V6 richiede prima un bozzetto approvato da Andrea.**
+- **Dopo aver corretto tutti i 15 punti**: secondo giro con gli agenti (deciso da Andrea), che riprova le correzioni e i flussi mai provati: 2FA, Google, reset password, notifiche con contenuto, archiviazione del paziente, tastiera, dispositivi veri, con un account pieno di dati. **Gli agenti possono inserire, modificare e cancellare i dati**, su account di prova. Istruzioni in fondo al [documento del giro](../docs/ui-review-2026-12-22-giro-agenti.md#dopo-le-correzioni-secondo-giro-con-gli-agenti).
+- **Da chiedere**: se portare le visite da concludere anche in «Da fare» (C4, sarebbe un'aggiunta); se vuole test nuovi, prima di scriverli.
+- **Ambiente**: dati e server di prova rimossi; per riprovare c'è `.superpowers/kit-prova/LEGGIMI.md`. C1 e B1 toccano il backend: dopo, **riavviarlo**.
+- **Git**: solo documentazione, in staging: il documento del giro, `stato.md`, `log.md`.
 
 **Aggiornato il 22 dicembre 2026, sera tardi — nuova veste conclusa e committata** (sostituisce la voce sotto su git e punto di ripresa; i vincoli di Andrea restano validi).
 
