@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Check } from '@lucide/vue'
+import { Check, CircleAlert } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import type { Appuntamento } from '@/api/agenda'
 import { useMomento } from '@/composables/useAdesso'
@@ -8,7 +8,7 @@ import { festivitaDelGiorno } from '@/utils/festivita'
 import { coperturaIntera, eventiDelGiorno } from '@/utils/blocchi'
 import { copre, fasceDellaSettimana } from '@/utils/fasceAgenda'
 import { celleDelMese, minutiDaOra } from '@/utils/agenda'
-import { aspettoEvento, classiAspetto, conSpunta, etichettaEvento, eVisitaAttiva, iconaTipo, titolo, type AspettoEvento } from '@/utils/agendaStile'
+import { aspettoEvento, classiImpegno, conSpunta, daConcludere, etichettaEvento, eVisitaAttiva, iconaTipo, titolo, type AspettoEvento } from '@/utils/agendaStile'
 
 const props = defineProps<{ riferimento: string; appuntamenti: Appuntamento[] }>()
 const emit = defineEmits<{ apriGiorno: [iso: string]; dettaglio: [appuntamento: Appuntamento] }>()
@@ -24,6 +24,13 @@ const PUNTINI: Record<AspettoEvento, string> = {
   chiusura: 'bg-(--ev-chiusura-fg)',
   passato: 'bg-(--ev-passato-fg)',
   annullato: 'bg-(--bd2)',
+}
+/** Passate: lo stesso colore, tenue. Da concludere: un cerchietto ambra vuoto, diverso dal puntino dei promemoria. */
+const PUNTINI_PASSATO: Record<Appuntamento['tipo'], string> = {
+  VISITA_STUDIO: 'bg-(--ev-studio-fg)/45',
+  VIDEOCONSULTO: 'bg-(--ev-video-fg)/45',
+  PROMEMORIA: 'bg-(--ev-promemoria-fg)/45',
+  BLOCCO: PUNTINI.passato,
 }
 
 const momento = useMomento()
@@ -88,7 +95,12 @@ const settimane = computed(() => {
 
 /** Segni oltre al colore: la spunta non prende il posto dell'icona del tipo. */
 const segni = (a: Appuntamento) => [conSpunta(a) ? Check : null, iconaTipo(a)].filter((s) => s !== null)
-const aspetto = (a: Appuntamento) => classiAspetto(aspettoEvento(a, momento.value))
+const aspetto = (a: Appuntamento) => classiImpegno(a, momento.value)
+function puntino(a: Appuntamento): string {
+  if (daConcludere(a, momento.value)) return 'size-2 border-[1.5px] border-(--warn-fg)'
+  const tipo = aspettoEvento(a, momento.value)
+  return `size-1.5 ${tipo === 'passato' ? PUNTINI_PASSATO[a.tipo] : PUNTINI[tipo]}`
+}
 </script>
 
 <template>
@@ -128,8 +140,8 @@ const aspetto = (a: Appuntamento) => classiAspetto(aspettoEvento(a, momento.valu
             </button>
             <span v-if="c.festa" class="hidden min-w-0 truncate text-[11px] font-semibold text-(--warn-fg) md:block" :title="c.festa">{{ c.festa }}</span>
           </div>
-          <div v-if="c.puntini.length" class="flex justify-center gap-1 md:hidden" aria-hidden="true">
-            <span v-for="a in c.puntini" :key="a.id" class="size-1.5 rounded-full" :class="PUNTINI[aspettoEvento(a, momento)]" />
+          <div v-if="c.puntini.length" class="flex items-center justify-center gap-1 md:hidden" aria-hidden="true">
+            <span v-for="a in c.puntini" :key="a.id" class="rounded-full" :class="puntino(a)" />
           </div>
           <!-- Posto delle fasce, uguale in tutta la settimana: gli impegni restano sotto. -->
           <div v-for="n in s.spazi" :key="n" class="hidden h-[18px] flex-none md:block" data-test="mese-spazio" />
@@ -144,6 +156,7 @@ const aspetto = (a: Appuntamento) => classiAspetto(aspettoEvento(a, momento.valu
             :data-test="`agenda-evento-${a.id}`"
             @click.stop="emit('dettaglio', a)"
           >
+            <CircleAlert v-if="daConcludere(a, momento)" :size="11" class="flex-none text-(--warn-fg)" aria-hidden="true" data-test="segno-da-concludere" />
             <component :is="s" v-for="(s, i) in segni(a)" :key="i" :size="11" class="flex-none" aria-hidden="true" />
             <span class="min-w-0 truncate"><span v-if="a.oraInizio" class="font-bold tabular-nums">{{ `${a.oraInizio} ` }}</span>{{ titolo(a) }}</span>
           </button>

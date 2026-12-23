@@ -8,7 +8,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
-import { avanzamentoPiano } from '@/utils/pianoAlimentare'
+import { avanzamentoPiano, scadenzaVicina } from '@/utils/pianoAlimentare'
 import { formattaDataItalianaConMese } from '@/utils/data'
 import { ChevronLeft, ChevronRight, Copy, Eye, Pencil, Plus, Utensils } from '@lucide/vue'
 import StatoVuoto from '@/components/StatoVuoto.vue'
@@ -154,7 +154,7 @@ function onDuplica(piano: PianoAlimentareRigaLista) {
             <span>{{ avanzamento.durataLabel }}</span>
             <span
               class="font-bold"
-              :class="avanzamento.scadenzaInGiornata || avanzamento.scadenzaScaduta ? 'text-(--warn-fg)' : ''"
+              :class="avanzamento.scadenzaScaduta || scadenzaVicina(pianoAttivo.stato, pianoAttivo.dataFine) ? 'text-(--warn-fg)' : ''"
             >{{ avanzamento.scadenzaLabel }}</span>
           </div>
           <div class="h-1.5 overflow-hidden rounded bg-(--hover)">

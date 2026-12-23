@@ -3,12 +3,8 @@ import { mount } from '@vue/test-utils'
 import PazienteTabConfrontoVisite from './PazienteTabConfrontoVisite.vue'
 import type { Visita } from '@/api/pazienti'
 
-/** ChartContainer stubbato: evita di montare i grafici Unovis reali, che in jsdom falliscono (`getBBox` non esiste). */
 function monta(visite: Visita[]) {
-  return mount(PazienteTabConfrontoVisite, {
-    props: { visite },
-    global: { stubs: { ChartContainer: true } },
-  })
+  return mount(PazienteTabConfrontoVisite, { props: { visite } })
 }
 
 function plicometriaEsempio(overrides: Partial<NonNullable<Visita['plicometria']>> = {}): NonNullable<Visita['plicometria']> {
@@ -73,12 +69,12 @@ describe('PazienteTabConfrontoVisite', () => {
     expect(wrapper.text()).toContain('Dati non disponibili')
   })
 
-  it('nasconde del tutto la sezione Plicometria (tabella e card) quando nessuna delle due visite la ha registrata', () => {
+  it('nasconde del tutto la sezione Plicometria quando nessuna delle due visite la ha registrata', () => {
     const wrapper = monta([visita({ id: 'v1' }), visita({ id: 'v2', dataVisita: '2026-02-01' })])
     expect(wrapper.text()).not.toContain('Plicometria')
   })
 
-  it('nasconde del tutto la sezione Circonferenze (tabella e card) quando nessuna delle due visite ha valori', () => {
+  it('nasconde del tutto la sezione Circonferenze quando nessuna delle due visite ha valori', () => {
     const wrapper = monta([visita({ id: 'v1' }), visita({ id: 'v2', dataVisita: '2026-02-01' })])
     expect(wrapper.text()).not.toContain('Circonferenze')
   })
@@ -120,22 +116,17 @@ describe('PazienteTabConfrontoVisite', () => {
     expect(wrapper.text()).not.toContain('78,4')
   })
 
-  it('colora le variazioni secondo l\'obiettivo della visita B: verde verso l\'obiettivo, rosso lontano, grigio se indifferente', () => {
-    function classiVariazione(obiettivoB: Visita['obiettivo'], etichetta: string): string[] {
+  it('mostra le variazioni in un colore neutro, qualunque sia l\'obiettivo', () => {
+    for (const obiettivo of ['DIMAGRIMENTO', 'AUMENTO_PESO', 'MANTENIMENTO'] as const) {
       const wrapper = monta([
         visita({ id: 'v1', dataVisita: '2026-01-01', pesoKg: 80, bmi: 25 }),
-        visita({ id: 'v2', dataVisita: '2026-02-01', pesoKg: 82, bmi: 25, obiettivo: obiettivoB }),
+        visita({ id: 'v2', dataVisita: '2026-02-01', pesoKg: 82, bmi: 25, obiettivo }),
       ])
-      const riga = wrapper.findAll('tbody tr').find((r) => r.text().includes(etichetta))!
-      return riga.findAll('td')[3].classes()
+      const tabella = wrapper.get('table').html()
+      expect(tabella).toContain('+2,00 kg')
+      expect(tabella).not.toContain('--danger')
+      expect(tabella).not.toContain('--green')
     }
-
-    // Il peso aumenta di 2 kg.
-    expect(classiVariazione('DIMAGRIMENTO', 'Peso (kg)')).toContain('text-(--danger)')
-    expect(classiVariazione('AUMENTO_PESO', 'Peso (kg)')).toContain('text-(--green)')
-    expect(classiVariazione('MANTENIMENTO', 'Peso (kg)')).toContain('text-(--fg3)')
-    // Il BMI non cambia: grigio anche con un obiettivo direzionale.
-    expect(classiVariazione('DIMAGRIMENTO', 'BMI')).toContain('text-(--fg3)')
   })
 
   it('mostra "—" per l\'obiettivo in riga se non è cambiato tra le due visite', () => {
@@ -160,19 +151,18 @@ describe('PazienteTabConfrontoVisite', () => {
     expect(wrapper.text()).toContain('Cambiato')
   })
 
-  it('mostra le card grafiche di Plicometria e Circonferenze sopra la tabella quando ci sono dati comparabili', () => {
+  it('disegna la barra della variazione solo dove il valore c\'è in entrambe le visite ed è cambiato', () => {
     const wrapper = monta([
-      visita({ id: 'v1', dataVisita: '2026-01-01', plicometria: plicometriaEsempio(), circonferenze: circonferenzeEsempio() }),
-      visita({ id: 'v2', dataVisita: '2026-02-01', plicometria: plicometriaEsempio(), circonferenze: circonferenzeEsempio() }),
+      visita({ id: 'v1', dataVisita: '2026-01-01', pesoKg: 80, plicometria: plicometriaEsempio(), circonferenze: circonferenzeEsempio() }),
+      visita({ id: 'v2', dataVisita: '2026-02-01', pesoKg: 72, plicometria: null, circonferenze: circonferenzeEsempio({ vitaCm: 88.2 }) }),
     ])
-    const titoli = wrapper.findAll('[data-slot="card-title"]').map((t) => t.text())
+    const barra = (etichetta: string) =>
+      wrapper.findAll('tbody tr').find((r) => r.text().startsWith(etichetta))!.find('[data-test="confronto-barra"]')
 
-    expect(titoli).toContain('Plicometria')
-    expect(titoli).toContain('Circonferenze')
-  })
-
-  it('non mostra nessuna card grafica se non ci sono dati né di plicometria né di circonferenze', () => {
-    const wrapper = monta([visita({ id: 'v1' }), visita({ id: 'v2', dataVisita: '2026-02-01' })])
-    expect(wrapper.findAll('[data-slot="card-title"]')).toHaveLength(0)
+    // Il peso scende del 10%, il massimo: mezza larghezza, a sinistra dello zero. La vita sale del 5%: metà, a destra.
+    expect(barra('Peso (kg)').attributes('style')).toBe('right: 50%; width: 50%;')
+    expect(barra('Vita').attributes('style')).toBe('left: 50%; width: 25%;')
+    expect(barra('Fianchi').exists()).toBe(false)
+    expect(barra('Massa magra (kg)').exists()).toBe(false)
   })
 })

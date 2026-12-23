@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -16,7 +17,7 @@ public record CreaPazienteRequest(
         @NotBlank @Email @Size(max = 255) String email,
         @Size(max = 30) String telefono,
         @Size(max = 30) String cellulare,
-        @NotNull LocalDate dataNascita,
+        @NotNull @PastOrPresent LocalDate dataNascita,
         @NotNull Sesso sesso,
         @Size(max = 150) String lavoro,
         @Size(max = 255) String medicoRiferimento,

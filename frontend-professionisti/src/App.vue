@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { onMounted, provide, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { LoaderCircle } from '@lucide/vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Toaster } from '@/components/ui/sonner'
 import { segnalaErroreConnessione } from '@/composables/useErroreConnessione'
+import CorniceAvvio from '@/components/CorniceAvvio.vue'
 import ErroreConnessioneView from '@/views/ErroreConnessioneView.vue'
 import SessioneScadutaDialog from '@/components/auth/SessioneScadutaDialog.vue'
 import AvvisoCodiceRecuperoDialog from '@/components/auth/AvvisoCodiceRecuperoDialog.vue'
@@ -11,6 +11,7 @@ import DueFattoriObbligatorioDialog from '@/components/auth/DueFattoriObbligator
 
 const props = defineProps<{ ripristinaSessione?: () => Promise<boolean> }>()
 const route = useRoute()
+const router = useRouter()
 const avvio = ref(!!props.ripristinaSessione)
 const riprovaInCorso = ref(false)
 const erroreConnessione = ref(false)
@@ -23,7 +24,8 @@ async function riprova() {
   if (riprovaInCorso.value) return
   riprovaInCorso.value = true
   try {
-    const sessioneRipristinata = await props.ripristinaSessione?.()
+    // L'app si monta prima che la prima rotta sia pronta: `route.meta` e la pagina ci sono solo dopo.
+    const [sessioneRipristinata] = await Promise.all([props.ripristinaSessione?.(), router.isReady()])
     erroreConnessione.value = route.meta.requiresAuth === true && sessioneRipristinata === false
   } finally {
     riprovaInCorso.value = false
@@ -39,14 +41,12 @@ onMounted(() => {
 <template>
   <ErroreConnessioneView v-if="erroreConnessione" :in-corso="riprovaInCorso" @riprova="riprova" />
   <router-view v-else-if="!avvio" />
-  <main v-else class="grid min-h-dvh place-items-center bg-background text-primary" role="status">
-    <LoaderCircle aria-hidden="true" class="size-7 motion-safe:animate-spin" />
-    <span class="sr-only">Caricamento dell’area professionisti</span>
-  </main>
+  <CorniceAvvio v-else />
   <SessioneScadutaDialog />
   <AvvisoCodiceRecuperoDialog />
   <DueFattoriObbligatorioDialog />
   <Teleport to="body">
-    <Toaster rich-colors close-button close-button-position="top-right" position="top-right" :duration="5000" />
+    <!-- Al centro e sotto l'header: in alto a destra coprivano ricerca, notifiche e profilo, in basso la barra Annulla/Salva. -->
+    <Toaster rich-colors close-button close-button-position="top-right" position="top-center" :offset="{ top: '72px' }" :mobile-offset="{ top: '72px' }" :duration="5000" />
   </Teleport>
 </template>

@@ -3,11 +3,13 @@ import { computed, ref } from 'vue'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { toast } from 'vue-sonner'
 import { invita, type Paziente } from '@/api/pazienti'
+import type { Appuntamento } from '@/api/agenda'
 import type { PianoAlimentareRigaLista } from '@/api/pianiAlimentari'
 import { Button } from '@/components/ui/button'
 import StatoVuoto from '@/components/StatoVuoto.vue'
-import { CircleCheck, ChevronRight, Copy, Mail, Pencil } from '@lucide/vue'
+import { CircleCheck, ChevronRight, Copy, Mail, Pencil, Play } from '@lucide/vue'
 import { aggiungiGiorni } from '@/utils/agenda'
+import { nomePaziente, percorsoAvviaVisita } from '@/utils/agendaStile'
 import { formattaDataItalianaConMese } from '@/utils/data'
 import { AREA_PAZIENTE_ATTIVA } from '@/config/funzioni'
 
@@ -18,6 +20,8 @@ export interface GruppoDaFare<T> {
 }
 
 const props = defineProps<{
+  /** Tutte, dalla più recente: se sono molte la card ne mostra poche finché non si chiede il resto. */
+  daConcludere: GruppoDaFare<Appuntamento>
   inScadenza: GruppoDaFare<PianoAlimentareRigaLista>
   bozze: GruppoDaFare<PianoAlimentareRigaLista>
   maiInvitati: GruppoDaFare<Paziente>
@@ -34,8 +38,21 @@ function quandoScade(dataFine: string | null): string {
   return `Scade il ${formattaDataItalianaConMese(dataFine)}`
 }
 
+/** Visite da concludere in vista prima di «Mostra tutte». */
+const MAX_VISITE = 3
+const visiteTutte = ref(false)
+const visiteInVista = computed(() => (visiteTutte.value ? props.daConcludere.voci : props.daConcludere.voci?.slice(0, MAX_VISITE)) ?? [])
+
+function quandoEra(a: Appuntamento): string {
+  const giorno = a.data === props.oggi ? 'Oggi'
+    : a.data === aggiungiGiorni(props.oggi, -1) ? 'Ieri'
+    : formattaDataItalianaConMese(a.data)
+  return a.oraInizio ? `${giorno} alle ${a.oraInizio}` : giorno
+}
+
 // Senza area paziente (decisione 0012) gli inviti non esistono: la linguetta e il suo gruppo spariscono.
 const categorie = computed(() => [
+  { id: 'visite', nome: 'Visite', gruppo: props.daConcludere },
   { id: 'scadenze', nome: 'Scadenze', gruppo: props.inScadenza },
   { id: 'bozze', nome: 'Bozze', gruppo: props.bozze },
   ...(AREA_PAZIENTE_ATTIVA ? [{ id: 'inviti', nome: 'Inviti', gruppo: props.maiInvitati }] : []),
@@ -45,7 +62,7 @@ const gruppi = computed(() => categorie.value.map(({ gruppo }) => gruppo))
 const caricamentoFallito = computed(() => gruppi.value.some((g) => g.voci === null))
 const tuttoFallito = computed(() => gruppi.value.every((g) => g.voci === null))
 const nienteInSospeso = computed(() => !caricamentoFallito.value && gruppi.value.every((g) => g.voci!.length === 0))
-const categoriaIniziale = computed(() => categorie.value.find(({ gruppo }) => gruppo.voci?.length)?.id ?? 'scadenze')
+const categoriaIniziale = computed(() => categorie.value.find(({ gruppo }) => gruppo.voci?.length)?.id ?? 'visite')
 
 /** Pazienti per cui l'invio dell'invito è in corso: il pulsante resta disabilitato fino alla risposta. */
 const invioInCorso = ref(new Set<string>())
@@ -78,7 +95,7 @@ async function onInvita(p: Paziente) {
       compatto
       :icona="CircleCheck"
       titolo="Niente in sospeso"
-      :testo="AREA_PAZIENTE_ATTIVA ? 'Nessun piano in scadenza o in bozza, tutti i pazienti sono stati invitati.' : 'Nessun piano in scadenza o in bozza.'"
+      :testo="AREA_PAZIENTE_ATTIVA ? 'Nessuna visita da concludere, nessun piano in scadenza o in bozza, tutti i pazienti sono stati invitati.' : 'Nessuna visita da concludere, nessun piano in scadenza o in bozza.'"
     />
 
     <TabsRoot v-else :default-value="categoriaIniziale" class="px-2 pb-3 pt-2">
@@ -94,6 +111,33 @@ async function onInvita(p: Paziente) {
           <span v-else class="sr-only">Caricamento non riuscito</span>
         </TabsTrigger>
       </TabsList>
+
+      <TabsContent value="visite" data-test="da-fare-visite" class="pt-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--green-d)">
+        <p v-if="daConcludere.voci === null" class="px-3 py-4 text-sm text-(--fg3)">Non è stato possibile caricare le visite da concludere.</p>
+        <p v-else-if="!daConcludere.voci.length" class="px-3 py-4 text-sm text-(--fg3)">Nessuna visita da concludere.</p>
+        <template v-else>
+          <p class="px-5 pb-1 text-xs text-(--fg3)">Finite ma non ancora registrate.</p>
+          <ul>
+            <li v-for="v in visiteInVista" :key="v.id" class="flex items-center gap-3 px-5 py-2">
+              <!-- Il nome apre l'appuntamento: da lì si può anche modificare o annullare, se la visita non c'è stata. -->
+              <router-link :to="{ path: '/agenda', query: { evento: v.id, data: v.data } }" class="min-w-0 flex-1 group">
+                <p class="truncate text-sm font-semibold text-(--fg) group-hover:text-(--green)">{{ nomePaziente(v) || 'Visita' }}</p>
+                <p class="truncate text-xs text-(--fg3)">{{ quandoEra(v) }}</p>
+              </router-link>
+              <Button v-if="v.pazienteId" as-child size="sm" variant="neutral" class="shrink-0">
+                <router-link :to="percorsoAvviaVisita(v, oggi)" data-test="da-fare-avvia-visita">
+                  <Play :size="14" /> Avvia visita
+                </router-link>
+              </Button>
+            </li>
+          </ul>
+          <Button
+            v-if="daConcludere.voci.length > MAX_VISITE" type="button" variant="link" size="sm"
+            class="mx-5 h-auto px-0 text-xs font-semibold" data-test="da-fare-visite-tutte" :aria-expanded="visiteTutte"
+            @click="visiteTutte = !visiteTutte"
+          >{{ visiteTutte ? 'Mostra meno' : `Mostra tutte (${daConcludere.totale})` }}</Button>
+        </template>
+      </TabsContent>
 
       <TabsContent value="scadenze" data-test="da-fare-scadenza" class="pt-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--green-d)">
         <p v-if="inScadenza.voci === null" class="px-3 py-4 text-sm text-(--fg3)">Non è stato possibile caricare i piani in scadenza.</p>

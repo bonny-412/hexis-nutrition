@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Eye, ListFilter } from '@lucide/vue'
+import { CircleAlert, Eye, ListFilter } from '@lucide/vue'
 import type { TipoAppuntamento } from '@/api/agenda'
 import { Button } from '@/components/ui/button'
 import {
@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { classiAspetto, iconaTipo, type AspettoEvento } from '@/utils/agendaStile'
+import { CLASSI_DA_CONCLUDERE, classiAspetto, iconaTipo, type AspettoEvento } from '@/utils/agendaStile'
 import { etichettaFiltro, TIPI_VISIBILI, type TipoVisibile } from '@/utils/filtroAgenda'
 
 const props = defineProps<{ visibili: ReadonlySet<TipoVisibile> }>()
@@ -67,6 +67,14 @@ function imposta(tipo: TipoVisibile, visibile: boolean) {
           <Eye /> Mostra tutto
         </DropdownMenuItem>
       </template>
+      <!-- Non è un filtro: spiega il segno che si vede sulle visite, come i campioni qui sopra spiegano i colori. -->
+      <DropdownMenuSeparator />
+      <p class="flex items-center gap-2 px-1.5 py-1.5 text-xs text-(--fg3)" data-test="agenda-filtro-legenda">
+        <span class="flex size-5 flex-none items-center justify-center rounded-[6px] bg-(--ev-studio-passato)" :class="CLASSI_DA_CONCLUDERE" aria-hidden="true">
+          <CircleAlert class="size-3 text-(--warn-fg)" />
+        </span>
+        Visita finita, da concludere
+      </p>
     </DropdownMenuContent>
   </DropdownMenu>
 </template>

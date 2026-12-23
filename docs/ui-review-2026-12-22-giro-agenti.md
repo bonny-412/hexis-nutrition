@@ -1,6 +1,8 @@
 # Giro dell'app con due agenti, 22 dicembre 2026: lavori da fare
 
-Due agenti con la skill `frontend-design` hanno usato tutta l'area professionista, uno guardando la chiarezza e l'altro l'impatto visivo. Claude ha poi ricontrollato i punti. **Andrea li ha messi tutti tra le cose da fare il 22 dicembre 2026.** Nessuno è iniziato.
+Due agenti con la skill `frontend-design` hanno usato tutta l'area professionista, uno guardando la chiarezza e l'altro l'impatto visivo. Claude ha poi ricontrollato i punti. **Andrea li ha messi tutti tra le cose da fare il 22 dicembre 2026.** 
+
+**Stato al 23 dicembre 2026**: fatti il blocco 1 (B1-B4, C1, C3, C5, V3 e V5), il blocco 2 (C4 e V4) e il blocco 3 (V1 e V2), in staging, da committare. Da fare, in quest'ordine: B5 (trovato il 23 dicembre), C2 e V6.
 
 Provato su `hexis_test` dopo la nuova veste (`ecee61b`), soprattutto a 1440 px, con controlli a 768 e 375 px, in chiaro e scuro. Le foto stanno in `.superpowers/giro-agenti-2026-12-22/` (`a-` chiarezza, `b-` impatto visivo), solo sul PC di Andrea.
 
@@ -8,10 +10,11 @@ Percorsi relativi a `frontend-professionisti/src/`, salvo dove è scritto `backe
 
 ## Ordine consigliato
 
-1. Bug (B1-B4), C1 e gli interventi piccoli: C3, C5, V3, V5.
-2. C4 e V4 insieme: riguardano entrambi le visite da concludere.
-3. V1 e V2, scheda paziente.
-4. C2 e poi V6, editor del piano. Per V6 prima un bozzetto da far approvare.
+1. Bug (B1-B4), C1 e gli interventi piccoli: C3, C5, V3, V5. *Fatto.*
+2. C4 e V4 insieme: riguardano entrambi le visite da concludere. *Fatto.*
+3. V1 e V2, scheda paziente. *Fatto.*
+4. **B5**, appuntamento che resta aperto. Andrea vuole che venga prima del punto seguente.
+5. C2 e poi V6, editor del piano. Per V6 prima un bozzetto da far approvare.
 
 ## Bug
 
@@ -21,6 +24,7 @@ Percorsi relativi a `frontend-professionisti/src/`, salvo dove è scritto `backe
 | B2 | Svuotando l'obiettivo calorico di un piano salvato il suggerimento è «1760.34» | `views/pianiAlimentari/PianoAlimentareFormView.vue:1503`, `String(suggerimentoObiettivo.kcal)`: arrotondare, le calorie sono intere in tutta l'app. Guardare anche il testo della «i» (righe 370-380) | Foto `a-piano-kcal-vuoto` |
 | B3 | «Sostituisci alimento» ha un doppio scroll | `components/pianiAlimentari/SostituisciAlimentoDialog.vue:172` e `:225`, due `overflow-y-auto` uno dentro l'altro | Visto da un agente a 1440×900; i due contenitori sono nel codice |
 | B4 | Alla ricarica lo schermo resta bianco, anche in tema scuro, finché il server non risponde | `main.ts`: `router.isReady()` aspetta il ripristino della sessione prima di `app.mount`. Serve almeno lo sfondo del tema, meglio la struttura della pagina | Visto da un agente trattenendo le risposte; con un server veloce dura poco |
+| B5 | Una visita registrata da «Nuova visita» non conclude l'appuntamento dello stesso giorno: resta tra le visite da concludere e, premendo lì «Avvia visita», se ne registra una seconda | `views/pazienti/VisitaFormView.vue`: `appuntamentoId` arriva solo da «Avvia visita» o scegliendo una visita di oggi nel campo del paziente. Proposta, da confermare con Andrea: se il paziente ha un appuntamento ancora programmato nella data della visita, il form lo collega da solo, lo dice con una riga e permette di scollegarlo. Da decidere: più appuntamenti nello stesso giorno, e il cambio di data nel form | Riprodotto su `hexis_test` il 23 dicembre 2026: visita salvata, appuntamento ancora `PROGRAMMATA` |
 
 ## Più chiara
 
@@ -35,7 +39,7 @@ La finestra si chiude a ogni scelta e mette 100 g da correggere poi in tabella: 
 In una bozza sta solo nel menu «⋯» (`PianoAlimentareFormView.vue:1415`). Farne un pulsante shadcn accanto allo stato o a «⋯». Conservare il caso «inizio futuro», in cui è disattivato e dice da quando si può, e la conferma esistente.
 
 **C4. Visite da concludere in Dashboard.** *Piccolo o medio.*
-A fine giornata dice «Per oggi le visite sono finite» anche con tre visite da concludere. `utils/riepilogoOggi.ts:27-42` conta solo quelle non ancora finite; `daConcludere`, già usato in `utils/agendaStile.ts`, dà il dato. Dirlo nella frase. Portarle anche in «Da fare» è una possibile aggiunta: chiederlo ad Andrea.
+A fine giornata dice «Per oggi le visite sono finite» anche con tre visite da concludere. `utils/riepilogoOggi.ts:27-42` conta solo quelle non ancora finite; `daConcludere`, già usato in `utils/agendaStile.ts`, dà il dato. Dirlo nella frase. Portarle anche in «Da fare»: approvato da Andrea il 23 dicembre 2026.
 
 **C5. Data di nascita digitabile, fino a oggi.** *Piccolo.*
 Oggi è solo calendario, parte dal mese corrente e arriva al 2036. `DatePicker` ha già `digitabile` e `max`: usarli in `views/pazienti/PazienteNuovoView.vue:301` e `components/pazienti/ModificaPazienteDialog.vue:247`, con errore live. Si completa con B1.

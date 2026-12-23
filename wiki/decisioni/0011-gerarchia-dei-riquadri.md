@@ -3,7 +3,7 @@ title: 0011 - Gerarchia dei riquadri (protagonista, strumenti, contesto)
 tags: [adr, ui, frontend, layout]
 stato: in-discussione
 creato: 2026-11-26
-aggiornato: 2026-12-22
+aggiornato: 2026-12-23
 fonti: [../log.md]
 ---
 
@@ -19,7 +19,7 @@ Tre livelli, applicati per ora a **Dashboard** e **scheda paziente**:
 
 | Livello | Aspetto | Dove |
 |---|---|---|
-| Protagonista | card con ombra `--elev` (una per pagina o per tab) | Dashboard: "Prossimi impegni". Panoramica: grafici BMI e Composizione (il peso sta nella fascia dal 2026-12-22) |
+| Protagonista | card con ombra `--elev` (una per pagina o per tab) | Dashboard: "Prossimi impegni". Panoramica: grafico Composizione (il peso sta nella fascia dal 2026-12-22; il grafico BMI, doppione della fascia, tolto il 2026-12-23) |
 | Strumento | card piatta (bordo, nessuna ombra) | "Da fare", "Pazienti da richiamare", Profilo, card Plicometria e Circonferenze con dati |
 | Contesto | nessun riquadro, appoggiato allo sfondo, separatori sottili | striscia della settimana (dal 2026-12-22), contatori della Dashboard |
 

@@ -22,6 +22,7 @@ import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
 import { formattaDataItalianaConMese, isoATimestamp, timestampAIso } from '@/utils/data'
 import { inizialiPaziente } from '@/utils/paziente'
 import { formattaNumero } from '@/utils/visita'
+import { scadenzaVicina } from '@/utils/pianoAlimentare'
 import { haElementiInElenco, useVistaLista } from '@/composables/useVistaLista'
 import PulsanteFiltri from '@/components/liste/PulsanteFiltri.vue'
 import VistaListaToggle from '@/components/liste/VistaListaToggle.vue'
@@ -372,7 +373,7 @@ const conteggioTesto = computed(() => {
               </div>
               <div>
                 <dt class="text-(--fg3)">Scadenza</dt>
-                <dd class="font-semibold text-(--fg)">
+                <dd class="font-semibold" :class="scadenzaVicina(riga.stato, riga.dataFine) ? 'text-(--warn-fg)' : 'text-(--fg)'">
                   <template v-if="riga.dataFine">{{ formattaDataItalianaConMese(riga.dataFine) }}</template>
                   <span v-else class="font-normal text-(--fg3)">—</span>
                 </dd>
@@ -436,7 +437,7 @@ const conteggioTesto = computed(() => {
                 </TableCell>
                 <TableCell class="font-semibold text-(--fg)">{{ formattaDataItalianaConMese(riga.dataInizio) }}</TableCell>
                 <TableCell>
-                  <span v-if="riga.dataFine" class="font-semibold text-(--fg)">{{ formattaDataItalianaConMese(riga.dataFine) }}</span>
+                  <span v-if="riga.dataFine" class="font-semibold" :class="scadenzaVicina(riga.stato, riga.dataFine) ? 'text-(--warn-fg)' : 'text-(--fg)'">{{ formattaDataItalianaConMese(riga.dataFine) }}</span>
                   <span v-else class="text-(--fg3)">—</span>
                 </TableCell>
                 <TableCell class="text-right">

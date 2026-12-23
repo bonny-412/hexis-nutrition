@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useElementSize } from '@vueuse/core'
-import { CalendarPlus, CalendarX2, Check, Play, Plus } from '@lucide/vue'
+import { CalendarPlus, CalendarX2, Check, CircleAlert, Play, Plus } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import OrarioVuoto from '@/components/agenda/OrarioVuoto.vue'
 import DaFareOggi from '@/components/agenda/DaFareOggi.vue'
@@ -337,6 +337,7 @@ watch(() => props.giorno, posiziona, { flush: 'post' })
                 <component :is="e.icona" v-if="e.striscia && e.icona" :size="14" class="flex-none" aria-hidden="true" />
                 <span v-if="!e.striscia" class="flex w-full items-center gap-1.5 font-bold leading-4">
                   <Check v-if="e.spunta" :size="14" class="flex-none" aria-hidden="true" />
+                  <CircleAlert v-if="e.sospeso" :size="14" class="flex-none text-(--warn-fg)" aria-hidden="true" data-test="segno-da-concludere" />
                   <component :is="e.icona" v-if="e.icona" :size="14" class="flex-none" aria-hidden="true" />
                   <span class="truncate">{{ e.unaRiga ? e.riga : titolo(e.a) }}</span>
                 </span>

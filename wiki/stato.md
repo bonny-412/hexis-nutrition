@@ -3,7 +3,7 @@ title: Stato del progetto
 tags: [stato]
 stato: stabile
 creato: 2026-08-08
-aggiornato: 2026-12-22
+aggiornato: 2026-12-23
 fonti: [sorgenti/2026-11-27-collaudo-bug.md, docs/superpowers/specs/2026-11-27-blocco-su-piu-giorni-design.md, sorgenti/2026-11-27-webapp-mac-e-privacy.md, sorgenti/2026-11-27-da-fare-dominio-docker-admin.md, sorgenti/2026-11-27-da-fare-gdpr-log-email.md, sorgenti/2026-11-26-richieste-di-edoardo.md, sorgenti/2026-11-26-accordo-con-edoardo.md, sorgenti/2026-11-19-alimenti-bda-json/, sorgenti/2026-08-08-scope-e-stack-iniziali.md, sorgenti/2026-08-08-brainstorming-fondamenta-e-scope-funzionale.md, sorgenti/2026-08-09-migrazione-a-repo-unico.md, sorgenti/2026-08-09-test-su-postgres-locale.md, sorgenti/2026-08-09-docker-solo-in-produzione.md, sorgenti/2026-08-30-hash-pulizia-invalidazione-token.md, ../docs/superpowers/specs/2026-08-31-nuovo-paziente-con-visita-design.md, ../docs/superpowers/specs/2026-09-01-plicometria-circonferenze-design.md, ../docs/superpowers/plans/2026-09-01-plicometria-circonferenze.md, log.md#2026-08-31-handoff--bug-fix-controlli-pazientenuovoview--ux-maiuscola-errori-live, log.md#2026-09-01-handoff--pagina-nuovo-paziente-eta-componente-visita-e-data-nascita-obbligatoria, log.md#2026-09-01-handoff--modulo-plicometria-e-redesign-circonferenze, log.md#2026-09-02-handoff--rifiniture-plicometria-fix-typescript-sulle-select-riorganizzazione-views, ../docs/superpowers/specs/2026-09-02-lista-pazienti-paginata-design.md, ../docs/superpowers/plans/2026-09-02-lista-pazienti-paginata.md, log.md#2026-09-02-handoff--lista-pazienti-paginata-redesign-ui-ricercafiltri-lato-server-archiviazione-paziente, log.md#2026-09-02-handoff--toast-di-notifica-globale-bug-fix-invito-rifiniture-lista-pazienti, ../docs/superpowers/specs/2026-09-02-dettaglio-paziente-andamento-design.md, ../docs/superpowers/plans/2026-09-02-dettaglio-paziente-andamento.md, log.md#2026-09-02-handoff--sezione-andamento-e-redesign-completo-della-pagina-di-dettaglio-paziente, log.md#2026-09-04-handoff--rifiniture-dettagliolista-paziente-elimina-visita-filtri-lato-server-ridisegnati, ../docs/superpowers/specs/2026-09-08-command-palette-design.md, ../docs/superpowers/plans/2026-09-08-command-palette.md, log.md#2026-09-08-handoff--categorie-bmi-oms-command-palette-globale-%E2%8C%98k-gestione-ui-pazienti-archiviati, ../docs/superpowers/specs/2026-09-12-piano-alimentare-design.md, ../docs/superpowers/plans/2026-09-12-piano-alimentare.md]
 ---
 
@@ -42,6 +42,19 @@ Sessione del 22 dicembre 2026: **nuova agenda, eventi Google nel formato V44 e r
 Sessione del 22 dicembre 2026 (seconda parte, nessun codice): **giro di design completo con bozzetti di tutte le schermate principali**. Direzione proposta e **in attesa della conferma di Andrea**. Vedi "Prossimo passo consigliato" e [`docs/ui-review-2026-12-22-direzione.md`](../docs/ui-review-2026-12-22-direzione.md).
 
 Sessione del 22 dicembre 2026 (ultima parte, nessun codice): **giro dell'app con due agenti**, da cui 15 lavori da fare (4 bug, 5 di chiarezza, 6 di aspetto). Vedi "Prossimo passo consigliato" e [`docs/ui-review-2026-12-22-giro-agenti.md`](../docs/ui-review-2026-12-22-giro-agenti.md).
+
+Sessione del 23 dicembre 2026: **blocco 1 dei 15 lavori fatto** (4 bug, ricerca per più parole, interventi piccoli). In staging, non committato; **riavviare il backend**. Vedi "Prossimo passo consigliato".
+
+Sessione del 23 dicembre 2026 (seconda parte): **blocco 2 fatto (C4 e V4), visite da concludere**. Solo frontend, in staging.
+- **Dashboard**: la frase del giorno dice quante visite sono finite ma non registrate. In «Da fare» la scheda «Visite» (scelta da Andrea) le elenca dalla più recente, fino a 30 giorni indietro: il nome apre l'appuntamento in Agenda, dove si può anche annullare, e «Avvia visita» la registra. Una sola richiesta `/agenda` copre settimana corrente e arretrate.
+- **Data della visita**: «Avvia visita» su un appuntamento di un giorno passato propone la data dell'appuntamento, non oggi (parametro `data`, `percorsoAvviaVisita`). Resta modificabile.
+- **Agenda**: passate in tinta chiara, da concludere in ambra ([decisione 0015](decisioni/0015-ridisegno-agenda.md)).
+- **Limite**: nel Mese una visita da concludere può restare dietro «altri N».
+
+Sessione del 23 dicembre 2026 (terza parte): **blocco 3 fatto (V1 e V2), scheda paziente**. Solo frontend, in staging.
+- **Confronto visite**: tolti i due grafici, che ripetevano la tabella (`ConfrontoBarChart.vue` eliminato). Nella tabella ogni misura ha i due valori, la barra della variazione e la variazione, in colore neutro ([decisione 0009](decisioni/0009-palette-verde-petrolio-lime.md)). La differenza della % di massa grassa è in «pt», come nella fascia. La riga BIA è in fondo.
+- **Panoramica**: tolto il grafico BMI (`AndamentoChart.vue` eliminato). La Composizione corporea occupa tutta la larghezza, con la linea dello zero e la variazione a fine serie; compare da due plicometrie in su.
+- **Problema trovato, non corretto**: una visita registrata da «Nuova visita» (scheda, elenco pazienti, link diretti) non conclude l'appuntamento dello stesso giorno, che resta tra le visite da concludere; premendo lì «Avvia visita» se ne registra una seconda. Provato su `hexis_test`. Funziona da «Avvia visita» e scegliendo una visita di oggi nel campo del paziente.
 
 Il progetto vive in **un unico repo git**, `bonny-412/hexis-nutrition`, con la radice in `progetti/hexis-nutrition/`.
 
@@ -822,6 +835,24 @@ Sessione senza codice. Andrea riporta la conversazione del 26 novembre con Edoar
 
 ## Prossimo passo consigliato
 
+**Aggiornato il 23 dicembre 2026, a fine giornata — handoff: blocchi 1, 2 e 3 fatti** (sostituisce «Da dove ripartire» delle voci sotto).
+
+- **Fatto**: 13 dei 15 lavori del [giro con due agenti](../docs/ui-review-2026-12-22-giro-agenti.md). Dettagli nelle tre sessioni del 23 dicembre, in «Dove siamo». Andrea ha detto di fermarsi qui per ora.
+- **Da dove ripartire**, nell'ordine deciso da Andrea:
+  1. **B5**: «Nuova visita» non conclude l'appuntamento del giorno. La soluzione proposta (collegarlo da solo, con una riga che lo dice e la possibilità di scollegarlo) è nel documento, **da confermare con lui**.
+  2. **C2**, più alimenti senza riaprire la finestra.
+  3. **V6**, la settimana del piano: prima un bozzetto approvato.
+  4. Poi un secondo giro con gli agenti.
+- **Da chiedere**: se rendere neutre anche le variazioni dello Storico visite e della fascia in alto, che restano verdi e rosse secondo l'obiettivo; se vuole altri test nuovi (ricerca per più parole, data di nascita).
+- **Verifiche**: vitest 731/731, vue-tsc e build puliti; backend 571/571, non più toccato dopo il blocco 1.
+- **Git**: tutto in staging, da committare. **Riavviare il backend** (ricerca e data di nascita, blocco 1), nessuna migrazione.
+
+**Aggiornato il 23 dicembre 2026 — blocco 1 dei 15 lavori fatto** (aggiorna la voce sotto, che resta valida per i punti ancora da fare).
+
+- **Fatto**: B1-B4, C1, C3, C5, V3, V5 del [documento del giro](../docs/ui-review-2026-12-22-giro-agenti.md).
+- **Scelte da sapere**: «Attiva piano» è un pulsante accanto a «⋯» e non sta più nel menu; con inizio futuro è disattivato e dice «Attivabile dal …». La data di nascita parte dal 1900. Alla ricarica l'app si monta subito e mostra la barra laterale vuota (`CorniceAvvio.vue`); il tema è applicato da uno script in `index.html`, da tenere allineato a `stores/theme.ts` e a `--bg`. I messaggi di conferma sono in alto al centro, sotto l'header. In «Sostituisci alimento» scorre solo l'elenco; sugli schermi bassi solo il contenuto (variante `schermo-basso` in `main.css`).
+- **Verifiche**: backend 571/571, vitest 750/750, vue-tsc e build puliti; browser su `hexis_test` da 375 a 1440 px. Adattati i test di «Attiva piano»; **nessun test nuovo**: chiedere ad Andrea.
+
 **Aggiornato il 22 dicembre 2026, notte fonda — handoff: 15 lavori da fare dal giro con due agenti** (sostituisce «Da dove ripartire» della voce sotto; il resto di quella voce vale).
 
 - **Fatto**: due agenti hanno usato tutta l'area professionista, uno per la chiarezza e uno per l'impatto visivo; Claude ha ricontrollato i punti. **Nessuna modifica al codice.**
@@ -831,7 +862,7 @@ Sessione senza codice. Andrea riporta la conversazione del 26 novembre con Edoar
 - **Più accattivante**: V1 Confronto visite; V2 Panoramica senza il grafico BMI; V3 scadenze vicine in ambra; V4 agenda, passate e da concludere distinte; V5 messaggi di conferma, voce attiva della barra, aloni del login; V6 settimana del piano.
 - **Da dove ripartire**: B1-B4, C1 e gli interventi piccoli (C3, C5, V3, V5); poi C4 con V4; poi V1 e V2; infine C2 e V6. **V6 richiede prima un bozzetto approvato da Andrea.**
 - **Dopo aver corretto tutti i 15 punti**: secondo giro con gli agenti (deciso da Andrea), che riprova le correzioni e i flussi mai provati: 2FA, Google, reset password, notifiche con contenuto, archiviazione del paziente, tastiera, dispositivi veri, con un account pieno di dati. **Gli agenti possono inserire, modificare e cancellare i dati**, su account di prova. Istruzioni in fondo al [documento del giro](../docs/ui-review-2026-12-22-giro-agenti.md#dopo-le-correzioni-secondo-giro-con-gli-agenti).
-- **Da chiedere**: se portare le visite da concludere anche in «Da fare» (C4, sarebbe un'aggiunta); se vuole test nuovi, prima di scriverli.
+- **Da chiedere**: se vuole test nuovi, prima di scriverli.
 - **Ambiente**: dati e server di prova rimossi; per riprovare c'è `.superpowers/kit-prova/LEGGIMI.md`. C1 e B1 toccano il backend: dopo, **riavviarlo**.
 - **Git**: solo documentazione, in staging: il documento del giro, `stato.md`, `log.md`.
 

@@ -5,6 +5,11 @@
 @import "shadcn-vue/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Finestre: quando lo spazio non basta per un elenco che scorre da solo, scorre tutto il contenuto (mai due scroll insieme). */
+@custom-variant schermo-basso {
+  @media (max-height: 600px) { @slot; }
+  @media (max-width: 639.98px) and (max-height: 700px) { @slot; }
+}
 
 /* Altezze di pulsanti e campi. Dove si usa il dito diventano tutte 40 px: sotto è facile mancare il pulsante.
    Conta il puntatore principale, non la larghezza: un portatile resta com'è anche con la finestra stretta. */
@@ -45,6 +50,13 @@
   --ev-chiusura-fg: #183C3A;
   --ev-passato: #EEF3F1;
   --ev-passato-fg: #506B68;
+  /* Passato: metà tinta del tipo, testo appena attenuato (oltre 5:1). Vale per i due temi: usa i colori di quello attivo. */
+  --ev-studio-passato: color-mix(in srgb, var(--ev-studio) 50%, var(--surf));
+  --ev-studio-passato-fg: color-mix(in srgb, var(--ev-studio-fg) 85%, var(--surf));
+  --ev-video-passato: color-mix(in srgb, var(--ev-video) 50%, var(--surf));
+  --ev-video-passato-fg: color-mix(in srgb, var(--ev-video-fg) 85%, var(--surf));
+  --ev-promemoria-passato: color-mix(in srgb, var(--ev-promemoria) 50%, var(--surf));
+  --ev-promemoria-passato-fg: color-mix(in srgb, var(--ev-promemoria-fg) 85%, var(--surf));
   --fg: #183C3A;
   --fg2: #4A6663;
   --fg3: #506B68;
@@ -102,7 +114,7 @@
   --side-bd: rgba(199, 243, 107, 0.16);
   --side-fg: rgba(228, 242, 238, 0.80);
   --side-fg2: rgba(228, 242, 238, 0.64);
-  --side-act-bg: rgba(199, 243, 107, 0.16);
+  --side-act-bg: rgba(61, 191, 174, 0.22); /* petrolio come nel tema scuro: il lime sul verde scuro dava oliva */
 
   /* Token semantici di shadcn-vue, rimappati sulla palette brand sopra
      invece dei grigi neutri di default: ogni componente shadcn (Button,

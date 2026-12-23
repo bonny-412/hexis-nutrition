@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { Appuntamento } from '@/api/agenda'
 import { impaginaSovrapposizioni, minutiDaOra, oraDaMinuti, ORA_FINE_MIN, ORA_ORIGINE_MIN } from '@/utils/agenda'
-import { aspettoEvento, etichettaEvento, iconaTipo, titolo, type Momento } from '@/utils/agendaStile'
+import { aspettoEvento, daConcludere, etichettaEvento, iconaTipo, titolo, type Momento } from '@/utils/agendaStile'
 import { eventiDelGiorno } from '@/utils/blocchi'
 
 // La giornata in una riga, dentro la fascia della Dashboard: ogni impegno al suo orario, più l'ora corrente.
@@ -76,6 +76,8 @@ const riquadri = computed(() => {
 
 function classi(a: Appuntamento): string {
   if (a.tipo === 'BLOCCO') return 'bg-(--hero-track) text-(--on-hero-2)'
+  // Contorno e non icona: nel riquadro di una visita breve l'icona ruberebbe posto al nome.
+  if (daConcludere(a, props.momento)) return 'bg-(--giornata-fatta) text-(--giornata-fatta-fg) border border-(--on-hero-warn)'
   if (aspettoEvento(a, props.momento) === 'passato') return 'bg-(--giornata-fatta) text-(--giornata-fatta-fg)'
   return a.tipo === 'PROMEMORIA' ? 'bg-(--giornata-promemoria) text-(--giornata-promemoria-fg)' : 'bg-(--giornata-visita) text-(--giornata-visita-fg)'
 }

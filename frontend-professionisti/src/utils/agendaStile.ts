@@ -85,8 +85,34 @@ const CLASSI_ASPETTO: Record<AspettoEvento, string> = {
   annullato: 'border border-(--bd2) text-(--fg3) line-through',
 }
 
+/** Il passato tiene una tinta chiara del suo tipo; l'indisponibilità, già grigia, resta grigia. */
+const CLASSI_PASSATO: Record<Appuntamento['tipo'], string> = {
+  VISITA_STUDIO: 'bg-(--ev-studio-passato) text-(--ev-studio-passato-fg)',
+  VIDEOCONSULTO: 'bg-(--ev-video-passato) text-(--ev-video-passato-fg)',
+  PROMEMORIA: 'bg-(--ev-promemoria-passato) text-(--ev-promemoria-passato-fg)',
+  BLOCCO: CLASSI_ASPETTO.passato,
+}
+
+/** Bordo ambra di una visita da concludere, insieme all'icona: si distingue da ciò che è solo passato. */
+export const CLASSI_DA_CONCLUDERE = 'border border-(--warn-fg)'
+
+/** Fondo, testo e bordo di un impegno nelle viste dell'agenda. */
+export function classiImpegno(a: Appuntamento, adesso: Momento): string[] {
+  const aspetto = aspettoEvento(a, adesso)
+  if (aspetto !== 'passato') return [classiAspetto(aspetto)]
+  return daConcludere(a, adesso) ? [CLASSI_PASSATO[a.tipo], CLASSI_DA_CONCLUDERE] : [CLASSI_PASSATO[a.tipo]]
+}
+
 export function classiAspetto(aspetto: AspettoEvento): string {
   return CLASSI_ASPETTO[aspetto]
+}
+
+/**
+ * Pagina per registrare la visita di un appuntamento. Se era di un giorno passato porta con sé quella data:
+ * senza, la visita risulterebbe fatta oggi.
+ */
+export function percorsoAvviaVisita(a: Pick<Appuntamento, 'id' | 'pazienteId' | 'data'>, oggi: string): string {
+  return `/pazienti/${a.pazienteId}/visite/nuova?appuntamentoId=${a.id}${a.data < oggi ? `&data=${a.data}` : ''}`
 }
 
 /** Visita passata ma ancora programmata. */
@@ -106,8 +132,9 @@ export function veste(a: Appuntamento, adesso: Momento) {
   const aspetto = aspettoEvento(a, adesso)
   return {
     // L'annullato è solo contorno: il fondo del riquadro copre ciò che gli sta sotto.
-    classi: [classiAspetto(aspetto), aspetto === 'annullato' ? 'bg-(--surf)' : ''],
+    classi: [...classiImpegno(a, adesso), aspetto === 'annullato' ? 'bg-(--surf)' : ''],
     spunta: conSpunta(a),
+    sospeso: daConcludere(a, adesso),
     icona: iconaTipo(a),
     etichetta: etichettaEvento(a, adesso),
   }

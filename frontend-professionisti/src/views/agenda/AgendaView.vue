@@ -37,7 +37,7 @@ import {
   type TipoAppuntamento,
 } from '@/api/agenda'
 import { useNotificheStore } from '@/stores/notifiche'
-import { nomePaziente, titolo } from '@/utils/agendaStile'
+import { nomePaziente, percorsoAvviaVisita, titolo } from '@/utils/agendaStile'
 import { giornoPerEsteso } from '@/utils/data'
 import { aggiungiGiorni, intervalloVisibile, oggiIso, type VistaAgenda } from '@/utils/agenda'
 import { filtraPerTipo, TIPI_VISIBILI, type TipoVisibile } from '@/utils/filtroAgenda'
@@ -281,7 +281,7 @@ async function onAzione(a: Appuntamento, azione: AzioneAppuntamento) {
     } else if (azione === 'APRI_VIDEO' && a.linkVideo) {
       apriLinkVideo(a.linkVideo)
     } else if (azione === 'AVVIA_VISITA' && a.pazienteId) {
-      await router.push(`/pazienti/${a.pazienteId}/visite/nuova?appuntamentoId=${a.id}`)
+      await router.push(percorsoAvviaVisita(a, oggiIso()))
     } else if (azione === 'MODIFICA') {
       apriModifica(a)
     } else if (azione === 'ANNULLA') {

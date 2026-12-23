@@ -212,12 +212,10 @@ describe('PianoAlimentareFormView — errori durante il salvataggio', () => {
     vi.mocked(api.dettaglio).mockResolvedValue(pianoPieno as never)
     vi.mocked(api.aggiorna).mockResolvedValue(pianoPieno as never)
     vi.mocked(api.cerca).mockResolvedValue({ contenuto: [], paginaCorrente: 0, dimensionePagina: 5, totaleElementi: 0, totalePagine: 1 } as never)
-    const { wrapper } = await monta('/piani-alimentari/piano1')
+    await monta('/piani-alimentari/piano1')
     vi.mocked(api.attiva).mockRejectedValueOnce(erroreRete())
     vi.mocked(api.dettaglio).mockResolvedValue({ ...pianoPieno, stato: 'ATTIVO', versione: 5 } as never)
 
-    await wrapper.find('[data-test="opzioni-piano"]').trigger('click')
-    await flushPromises()
     document.querySelector<HTMLElement>('[data-test="attiva-piano"]')?.click()
     await vi.waitFor(() => expect(api.attiva).toHaveBeenCalledWith('piano1'))
     await flushPromises()

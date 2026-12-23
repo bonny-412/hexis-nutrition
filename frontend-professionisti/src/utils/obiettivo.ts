@@ -61,10 +61,3 @@ export const CLASSE_ESITO: Record<EsitoVariazione, string> = {
   negativo: 'text-(--danger)',
   neutro: 'text-(--fg3)',
 }
-
-/** Colore di riempimento di una barra di variazione, con gli stessi significati di `CLASSE_ESITO`. */
-export const SFONDO_ESITO: Record<EsitoVariazione, string> = {
-  positivo: 'bg-(--green)',
-  negativo: 'bg-(--danger)',
-  neutro: 'bg-(--fg4)',
-}

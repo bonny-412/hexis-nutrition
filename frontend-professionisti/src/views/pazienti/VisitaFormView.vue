@@ -47,6 +47,11 @@ const visitaId = route.params.visitaId as string | undefined
 // Presente quando si arriva da "Avvia visita" dell'agenda o si sceglie una visita di oggi dall'elenco dei pazienti:
 // l'appuntamento viene concluso alla registrazione.
 const appuntamentoId = ref(typeof route.query.appuntamentoId === 'string' ? route.query.appuntamentoId : undefined)
+// Solo con un appuntamento di un giorno passato: la visita si registra in quella data, che resta modificabile.
+const dataAppuntamento = typeof route.query.appuntamentoId === 'string' && typeof route.query.data === 'string'
+  && /^\d{4}-\d{2}-\d{2}$/.test(route.query.data) && !Number.isNaN(Date.parse(route.query.data))
+  ? route.query.data
+  : undefined
 const modalitaModifica = computed(() => !!visitaId)
 
 const paziente = ref<Paziente | null>(null)
@@ -300,6 +305,7 @@ async function onSubmit() {
             ref="datiVisitaForm"
             :sesso="paziente.sesso"
             :dati-iniziali="visitaEsistente"
+            :data-suggerita="dataAppuntamento"
             :altezza-suggerita-cm="ultimaVisita?.altezzaCm"
             :obiettivo-suggerito="ultimaVisita?.obiettivo"
             :parte-dominante-suggerita="ultimaVisita?.parteDominante"

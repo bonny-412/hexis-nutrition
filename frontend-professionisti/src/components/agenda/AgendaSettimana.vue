@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { CalendarPlus, Check } from '@lucide/vue'
+import { CalendarPlus, Check, CircleAlert } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import OrarioVuoto from '@/components/agenda/OrarioVuoto.vue'
 import type { Appuntamento } from '@/api/agenda'
@@ -239,6 +239,7 @@ watch(() => giorni.value[0], posiziona, { flush: 'post' })
             >
               <span class="flex w-full items-center gap-1 font-bold leading-4">
                 <Check v-if="e.spunta" :size="12" class="flex-none" aria-hidden="true" />
+                <CircleAlert v-if="e.sospeso" :size="12" class="flex-none text-(--warn-fg)" aria-hidden="true" data-test="segno-da-concludere" />
                 <component :is="e.icona" v-if="e.icona" :size="12" class="flex-none" aria-hidden="true" />
                 <span class="truncate">{{ e.unaRiga ? `${e.a.oraInizio} ${titolo(e.a)}` : titolo(e.a) }}</span>
               </span>

@@ -169,10 +169,12 @@ function classeColonna(valore: ValoreMantenuto): string {
         <DialogTitle>Sostituisci alimento</DialogTitle>
       </DialogHeader>
 
-      <div v-if="rigaIniziale" class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-1 py-1">
+      <!-- Scorre una cosa sola: l'elenco dei risultati, con il confronto sempre in vista. Sugli schermi bassi, dove
+           all'elenco resterebbero poche righe, scorre invece tutto il contenuto e l'elenco è intero. -->
+      <div v-if="rigaIniziale" class="flex min-h-0 flex-1 flex-col gap-4 px-1 py-1 schermo-basso:overflow-y-auto schermo-basso:overscroll-contain">
         <!-- Confronto: stesse colonne per la riga di partenza e per il sostituto, il valore mantenuto evidenziato in entrambe.
              Le intestazioni delle colonne sono il selettore "Mantieni uguale": la colonna scelta è quella che resta uguale. -->
-        <div class="flex flex-col gap-1 rounded-xl border border-(--div) bg-(--surf) p-2" data-test="confronto">
+        <div class="flex shrink-0 flex-col gap-1 rounded-xl border border-(--div) bg-(--surf) p-2" data-test="confronto">
           <div class="flex flex-col gap-1.5 px-2 sm:flex-row sm:items-center sm:gap-3">
             <span class="flex-1 text-[13px] font-medium text-(--fg2)">
               {{ primoDisponibile !== null ? 'Mantieni uguale' : '' }}
@@ -220,9 +222,9 @@ function classeColonna(valore: ValoreMantenuto): string {
         </p>
 
         <template v-else>
-          <div class="flex min-h-0 flex-col gap-2">
+          <div class="flex min-h-0 flex-col gap-2 schermo-basso:shrink-0">
             <Input ref="inputCerca" v-model="query" class="shrink-0" autocomplete="off" placeholder="Cerca per nome o categoria…" />
-            <div class="flex h-56 min-h-0 flex-col gap-1 overflow-y-auto overscroll-contain">
+            <div data-test="risultati-sostituzione" class="flex h-56 min-h-0 flex-col gap-1 overflow-y-auto overscroll-contain schermo-basso:h-auto schermo-basso:min-h-56 schermo-basso:overflow-visible">
               <p v-if="!query.trim()" class="p-4 text-center text-sm text-(--fg3)">
                 Scrivi il nome di un alimento, per esempio «pasta» o «yogurt».
               </p>
@@ -257,7 +259,7 @@ function classeColonna(valore: ValoreMantenuto): string {
           </div>
         </template>
 
-        <div v-if="altreRigheIniziali > 0" class="flex items-start gap-2.5">
+        <div v-if="altreRigheIniziali > 0" class="flex shrink-0 items-start gap-2.5">
           <Checkbox id="sostituisci-altre-righe" v-model="ancheAltreRighe" data-test="anche-altre-righe" class="mt-0.5" />
           <Label for="sostituisci-altre-righe" class="items-start text-sm leading-snug text-(--fg2)">{{ testoCasella }}</Label>
         </div>

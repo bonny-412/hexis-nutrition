@@ -22,13 +22,24 @@ export function giorniTra(da: string, a: string): number {
   return Math.round((isoATimestamp(a) - isoATimestamp(da)) / MS_PER_GIORNO)
 }
 
+/** Da quanti giorni prima la fine di un piano attivo si segnala in ambra. */
+export const GIORNI_SCADENZA_VICINA = 7
+
+/** Vero se un piano attivo finisce oggi o entro pochi giorni: è il momento di preparare il successivo. */
+export function scadenzaVicina(
+  stato: string | null | undefined, dataFine: string | null | undefined, oggi: string = oggiIso(),
+): boolean {
+  if (stato !== 'ATTIVO' || !dataFine) return false
+  const rimasti = giorniTra(oggi, dataFine)
+  return rimasti >= 0 && rimasti <= GIORNI_SCADENZA_VICINA
+}
+
 export interface AvanzamentoPiano {
   /** 0-100, null se il piano non ha una data di fine. */
   percentuale: number | null
   durataLabel: string
   scadenzaLabel: string
   scadenzaScaduta: boolean
-  scadenzaInGiornata: boolean
 }
 
 function pluralizza(n: number, singolare: string, plurale: string): string {
@@ -47,7 +58,6 @@ export function avanzamentoPiano(dataInizio: string, dataFine: string | null, og
       durataLabel: 'Nessuna data di fine',
       scadenzaLabel: '',
       scadenzaScaduta: false,
-      scadenzaInGiornata: false,
     }
   }
   const durata = Math.max(giorniTra(dataInizio, dataFine), 1)
@@ -65,7 +75,6 @@ export function avanzamentoPiano(dataInizio: string, dataFine: string | null, og
     durataLabel: `Durata ${durataLeggibile(durata)}`,
     scadenzaLabel,
     scadenzaScaduta: rimasti < 0,
-    scadenzaInGiornata: rimasti === 0,
   }
 }
 

@@ -94,12 +94,11 @@ describe('PazienteTabPanoramica', () => {
     expect(wrapper.find('[data-test="panoramica-prima-visita"]').exists()).toBe(true)
   })
 
-  it('mostra il grafico del bmi, e "Dati non disponibili" nella card massa grassa/magra senza plicometria', () => {
+  it('non ripete il BMI, già nella fascia, e senza plicometrie non mostra il grafico della composizione', () => {
     const wrapper = monta([visita({ dataVisita: '2026-06-01', pesoKg: 80 }), visita({ dataVisita: '2026-08-01', pesoKg: 77.5 })])
 
-    expect(wrapper.text()).toContain('BMI')
-    expect(wrapper.text()).toContain('Composizione corporea')
-    expect(wrapper.text()).toContain('Dati non disponibili')
+    expect(wrapper.text()).not.toContain('BMI')
+    expect(wrapper.text()).not.toContain('Composizione corporea')
     expect(wrapper.text()).not.toContain('% Massa grassa')
   })
 
@@ -198,9 +197,10 @@ describe('PazienteTabPanoramica', () => {
       expect(riquadro(wrapper).find('button').exists()).toBe(false)
     })
 
-    it('con due visite i grafici restano e il riquadro parla solo dell\'ultima', () => {
+    it('con due plicometrie il grafico resta e il riquadro parla solo dell\'ultima', () => {
       const wrapper = monta([
         visita({ id: 'v1', dataVisita: '2026-06-01', plicometria: PLICOMETRIA, circonferenze: CIRCONFERENZE }),
+        visita({ id: 'v1b', dataVisita: '2026-07-01', plicometria: PLICOMETRIA }),
         visita({ id: 'v2', dataVisita: '2026-08-01' }),
       ])
 

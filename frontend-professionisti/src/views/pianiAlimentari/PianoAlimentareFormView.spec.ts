@@ -185,7 +185,6 @@ describe('PianoAlimentareFormView', () => {
     await vi.waitFor(() => expect(api.dettaglio).toHaveBeenCalled())
     await wrapper.vm.$nextTick()
 
-    await apriMenuOpzioni(wrapper)
     document.querySelector<HTMLElement>('[data-test="attiva-piano"]')?.click()
     // Il piano di prova è vuoto: dal 28/11/2026 si chiede conferma prima di attivarlo.
     await vi.waitFor(() => expect(document.querySelector('[data-test="avviso-piano-vuoto"]')).not.toBeNull())
@@ -202,7 +201,6 @@ describe('PianoAlimentareFormView', () => {
     await vi.waitFor(() => expect(api.dettaglio).toHaveBeenCalled())
     await wrapper.vm.$nextTick()
 
-    await apriMenuOpzioni(wrapper)
     document.querySelector<HTMLElement>('[data-test="attiva-piano"]')?.click()
     await vi.waitFor(() => expect(document.querySelector('[data-test="conferma-attiva-piano"]')).not.toBeNull())
     document.querySelector<HTMLElement>('[data-test="conferma-attiva-piano"]')?.click()
@@ -259,9 +257,8 @@ describe('PianoAlimentareFormView', () => {
     vi.mocked(api.cerca).mockResolvedValue(paginaPiani([
       { id: 'altro', nome: 'Fase 0', stato: 'ATTIVO', dataInizio: '2026-08-01', dataFine: '2026-10-01' },
     ]))
-    const wrapper = await montaPiano(pianoConAlimenti)
+    await montaPiano(pianoConAlimenti)
 
-    await apriMenuOpzioni(wrapper)
     document.querySelector<HTMLElement>('[data-test="attiva-piano"]')?.click()
     await vi.waitFor(() => expect(document.querySelector('[data-test="avviso-piano-attivo"]')).not.toBeNull())
 
@@ -280,9 +277,8 @@ describe('PianoAlimentareFormView', () => {
   it('un piano con alimenti e nessun altro piano attivo si attiva senza conferma', async () => {
     vi.mocked(api.attiva).mockResolvedValue(undefined as never)
     vi.mocked(api.cerca).mockResolvedValue(paginaPiani([]))
-    const wrapper = await montaPiano(pianoConAlimenti)
+    await montaPiano(pianoConAlimenti)
 
-    await apriMenuOpzioni(wrapper)
     document.querySelector<HTMLElement>('[data-test="attiva-piano"]')?.click()
 
     await vi.waitFor(() => expect(api.attiva).toHaveBeenCalledWith('piano1'))
@@ -293,7 +289,6 @@ describe('PianoAlimentareFormView', () => {
     vi.mocked(api.cerca).mockResolvedValue(paginaPiani([]))
     const wrapper = await montaPiano({ ...pianoConAlimenti, dataFine: null })
 
-    await apriMenuOpzioni(wrapper)
     document.querySelector<HTMLElement>('[data-test="attiva-piano"]')?.click()
     await flushPromises()
 

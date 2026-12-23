@@ -42,6 +42,7 @@ describe('DashboardView', () => {
       props: {
         oggi: '2026-11-25',
         fineFinestraScadenze: '2026-12-02',
+        daConcludere: { voci: [], totale: 0 },
         inScadenza: { voci: [], totale: 0 },
         bozze: { voci: [{
           id: 'bozza-1', nome: 'Piano di prova', pazienteNomeCompleto: 'Paziente di prova',
@@ -52,7 +53,7 @@ describe('DashboardView', () => {
       },
       global: { plugins: [router] },
     })
-    const [scadenze, bozze, inviti] = wrapper.findAll('[role="tab"]')
+    const [, scadenze, bozze, inviti] = wrapper.findAll('[role="tab"]')
     expect(bozze?.text()).toContain('2')
     expect(bozze?.attributes('aria-selected')).toBe('true')
     expect(wrapper.text()).toContain('Piano di prova')
@@ -108,7 +109,7 @@ describe('DashboardView', () => {
       expect(impegni.text()).toContain('09:00')
 
       await vi.advanceTimersByTimeAsync(121 * 60_000)
-      expect(wrapper.get('[data-test="dashboard-riepilogo"]').text()).toBe('Per oggi le visite sono finite.')
+      expect(wrapper.get('[data-test="dashboard-riepilogo"]').text()).toBe('Per oggi le visite sono finite, ma 1 è da concludere.')
       expect(impegni.text()).not.toContain('09:00')
       expect(agendaApi.elenco).toHaveBeenCalledTimes(1)
     } finally {
@@ -148,7 +149,7 @@ describe('DashboardView', () => {
 
       expect(wrapper.text()).toContain('Lunedì 28 dicembre 2026')
       expect(agendaApi.elenco).toHaveBeenCalledTimes(2)
-      expect(agendaApi.elenco).toHaveBeenLastCalledWith('2026-12-28', '2027-01-03')
+      expect(agendaApi.elenco).toHaveBeenLastCalledWith('2026-11-28', '2027-01-03')
       expect(pazientiApi.conteggioAttivi).toHaveBeenCalledTimes(2)
       expect(pianiApi.cerca).toHaveBeenCalledWith(expect.objectContaining({ stato: 'ATTIVO', dataFineDa: '2026-12-28', dataFineA: '2027-01-03' }))
       expect(pazientiApi.cerca).toHaveBeenLastCalledWith(expect.objectContaining({ senzaProssimaVisita: true, dataUltimaVisitaA: '2026-11-16' }))
@@ -283,7 +284,7 @@ describe('DashboardView', () => {
 
     const striscia = wrapper.get('[data-test="dashboard-settimana"]')
     const lunedi = inizioSettimana(oggiIso())
-    expect(agendaApi.elenco).toHaveBeenCalledWith(lunedi, aggiungiGiorni(lunedi, 6))
+    expect(agendaApi.elenco).toHaveBeenCalledWith(aggiungiGiorni(oggiIso(), -30), aggiungiGiorni(lunedi, 6))
     expect(striscia.findAll('a')).toHaveLength(7)
     expect(striscia.text()).toContain('Riepilogo agenda non disponibile')
     expect(striscia.text()).not.toContain('Libero')

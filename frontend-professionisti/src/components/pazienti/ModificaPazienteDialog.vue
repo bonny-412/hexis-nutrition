@@ -39,9 +39,11 @@ import {
   erroreTelefono,
   erroreCellulare,
   erroreDataNascita,
+  DATA_NASCITA_MIN,
   erroreSesso,
   erroreCodiceFiscale,
 } from '@/utils/validators'
+import { oggiIso } from '@/utils/agenda'
 
 const props = defineProps<{
   open: boolean
@@ -64,6 +66,7 @@ const email = ref('')
 const telefono = ref('')
 const cellulare = ref('')
 const dataNascita = ref('')
+const dataNascitaNonValida = ref(false)
 const lavoro = ref('')
 const medicoRiferimento = ref('')
 const stileDiVita = ref<'' | 'SEDENTARIO' | 'POCO_ATTIVO' | 'ATTIVO' | 'MOLTO_ATTIVO' | 'ESTREMAMENTE_ATTIVO'>('')
@@ -82,6 +85,7 @@ function inizializza() {
   telefono.value = props.paziente.telefono ?? ''
   cellulare.value = props.paziente.cellulare ?? ''
   dataNascita.value = props.paziente.dataNascita ?? ''
+  dataNascitaNonValida.value = false
   lavoro.value = props.paziente.lavoro ?? ''
   medicoRiferimento.value = props.paziente.medicoRiferimento ?? ''
   stileDiVita.value = props.paziente.stileDiVita ?? ''
@@ -133,7 +137,7 @@ const onMedicoRiferimentoInput = conFiltro(medicoRiferimento, capitalizzaPrimaLe
 
 function onDataNascitaChange(valore: string) {
   dataNascita.value = valore
-  pulisciErroreSeCorretto('dataNascita', erroreDataNascita, valore)
+  pulisciErroreSeCorretto('dataNascita', (v) => erroreDataNascita(v, dataNascitaNonValida.value), valore)
 }
 
 function onSessoChange(valore: AcceptableValue) {
@@ -158,7 +162,7 @@ function validaCampi(): boolean {
   assegna('email', erroreEmail(email.value))
   assegna('telefono', erroreTelefono(telefono.value))
   assegna('cellulare', erroreCellulare(cellulare.value))
-  assegna('dataNascita', erroreDataNascita(dataNascita.value))
+  assegna('dataNascita', erroreDataNascita(dataNascita.value, dataNascitaNonValida.value))
   assegna('sesso', erroreSesso(sesso.value))
 
   errori.value = nuoviErrori
@@ -244,7 +248,7 @@ async function onSubmit() {
 
             <div class="flex flex-col gap-1.5">
               <Label for="modifica-data-nascita" class="text-[13px] font-medium text-(--fg2)">Data di nascita*</Label>
-              <DatePicker id="modifica-data-nascita" :model-value="dataNascita" :aria-invalid="!!errori.dataNascita" :aria-describedby="errori.dataNascita ? 'modifica-paziente-errore-data-nascita' : undefined" @update:model-value="onDataNascitaChange" />
+              <DatePicker id="modifica-data-nascita" digitabile :min="DATA_NASCITA_MIN" :max="oggiIso()" v-model:non-valido="dataNascitaNonValida" :model-value="dataNascita" :aria-invalid="!!errori.dataNascita" :aria-describedby="errori.dataNascita ? 'modifica-paziente-errore-data-nascita' : undefined" @update:model-value="onDataNascitaChange" />
               <p v-if="errori.dataNascita" id="modifica-paziente-errore-data-nascita" class="text-xs font-medium text-(--danger)">{{ errori.dataNascita }}</p>
             </div>
 

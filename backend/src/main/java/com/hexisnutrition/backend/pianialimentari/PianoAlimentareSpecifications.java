@@ -35,9 +35,16 @@ public final class PianoAlimentareSpecifications {
         };
     }
 
-    /** Match sul nome del piano o su nome/cognome del paziente collegato (nessuna relazione JPA: subquery correlata). */
+    /**
+     * Ogni parola cercata deve trovarsi nel nome del piano o in nome/cognome del paziente collegato
+     * (nessuna relazione JPA: subquery correlata).
+     */
     public static Specification<PianoAlimentare> conRicerca(String ricerca) {
-        String pattern = "%" + TestoLike.letterale(ricerca.toLowerCase()) + "%";
+        return Specification.allOf(TestoLike.parole(ricerca).stream().map(PianoAlimentareSpecifications::conParola).toList());
+    }
+
+    private static Specification<PianoAlimentare> conParola(String parola) {
+        String pattern = "%" + parola + "%";
         return (root, query, cb) -> {
             Subquery<UUID> pazienteConNome = query.subquery(UUID.class);
             var pazienteRoot = pazienteConNome.from(Paziente.class);

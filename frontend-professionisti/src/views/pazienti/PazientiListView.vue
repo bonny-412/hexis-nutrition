@@ -30,6 +30,7 @@ import ErroreLista from '@/components/liste/ErroreLista.vue'
 import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
 import { formattaDataItalianaConMese, isoATimestamp } from '@/utils/data'
 import { ETICHETTE_OBIETTIVO } from '@/utils/visita'
+import { scadenzaVicina } from '@/utils/pianoAlimentare'
 import { classiAvatarPaziente, inizialiPaziente } from '@/utils/paziente'
 import { haElementiInElenco, useVistaLista } from '@/composables/useVistaLista'
 import PulsanteFiltri from '@/components/liste/PulsanteFiltri.vue'
@@ -100,6 +101,10 @@ function notaPiano(paziente: Paziente): string {
   if (giorni === 0) return 'scade oggi'
   if (giorni === 1) return 'scade domani'
   return `scade tra ${giorni} giorni`
+}
+
+function pianoInScadenza(paziente: Paziente): boolean {
+  return scadenzaVicina(paziente.pianoStato, paziente.pianoDataFine)
 }
 
 const ricercaInput = ref('')
@@ -506,7 +511,10 @@ const conteggioTesto = computed(() => {
               <div>
                 <dt class="text-(--fg3)">Piano</dt>
                 <dd class="font-semibold break-words" :class="paziente.pianoStato ? CLASSE_TESTO_STATO_PIANO[paziente.pianoStato] : ''">
-                  <template v-if="paziente.pianoNome">{{ paziente.pianoNome }}</template>
+                  <template v-if="paziente.pianoNome">
+                    {{ paziente.pianoNome }}
+                    <span v-if="pianoInScadenza(paziente)" class="block text-(--warn-fg)">{{ notaPiano(paziente) }}</span>
+                  </template>
                   <span v-else class="font-normal text-(--fg3)">—</span>
                 </dd>
               </div>
@@ -594,7 +602,7 @@ const conteggioTesto = computed(() => {
                 <TableCell class="max-xl:whitespace-normal xl:w-1/2 xl:max-w-0">
                   <template v-if="paziente.pianoNome">
                     <div class="truncate font-semibold max-xl:whitespace-normal" :title="paziente.pianoNome" :class="CLASSE_TESTO_STATO_PIANO[paziente.pianoStato!]">{{ paziente.pianoNome }}</div>
-                    <div class="truncate text-xs text-(--fg3)">{{ notaPiano(paziente) }}</div>
+                    <div class="truncate text-xs" :class="pianoInScadenza(paziente) ? 'font-semibold text-(--warn-fg)' : 'text-(--fg3)'">{{ notaPiano(paziente) }}</div>
                   </template>
                   <span v-else class="text-(--fg3)">—</span>
                 </TableCell>

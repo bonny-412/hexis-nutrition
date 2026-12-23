@@ -7,7 +7,6 @@ import { haCirconferenze } from '@/utils/visita'
 import { Stethoscope, ClipboardPlus, Pencil } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import StatoVuoto from '@/components/StatoVuoto.vue'
-import AndamentoChart from './AndamentoChart.vue'
 import ComposizioneChart from './ComposizioneChart.vue'
 import CirconferenzeCard from './CirconferenzeCard.vue'
 import PlicometriaCard from './PlicometriaCard.vue'
@@ -33,6 +32,8 @@ const didascaliaUltimaVisita = computed(() =>
 // Solo le misure dell'ultima visita: le visite precedenti possono averle, il testo parla di questa.
 const haPlicometria = computed(() => !!ultimaVisita.value?.plicometria)
 const conCirconferenze = computed(() => haCirconferenze(ultimaVisita.value))
+/** Con una sola plicometria il grafico sarebbe un punto isolato: i valori sono già nella fascia e nella card sotto. */
+const conComposizione = computed(() => props.andamento.percentualeGrassoCorporeo.punti.length > 1 || props.andamento.massaMagra.punti.length > 1)
 const misureMancanti = computed(() => {
   if (!ultimaVisita.value) return null
   if (!haPlicometria.value && !conCirconferenze.value) return 'mancano plicometria e circonferenze'
@@ -79,12 +80,8 @@ const misureMancanti = computed(() => {
         >
           I grafici dell'andamento compaiono dalla seconda visita.
         </p>
-        <div v-if="visite.length > 1" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <!-- Il peso è nella fascia in alto (PercorsoPaziente), con i piani sullo stesso asse. -->
-          <AndamentoChart titolo="BMI" unita="" :andamento="andamento.bmi" colore="var(--chart-1)" />
-
-          <ComposizioneChart :grasso="andamento.percentualeGrassoCorporeo" :magra="andamento.massaMagra" />
-        </div>
+        <!-- Peso e BMI sono nella fascia in alto (PercorsoPaziente), con i piani sullo stesso asse. -->
+        <ComposizioneChart v-if="conComposizione" :grasso="andamento.percentualeGrassoCorporeo" :magra="andamento.massaMagra" />
 
         <div
           v-if="haPlicometria || conCirconferenze"

@@ -133,7 +133,12 @@ export function erroreCellulare(valore: string): string | undefined {
     return undefined
 }
 
-export function erroreDataNascita(valore: string): string | undefined {
+/** Prima data di nascita ammessa: scrivendo a mano, un anno battuto male («0198») non deve passare. */
+export const DATA_NASCITA_MIN = '1900-01-01'
+
+export function erroreDataNascita(valore: string, nonValida = false): string | undefined {
+    // Testo scritto che non è una data, o è nel futuro: non è un campo vuoto.
+    if (nonValida) return 'Inserisci una data di nascita valida, non futura.'
     if (!valore.trim()) return 'La data di nascita è obbligatoria.'
     return undefined
 }

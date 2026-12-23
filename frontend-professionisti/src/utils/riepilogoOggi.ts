@@ -1,10 +1,13 @@
 import type { Appuntamento } from '@/api/agenda'
-import { minutiDaOra } from '@/utils/agenda'
+import { minutiDaOra, oggiIso } from '@/utils/agenda'
+import { daConcludere } from '@/utils/agendaStile'
 
 export interface RiepilogoOggi {
   visite: number
   /** Visite programmate non ancora finite: a metà giornata è il numero che serve. */
   rimaste: number
+  /** Visite già finite ma mai registrate né annullate. */
+  daConcludere: number
   promemoria: number
   /** La prossima visita programmata di oggi, se c'è ancora. */
   prossima: Appuntamento | null
@@ -30,6 +33,7 @@ export function riepilogoOggi(appuntamentiDiOggi: Appuntamento[], adesso: Date =
     a.stato === 'PROGRAMMATA'
     && (a.oraInizio === null || minutiDaOra(a.oraInizio) + (a.durataMinuti ?? 0) > minutiAdesso),
   ).length
+  const sospese = visiteAttive.filter((a) => daConcludere(a, { oggi: oggiIso(adesso), minuti: minutiAdesso })).length
   const visiteTesto =
     rimaste === v ? (v === 1 ? 'hai 1 visita' : `hai ${v} visite`)
     : rimaste === 1 ? `ti resta 1 visita su ${v}`
@@ -39,9 +43,18 @@ export function riepilogoOggi(appuntamentiDiOggi: Appuntamento[], adesso: Date =
   let frase: string
   if (v === 0 && promemoria === 0) frase = 'Oggi non hai impegni in programma.'
   else if (v === 0) frase = `Oggi non hai visite in programma, ma ${promemoriaTesto}.`
-  else if (rimaste === 0) frase = promemoria === 0 ? 'Per oggi le visite sono finite.' : `Per oggi le visite sono finite, ma hai ancora ${promemoriaTesto}.`
+  else if (rimaste === 0) {
+    const inSospeso = [
+      sospese === 0 ? null : sospese === 1 ? '1 è da concludere' : `${sospese} sono da concludere`,
+      promemoria === 0 ? null : `hai ancora ${promemoriaTesto}`,
+    ].filter(Boolean).join(' e ')
+    frase = inSospeso ? `Per oggi le visite sono finite, ma ${inSospeso}.` : 'Per oggi le visite sono finite.'
+  }
   else if (promemoria === 0) frase = `Oggi ${visiteTesto}.`
   else frase = `Oggi ${visiteTesto} e ${promemoriaTesto}.`
 
-  return { visite: v, rimaste, promemoria, prossima, frase }
+  // A giornata in corso è una frase a parte: il conto delle visite che restano è già nella prima.
+  if (rimaste > 0 && sospese > 0) frase += sospese === 1 ? ' 1 visita è da concludere.' : ` ${sospese} visite sono da concludere.`
+
+  return { visite: v, rimaste, daConcludere: sospese, promemoria, prossima, frase }
 }

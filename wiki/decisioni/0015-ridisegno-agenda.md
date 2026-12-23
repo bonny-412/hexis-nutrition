@@ -3,7 +3,7 @@ title: 0015 - Ridisegno dell'agenda («Agenda da studio»)
 tags: [adr, ui, frontend, agenda]
 stato: stabile
 creato: 2026-12-22
-aggiornato: 2026-12-22
+aggiornato: 2026-12-23
 fonti: [../../docs/superpowers/specs/2026-12-21-agenda-ridisegno-design.md, ../../docs/superpowers/plans/2026-12-21-agenda-ridisegno.md, ../log.md]
 ---
 
@@ -16,7 +16,8 @@ Andrea ha chiesto un'agenda più moderna. Quella precedente aveva legenda, filtr
 ## Decisione
 
 - **Un solo riquadro**: il titolo è il periodo, poi frecce, «Oggi», menu della vista, «Filtra» e «Nuovo». La legenda non c'è più: i colori si imparano dal menu «Filtra».
-- **Colori pieni per tipo** (token `--ev-*` in `main.css`): visita verde, videoconsulto blu, promemoria ambra, indisponibilità grigia; icona su tutti tranne la visita in studio. Passato o concluso grigio, annullato solo contorno e testo barrato.
+- **Colori pieni per tipo** (token `--ev-*` in `main.css`): visita verde, videoconsulto blu, promemoria ambra, indisponibilità grigia; icona su tutti tranne la visita in studio. Annullato solo contorno e testo barrato.
+- **Passato e da concludere** (dal 2026-12-23, prima era tutto grigio): passato o concluso tiene una tinta chiara del suo tipo (token `--ev-*-passato`); l'indisponibilità resta grigia. Una visita finita ma non registrata ha in più bordo e icona ambra, spiegati in fondo al menu «Filtra». Nel Mese sul telefono è un cerchietto ambra vuoto, nella linea della Dashboard un contorno chiaro.
 - **Settimana**: fascia in alto per chiusure a giornate intere e promemoria senza orario, linea dell'ora, un clic su un orario vuoto crea un appuntamento.
 - **Giorno**: «Libero» dove c'è almeno un'ora tra due impegni, «Da fare oggi», «Avvia visita» solo sul prossimo appuntamento.
 - **Mese**: fino a tre righe per giorno, chiusure come fasce continue; sul telefono puntini.
@@ -28,7 +29,7 @@ Il design non le copriva; si possono cambiare.
 
 - Nella striscia della Dashboard il lucchetto c'è solo per i giorni chiusi del tutto.
 - La Dashboard segue il cambio di giorno: a mezzanotte si ricarica.
-- Una chiusura di più giorni diventa grigia solo alla fine; un promemoria con orario appena passa l'ora.
+- Una chiusura di più giorni diventa passata solo alla fine; un promemoria con orario appena passa l'ora.
 - Un annullato sopra un orario libero si fa da parte a destra, così «Libero» resta leggibile e cliccabile: 48 px con la sola icona, 180 px con nome e orario se la colonna è larga almeno 720 px.
 - «Avvia visita» si calcola su tutti gli appuntamenti: se il prossimo è nascosto dal filtro, non compare su un altro.
 - Il menu «…» sparisce negli impegni stretti o da 15 minuti; le azioni restano nel dettaglio.

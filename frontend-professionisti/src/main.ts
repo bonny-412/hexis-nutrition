@@ -35,4 +35,5 @@ configureApiClient({
   },
 })
 
-void router.isReady().then(() => app.mount('#app'))
+// Subito, senza aspettare la prima rotta (che attende il profilo): intanto App mostra la cornice della pagina.
+app.mount('#app')

@@ -1482,3 +1482,22 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 - Andrea ha messo tutti i punti tra le cose da fare: 4 bug, 5 di chiarezza, 6 di aspetto. Elenco con file e prove nel [documento del giro](../docs/ui-review-2026-12-22-giro-agenti.md).
 - Punto di ripresa in [stato](stato.md#prossimo-passo-consigliato): bug, ricerca per più parole e interventi piccoli. Per la settimana del piano serve prima un bozzetto.
 - Deciso da Andrea: corretti tutti i punti, secondo giro con gli agenti sui flussi non provati, con permesso di inserire, modificare e cancellare i dati di prova.
+
+## [2026-12-23] handoff | Blocco 1 dei 15 lavori: bug, ricerca e interventi piccoli
+
+- Corretti B1-B4, C1, C3, C5, V3, V5 del [giro con due agenti](../docs/ui-review-2026-12-22-giro-agenti.md). Aggiornati [api-contracts](api-contracts.md) e [0009](decisioni/0009-palette-verde-petrolio-lime.md).
+- Backend 571/571, vitest 750/750, vue-tsc e build puliti, prova nel browser da 375 a 1440 px. Nessun test nuovo, nessun commit.
+- Prossimo: C4 con V4 (vedi [stato](stato.md#prossimo-passo-consigliato)).
+
+## [2026-12-23] handoff | Blocco 2: visite da concludere in Dashboard e Agenda
+
+- Fatti C4 e V4 del [giro con due agenti](../docs/ui-review-2026-12-22-giro-agenti.md); aggiornata [0015](decisioni/0015-ridisegno-agenda.md). «Avvia visita» su un giorno passato propone la data dell'appuntamento.
+- Vitest 750/750, vue-tsc pulito, prova nel browser a 1440 px (chiaro e scuro) e 375 px, con una visita registrata davvero. Solo adattati gli spec esistenti, nessun commit.
+- Prossimo: V1 e V2 (vedi [stato](stato.md#prossimo-passo-consigliato)).
+
+## [2026-12-23] handoff | Blocco 3: confronto visite e Panoramica
+
+- Fatti V1 e V2 del [giro con due agenti](../docs/ui-review-2026-12-22-giro-agenti.md); aggiornate [0009](decisioni/0009-palette-verde-petrolio-lime.md) e [0011](decisioni/0011-gerarchia-dei-riquadri.md). Variazioni del Confronto in colore neutro, chiesto da Andrea.
+- Eliminati `ConfrontoBarChart.vue` e `AndamentoChart.vue` con i loro spec; adattati gli altri. Vitest 731/731, vue-tsc pulito, prova nel browser da 375 a 1440 px.
+- Trovato e non corretto: «Nuova visita» non conclude l'appuntamento del giorno. Andrea lo vuole prima di C2 e V6: segnato come B5 nel documento del giro.
+- Sessione chiusa qui. Si riparte da [stato](stato.md#prossimo-passo-consigliato).

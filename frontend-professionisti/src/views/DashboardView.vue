@@ -19,7 +19,7 @@ import PazientiDaRichiamareCard from '@/components/dashboard/PazientiDaRichiamar
 import { ETICHETTE_OBIETTIVO } from '@/utils/visita'
 import { useAuthStore } from '@/stores/auth'
 import { aggiungiGiorni, intervalloVisibile, minutiDaOra } from '@/utils/agenda'
-import { eVisitaAttiva, nomePaziente } from '@/utils/agendaStile'
+import { daConcludere, eVisitaAttiva, nomePaziente, percorsoAvviaVisita } from '@/utils/agendaStile'
 import { formattaDataItalianaConMese } from '@/utils/data'
 import { TONI_STATO } from '@/utils/toniStato'
 import { riepilogoOggi } from '@/utils/riepilogoOggi'
@@ -29,6 +29,8 @@ import { AREA_PAZIENTE_ATTIVA } from '@/config/funzioni'
 const MAX_PROSSIME_VISITE = 6
 /** Righe per gruppo nella card "Da fare": oltre compare "Vedi tutti". */
 const MAX_DA_FARE = 3
+/** Quanto indietro si cercano le visite da concludere: oltre, di solito non servono più. */
+const GIORNI_DA_CONCLUDERE = 30
 
 const auth = useAuthStore()
 const adesso = useAdesso()
@@ -40,8 +42,18 @@ const momento = useMomento()
 const oggi = computed(() => momento.value.oggi)
 const settimanaCorrente = computed(() => intervalloVisibile('SETTIMANA', oggi.value))
 const fineFinestraScadenze = computed(() => settimanaCorrente.value.a)
-/** Appuntamenti della settimana corrente, da lunedì a domenica. */
-const agendaSettimana = ref<Appuntamento[] | null>(null)
+/** Appuntamenti da un mese fa alla domenica di questa settimana: una sola richiesta per la settimana e le visite da concludere. */
+const agenda = ref<Appuntamento[] | null>(null)
+/** Appuntamenti della settimana corrente, da lunedì a domenica (con le indisponibilità iniziate prima). */
+const agendaSettimana = computed(() => agenda.value?.filter((a) => (a.dataFine ?? a.data) >= settimanaCorrente.value.da) ?? null)
+/** Visite finite e mai registrate né annullate, dalla più recente. */
+const visiteDaConcludere = computed<GruppoDaFare<Appuntamento>>(() => {
+  if (!agenda.value) return { voci: null, totale: 0 }
+  const voci = agenda.value
+    .filter((a) => daConcludere(a, momento.value))
+    .sort((x, y) => (y.data + (y.oraInizio ?? '')).localeCompare(x.data + (x.oraInizio ?? '')))
+  return { voci, totale: voci.length }
+})
 const agendaOggi = computed(() => agendaSettimana.value?.filter((a) => a.data === oggi.value) ?? null)
 const promemoriaDaFare = computed(() => agendaSettimana.value?.filter((a) => a.data >= oggi.value && a.tipo === 'PROMEMORIA' && !a.fatto) ?? [])
 const pianiInBozza = ref<GruppoDaFare<PianoAlimentareRigaLista>>({ voci: [], totale: 0 })
@@ -100,13 +112,13 @@ const pazientiVisite = ref<Record<string, Paziente>>({})
 const contestoRichiesto = new Set<string>()
 const idPazientiVisite = computed(() => (prossimeVisite.value ?? []).map((v) => v.pazienteId).filter(Boolean).join(','))
 async function caricaContestoPazienti() {
-  const agenda = richiestaAgenda
+  const richiesta = richiestaAgenda
   const ids = idPazientiVisite.value.split(',').filter((id) => id && !contestoRichiesto.has(id))
   await Promise.allSettled(
     [...new Set(ids)].map(async (id) => {
       contestoRichiesto.add(id)
       const paziente = await dettaglioPaziente(id)
-      if (paziente && agenda === richiestaAgenda) pazientiVisite.value = { ...pazientiVisite.value, [id]: paziente }
+      if (paziente && richiesta === richiestaAgenda) pazientiVisite.value = { ...pazientiVisite.value, [id]: paziente }
     }),
   )
 }
@@ -178,15 +190,15 @@ async function caricaAgenda() {
   const richiesta = ++richiestaAgenda
   erroreAgenda.value = false
   try {
-    const appuntamenti = await elencoAgenda(settimanaCorrente.value.da, settimanaCorrente.value.a)
+    const appuntamenti = await elencoAgenda(aggiungiGiorni(oggi.value, -GIORNI_DA_CONCLUDERE), settimanaCorrente.value.a)
     if (richiesta !== richiestaAgenda) return
-    agendaSettimana.value = appuntamenti
+    agenda.value = appuntamenti
     // Con l'agenda si rilegge anche il contesto di tutti.
     contestoRichiesto.clear()
     await caricaContestoPazienti()
   } catch (causa) {
     if (richiesta !== richiestaAgenda) return
-    agendaSettimana.value = null
+    agenda.value = null
     erroreAgenda.value = true
     segnalaErroreConnessione(causa)
   }
@@ -360,7 +372,7 @@ watch(oggi, caricaTutto)
                   </router-link>
                   <!-- Le visite di oggi si avviano da qui: stesso flusso di "Avvia visita" in agenda (l'appuntamento si conclude al salvataggio). -->
                   <Button v-if="v.tipo !== 'PROMEMORIA' && v.data === oggi && v.pazienteId" as-child :variant="v.id === primaDaAvviare ? 'default' : 'neutral'" size="sm" class="mr-5 shrink-0">
-                    <router-link :to="`/pazienti/${v.pazienteId}/visite/nuova?appuntamentoId=${v.id}`" data-test="dashboard-avvia-visita">
+                    <router-link :to="percorsoAvviaVisita(v, oggi)" data-test="dashboard-avvia-visita">
                       <Play :size="14" /> Avvia visita
                     </router-link>
                   </Button>
@@ -403,8 +415,8 @@ watch(oggi, caricaTutto)
           </div>
         </div>
 
-        <CaricamentoLista v-if="caricamentoDaFare" class="rounded-2xl border border-(--bd) bg-(--surf)" etichetta="Caricamento delle attività da fare" :righe="3" data-test="dashboard-da-fare-skeleton" />
-        <DaFareCard v-else :in-scadenza="pianiInScadenza" :bozze="pianiInBozza" :mai-invitati="maiInvitati" :oggi="oggi" :fine-finestra-scadenze="fineFinestraScadenze" @invitato="onInvitato" />
+        <CaricamentoLista v-if="caricamentoDaFare || (agenda === null && !erroreAgenda)" class="rounded-2xl border border-(--bd) bg-(--surf)" etichetta="Caricamento delle attività da fare" :righe="3" data-test="dashboard-da-fare-skeleton" />
+        <DaFareCard v-else :da-concludere="visiteDaConcludere" :in-scadenza="pianiInScadenza" :bozze="pianiInBozza" :mai-invitati="maiInvitati" :oggi="oggi" :fine-finestra-scadenze="fineFinestraScadenze" @invitato="onInvitato" />
       </div>
     </div>
   </AppShell>

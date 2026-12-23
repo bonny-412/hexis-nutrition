@@ -41,6 +41,8 @@ import {
 const props = defineProps<{
   sesso: string
   datiIniziali?: Visita | null
+  /** Data di un appuntamento passato da concludere; senza, la visita è di oggi. */
+  dataSuggerita?: string
   altezzaSuggeritaCm?: number | null
   obiettivoSuggerito?: Visita['obiettivo'] | null
   parteDominanteSuggerita?: Visita['parteDominante']
@@ -50,7 +52,7 @@ function valoreIniziale(valore: number | null | undefined): string {
   return valore !== null && valore !== undefined ? formattaNumero(valore, 2) : ''
 }
 
-const dataVisita = ref(props.datiIniziali?.dataVisita ?? oggiIso())
+const dataVisita = ref(props.datiIniziali?.dataVisita ?? props.dataSuggerita ?? oggiIso())
 const dataVisitaIniziale = dataVisita.value
 const altezzaCm = ref(
   props.datiIniziali

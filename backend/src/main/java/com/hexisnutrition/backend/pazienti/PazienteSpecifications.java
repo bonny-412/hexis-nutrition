@@ -41,13 +41,17 @@ public final class PazienteSpecifications {
     }
 
     /**
+     * Ogni parola cercata deve trovarsi in almeno uno dei campi, non per forza lo stesso ("Anna Ferri").
      * Nome, cognome e codice fiscale combaciano in qualunque punto; l'email solo dall'inizio:
      * cercando ".com" o "gmail" combacerebbero quasi tutti i pazienti, cercando "mario" si trova ancora mario.rossi@...
      */
     public static Specification<Paziente> conRicerca(String ricerca) {
-        String minuscolo = TestoLike.letterale(ricerca.toLowerCase());
-        String pattern = "%" + minuscolo + "%";
-        String inizio = minuscolo + "%";
+        return Specification.allOf(TestoLike.parole(ricerca).stream().map(PazienteSpecifications::conParola).toList());
+    }
+
+    private static Specification<Paziente> conParola(String parola) {
+        String pattern = "%" + parola + "%";
+        String inizio = parola + "%";
         return (root, query, cb) -> cb.or(
                 cb.like(cb.lower(root.get("nome")), pattern, TestoLike.ESCAPE),
                 cb.like(cb.lower(root.get("cognome")), pattern, TestoLike.ESCAPE),

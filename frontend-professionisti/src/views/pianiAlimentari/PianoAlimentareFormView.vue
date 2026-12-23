@@ -1405,6 +1405,16 @@ function stampaPdf() {
               Note
               <span data-test="contatore-note" class="rounded-full bg-(--hover) px-1.5 text-[11px] font-bold text-(--fg3)">{{ note.length }}</span>
             </Button>
+            <!-- Con inizio futuro il pulsante resta, disattivato, e dice da quando si può attivare. -->
+            <Button
+              v-if="piano && statoPagina === 'BOZZA'"
+              type="button" variant="secondary" data-test="attiva-piano"
+              :disabled="attivazioneInCorso || inizioFuturo"
+              @click="richiediAttivazione"
+            >
+              <CircleCheck />
+              {{ inizioFuturo ? `Attivabile dal ${formattaDataItalianaConMese(piano.dataInizio)}` : 'Attiva piano' }}
+            </Button>
             <DropdownMenu v-if="piano">
               <DropdownMenuTrigger as-child>
                 <Button type="button" data-test="opzioni-piano" variant="neutral" size="icon" aria-label="Altre opzioni" title="Altre opzioni">
@@ -1412,13 +1422,6 @@ function stampaPdf() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" class="w-56">
-                <DropdownMenuItem v-if="statoPagina === 'BOZZA'" data-test="attiva-piano" class="cursor-pointer" :disabled="attivazioneInCorso || inizioFuturo" @click="richiediAttivazione">
-                  <CircleCheck />
-                  <span class="flex flex-col">
-                    Attiva piano
-                    <span v-if="inizioFuturo" class="text-xs text-(--fg3)">Dal {{ formattaDataItalianaConMese(piano?.dataInizio ?? dataInizioInput) }}</span>
-                  </span>
-                </DropdownMenuItem>
                 <DropdownMenuItem data-test="duplica-piano" class="cursor-pointer" @click="duplicaPiano">
                   <Copy />
                   Duplica piano
@@ -1500,7 +1503,7 @@ function stampaPdf() {
                 data-test="obiettivo-kcal-input"
                 type="text" inputmode="numeric" class="w-24 border-(--sage) bg-(--surf) text-base font-semibold"
                 :model-value="obiettivoKcalInput"
-                :placeholder="suggerimentoObiettivo ? String(suggerimentoObiettivo.kcal) : undefined"
+                :placeholder="suggerimentoObiettivo ? String(Math.round(suggerimentoObiettivo.kcal)) : undefined"
                 :aria-invalid="!!errori.obiettivoKcal" :aria-describedby="errori.obiettivoKcal ? 'piano-errore-obiettivoKcal' : undefined"
                 @keydown="bloccaTastoNonIntero"
                 @update:model-value="onObiettivoKcalInput"
