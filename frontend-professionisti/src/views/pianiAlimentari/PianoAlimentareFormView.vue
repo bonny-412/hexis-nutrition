@@ -5,17 +5,20 @@ import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
 import { scorriAlPrimoErrore } from '@/utils/form'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useIntersectionObserver } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import AppShell from '@/components/AppShell.vue'
 import SelezionaPazienteCombobox from '@/components/pazienti/SelezionaPazienteCombobox.vue'
 import AggiungiAlimentoDialog from '@/components/pianiAlimentari/AggiungiAlimentoDialog.vue'
+import RigaGiornoPiano from '@/components/pianiAlimentari/RigaGiornoPiano.vue'
+import RigaGiornoSottile from '@/components/pianiAlimentari/RigaGiornoSottile.vue'
+import SettimanaPiano from '@/components/pianiAlimentari/SettimanaPiano.vue'
 import SostituisciAlimentoDialog from '@/components/pianiAlimentari/SostituisciAlimentoDialog.vue'
 import { Button } from '@/components/ui/button'
 import BarraAzioniForm from '@/components/form/BarraAzioniForm.vue'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { DatePicker } from '@/components/ui/date-picker'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -32,15 +35,17 @@ import {
   crea, dettaglio, aggiorna, attiva as attivaApi, ConflittoPianoError, elimina as eliminaApi, cerca as cercaPiani, noteDelPiano,
   type PianoAlimentare, type NotaPiano, type StatoPiano, type ModalitaPiano, type GiornoSettimana, type TipoPasto,
 } from '@/api/pianiAlimentari'
-import { ErroreRete } from '@/api/client'
-import { nuovaChiaveIdempotenza } from '@/utils/chiaveIdempotenza'
+import { ApiError, ErroreRete } from '@/api/client'
+import ErroreLista from '@/components/liste/ErroreLista.vue'
+import StatoVuoto from '@/components/StatoVuoto.vue'
+import { creazioneRipetibile } from '@/utils/creazioneRipetibile'
 import { messaggioErroreSalvataggio } from '@/utils/erroreSalvataggio'
 import {
   filtraDecimaleItaliano, filtraKcal, kcalPerCampo, numeroItalianoOpzionale, bloccaTastoNonNumerico, bloccaTastoNonIntero,
   erroreDataInizioPiano, erroreDataFinePiano, erroreObiettivoKcal, erroreGrammiPorzione,
 } from '@/utils/validators'
 import { formattaDataItalianaConMese, fraseUltimoSalvataggio } from '@/utils/data'
-import { ArrowLeft, ArrowLeftRight, CalendarRange, CircleCheck, Copy, CopyCheck, LogOut, MoreHorizontal, Pencil, Plus, Printer, Repeat, StickyNote, Trash2, X } from '@lucide/vue'
+import { ArrowLeft, ArrowLeftRight, CalendarRange, CircleCheck, Copy, CopyCheck, LogOut, MoreHorizontal, Pencil, Plus, Printer, Repeat, SearchX, StickyNote, Trash2, X } from '@lucide/vue'
 import PianoNoteSheet from '@/components/pianiAlimentari/PianoNoteSheet.vue'
 import PianoStampa from '@/components/pianiAlimentari/PianoStampa.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -48,6 +53,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { nomeAlimentoLeggibile } from '@/utils/testo'
 import { applicaSostituzione, stessoAlimento } from '@/utils/sostituzioneAlimento'
 import type { DatiAlimentoRiga, ValoreMantenuto } from '@/utils/sostituzioneAlimento'
+import type { GiornoDelPiano } from '@/utils/settimanaPiano'
 import { inizialiPaziente } from '@/utils/paziente'
 import { TONI_STATO } from '@/utils/toniStato'
 import { useConfermaUscita } from '@/composables/useConfermaUscita'
@@ -120,6 +126,7 @@ const modalitaCreazione = computed(() => !pianoIdRoute)
 
 const caricamento = ref(!modalitaCreazione.value || !!duplicaDaQuery)
 const erroreCaricamento = ref<string | null>(null)
+const nonTrovato = ref(false)
 
 // --- Selezione paziente e modalità, prima ancora che il piano esista sul server:
 // tutto (nome, modalità, pasti/target macro/esempi) resta locale finché non si preme
@@ -169,6 +176,14 @@ watch(dataInizioNonValida, () => {
 watch(dataFineNonValida, () => {
   pulisciErroreSeCorretto('dataFine', (v) => erroreDataFinePiano(v, dataInizioEffettiva.value, dataFineNonValida.value), dataFineInput.value)
 })
+function controllaDataInizio() {
+  const errore = erroreDataInizioPiano(dataInizioInput.value, dataInizioNonValida.value)
+  if (errore) errori.value = { ...errori.value, dataInizio: errore }
+}
+function controllaDataFine() {
+  const errore = erroreDataFinePiano(dataFineInput.value, dataInizioEffettiva.value, dataFineNonValida.value)
+  if (errore) errori.value = { ...errori.value, dataFine: errore }
+}
 // Vero quando l'utente ha digitato la data di fine: da lì in poi non viene più precompilata dalla prossima visita.
 const dataFineModificataDallUtente = ref(false)
 function onDataFineChange(valore: string) {
@@ -429,6 +444,16 @@ const GIORNI: { chiave: GiornoSettimana; etichetta: string }[] = [
   { chiave: 'DOMENICA', etichetta: 'Domenica' },
 ]
 const giornoSelezionato = ref<GiornoSettimana>('LUNEDI')
+const etichettaGiorno = computed(() => GIORNI.find((g) => g.chiave === giornoSelezionato.value)!.etichetta)
+// Sul telefono i totali del giorno stanno nel pannello della settimana: quando esce dallo schermo compare la riga sottile.
+const pannelloSettimana = ref<HTMLElement | null>(null)
+const pannelloFuoriVista = ref(false)
+useIntersectionObserver(pannelloSettimana, ([voce]) => { pannelloFuoriVista.value = !voce.isIntersecting })
+/** Dal lunedì alla domenica e viceversa si gira in tondo. */
+function spostaGiorno(passo: 1 | -1) {
+  const indice = GIORNI.findIndex((g) => g.chiave === giornoSelezionato.value)
+  giornoSelezionato.value = GIORNI[(indice + passo + GIORNI.length) % GIORNI.length].chiave
+}
 
 const PASTI_STANDARD: { tipo: TipoPasto; nome: string }[] = [
   { tipo: 'COLAZIONE', nome: 'Colazione' },
@@ -650,6 +675,7 @@ function applicaContenuto(risultato: PianoAlimentare) {
 
 async function caricaPiano(id: string) {
   caricamento.value = true
+  erroreCaricamento.value = null
   try {
     const risultato = await dettaglio(id)
     applicaPiano(risultato)
@@ -658,8 +684,9 @@ async function caricaPiano(id: string) {
     caricaUltimaVisita(risultato.pazienteId).then((visita) => {
       ultimaVisitaSelezionato.value = visita
     })
-  } catch {
-    erroreCaricamento.value = 'Non è stato possibile caricare il piano.'
+  } catch (e) {
+    nonTrovato.value = e instanceof ApiError && e.status === 404
+    erroreCaricamento.value = nonTrovato.value ? 'Piano non trovato.' : 'Non è stato possibile caricare il piano.'
   } finally {
     caricamento.value = false
   }
@@ -698,18 +725,22 @@ async function caricaCopia(idOrigine: string) {
     dataInizioInput.value = oggiIso()
     pazienteSelezionato.value = paziente
     fissaBase()
-  } catch {
-    erroreCaricamento.value = 'Non è stato possibile caricare il piano da duplicare.'
+  } catch (e) {
+    nonTrovato.value = e instanceof ApiError && e.status === 404
+    erroreCaricamento.value = nonTrovato.value ? 'Piano da duplicare non trovato.' : 'Non è stato possibile caricare il piano da duplicare.'
   } finally {
     caricamento.value = false
   }
 }
 
+function caricaPagina() {
+  if (duplicaDaQuery) caricaCopia(duplicaDaQuery)
+  else if (pianoIdRoute) caricaPiano(pianoIdRoute)
+}
+
 onMounted(() => {
-  if (duplicaDaQuery) {
-    caricaCopia(duplicaDaQuery)
-  } else if (pianoIdRoute) {
-    caricaPiano(pianoIdRoute)
+  if (duplicaDaQuery || pianoIdRoute) {
+    caricaPagina()
   } else {
     if (pazienteIdQuery) caricaPazienteQuery(pazienteIdQuery)
     fissaBase()
@@ -762,24 +793,8 @@ function macroRiga(riga: RigaLocale) {
 function kcalPasto(pasto: PastoLocale) {
   return Math.round(pasto.righe.reduce((somma, r) => somma + macroRiga(r).kcal, 0))
 }
-function kcalGiorno(giorno: GiornoSettimana) {
-  // Si arrotonda solo alla fine, come nella tessera «Energia»: sommando i pasti già arrotondati i due numeri divergevano.
-  return Math.round(
-    pastiLocali.value.filter((p) => p.giornoSettimana === giorno)
-      .flatMap((p) => p.righe)
-      .reduce((somma, r) => somma + macroRiga(r).kcal, 0),
-  )
-}
-
-/** Modalità Macros: le kcal del giorno sono il target digitato, non la somma dei pasti (che qui non esistono). */
-function kcalTargetGiorno(giorno: GiornoSettimana) {
-  const target = giorniMacroLocali.value.find((g) => g.giornoSettimana === giorno)?.kcalTarget
-  const kcal = numeroItalianoOpzionale(target ?? '')
-  return kcal ? Math.round(kcal) : 0
-}
-
-const totaliGiornoSelezionato = computed(() => {
-  const righe = pastiDelGiorno.value.flatMap((p) => p.righe)
+function totaliGiorno(giorno: GiornoSettimana) {
+  const righe = pastiLocali.value.filter((p) => p.giornoSettimana === giorno).flatMap((p) => p.righe)
   return righe.reduce(
     (somma, r) => {
       const m = macroRiga(r)
@@ -797,7 +812,26 @@ const totaliGiornoSelezionato = computed(() => {
     },
     { kcal: 0, proteine: 0, carboidrati: 0, grassi: 0, zuccheri: 0, fibre: 0, ferro: 0, calcio: 0, acqua: 0 },
   )
-})
+}
+const totaliGiornoSelezionato = computed(() => totaliGiorno(giornoSelezionato.value))
+
+const obiettivoKcalNumero = computed(() => numeroItalianoOpzionale(obiettivoKcalInput.value) ?? 0)
+
+/** I sette giorni del grafico: la somma dei pasti o, in «Macronutrienti», i target digitati (lì i pasti non esistono). */
+const settimana = computed<GiornoDelPiano[]>(() =>
+  GIORNI.map((g) => {
+    if (modalitaAttiva.value !== 'MACRO') return { ...g, ...totaliGiorno(g.chiave) }
+    const target = giorniMacroLocali.value.find((m) => m.giornoSettimana === g.chiave)
+    const numero = (valore?: string) => numeroItalianoOpzionale(valore ?? '') || 0
+    return {
+      ...g,
+      kcal: numero(target?.kcalTarget),
+      proteine: numero(target?.proteineTarget),
+      carboidrati: numero(target?.carboidratiTarget),
+      grassi: numero(target?.grassiTarget),
+    }
+  }),
+)
 
 function percentuale(valore: number, target: number) {
   return target > 0 ? Math.min(100, Math.round((valore / target) * 100)) : 0
@@ -806,18 +840,17 @@ function percentuale(valore: number, target: number) {
 // Ripartizione indicativa 25% proteine / 50% carboidrati / 25% grassi sull'obiettivo
 // giornaliero, solo per dimensionare le barre di avanzamento delle macro card.
 const macroCardsGiorno = computed(() => {
-  const obiettivo = numeroItalianoOpzionale(obiettivoKcalInput.value) ?? 0
+  const obiettivo = obiettivoKcalNumero.value
   const t = totaliGiornoSelezionato.value
   const targetProteine = (obiettivo * 0.25) / 4
   const targetCarboidrati = (obiettivo * 0.5) / 4
   const targetGrassi = (obiettivo * 0.25) / 9
   return [
-    // "Energia" è l'unica tessera piena (petrolio, barra lime): è il numero a cui tutto il resto si riferisce.
-    // Il rosso non si usa per le proteine: qui non segnala un errore.
-    { label: 'Energia', hero: true, val: Math.round(t.kcal), unit: 'kcal', target: obiettivo, pct: percentuale(t.kcal, obiettivo), barColor: 'var(--lime)', valFg: 'var(--on-hero)' },
-    { label: 'Proteine', hero: false, val: Math.round(t.proteine), unit: 'g', target: targetProteine, pct: percentuale(t.proteine, targetProteine), barColor: 'var(--chart-1)', valFg: 'var(--fg)' },
-    { label: 'Carboidrati', hero: false, val: Math.round(t.carboidrati), unit: 'g', target: targetCarboidrati, pct: percentuale(t.carboidrati, targetCarboidrati), barColor: 'var(--chart-3)', valFg: 'var(--fg)' },
-    { label: 'Grassi', hero: false, val: Math.round(t.grassi), unit: 'g', target: targetGrassi, pct: percentuale(t.grassi, targetGrassi), barColor: 'var(--chart-2)', valFg: 'var(--fg)' },
+    // Proteine, carboidrati e grassi hanno gli stessi colori delle barre della settimana.
+    { label: 'Energia', principale: true, val: Math.round(t.kcal), unit: 'kcal', target: obiettivo, pct: percentuale(t.kcal, obiettivo), colore: 'var(--fg2)' },
+    { label: 'Proteine', principale: false, val: Math.round(t.proteine), unit: 'g', target: targetProteine, pct: percentuale(t.proteine, targetProteine), colore: 'var(--chart-1)' },
+    { label: 'Carboidrati', principale: false, val: Math.round(t.carboidrati), unit: 'g', target: targetCarboidrati, pct: percentuale(t.carboidrati, targetCarboidrati), colore: 'var(--chart-3)' },
+    { label: 'Grassi', principale: false, val: Math.round(t.grassi), unit: 'g', target: targetGrassi, pct: percentuale(t.grassi, targetGrassi), colore: 'var(--chart-2)' },
   ]
 })
 
@@ -1096,9 +1129,9 @@ function validaCampi(): boolean {
   return valido
 }
 
-// Una sola chiave per la creazione del piano: se la risposta di "crea" va persa, il nuovo tentativo riceve lo
+// Creazione del piano ripetibile: se la risposta di "crea" va persa, il nuovo tentativo riceve lo
 // stesso piano invece di crearne un secondo (bug S4 della verifica 3).
-const chiaveCreazione = nuovaChiaveIdempotenza()
+const creazione = creazioneRipetibile<PianoAlimentare>()
 // L'ultimo salvataggio è finito senza risposta (rete o timeout): il server potrebbe averlo applicato lo stesso,
 // e allora la versione locale è vecchia di uno (bug S2 della verifica 3).
 let esitoIncerto = false
@@ -1132,12 +1165,20 @@ async function salva(): Promise<boolean> {
     if (!id) {
       // Primo salvataggio: il piano non esiste ancora sul server, lo si crea ora
       // (non alla scelta di paziente/modalità) e gli si applica subito il resto sotto.
-      const creato = await crea({
+      const richiesta = {
         pazienteId: pazienteSelezionato.value!.id,
         nome: nome.value.trim(),
         modalita: modalitaAttiva.value,
         dataInizio: dataInizioInput.value || undefined,
-      }, chiaveCreazione)
+      }
+      const creaNuovo = (chiave: string) => crea(richiesta, chiave)
+      const creato = await creazione.salva(creaNuovo, (esistente) => {
+        // Nome e modalità li corregge l'aggiornamento sotto. Paziente e data d'inizio di un piano salvato non
+        // cambiano più: la bozza vuota del primo tentativo si toglie e se ne crea un'altra.
+        const stessaBase = esistente.pazienteId === richiesta.pazienteId
+          && (esistente.dataInizio ?? '') === (richiesta.dataInizio ?? '')
+        return stessaBase ? Promise.resolve(esistente) : creazione.sostituisci(() => eliminaApi(esistente.id), creaNuovo)
+      })
       id = creato.id
       versione = creato.versione
       // Da qui il piano esiste: se l'aggiornamento sotto non riesce, il prossimo "Salva" lo aggiorna invece di
@@ -1347,7 +1388,20 @@ function stampaPdf() {
       <div aria-hidden="true" class="h-8 w-60 max-w-full rounded-lg bg-(--hover) motion-safe:animate-pulse" />
       <CaricamentoLista schede etichetta="Caricamento del piano alimentare" :righe="3" />
     </div>
-    <div v-else-if="erroreCaricamento" class="p-6 text-sm text-(--danger)">{{ erroreCaricamento }}</div>
+    <div v-else-if="erroreCaricamento" class="flex flex-col gap-4">
+      <Button as-child variant="ghost-primary" size="sm" class="group -mb-2 -ml-2.5 w-fit font-semibold">
+        <router-link :to="linkIndietro" data-test="link-indietro" @click.capture.prevent="tornaIndietro">
+          <ArrowLeft aria-hidden="true" class="transition-transform duration-150 motion-safe:group-hover:-translate-x-0.5" />
+          {{ testoLinkIndietro }}
+        </router-link>
+      </Button>
+      <h1 class="font-heading text-3xl text-(--fg)">Piano alimentare</h1>
+      <div class="rounded-2xl border border-(--bd) bg-(--surf)">
+        <!-- Se non esiste, riprovare non serve: resta il link per tornare indietro. -->
+        <StatoVuoto v-if="nonTrovato" :icona="SearchX" :titolo="erroreCaricamento" livello="h2" role="status" />
+        <ErroreLista v-else :messaggio="erroreCaricamento" @riprova="caricaPagina" />
+      </div>
+    </div>
 
     <div v-else class="flex flex-col gap-4">
       <Button as-child variant="ghost-primary" size="sm" class="group -mb-2 -ml-2.5 w-fit font-semibold print:hidden">
@@ -1360,7 +1414,7 @@ function stampaPdf() {
       <div v-if="!pronto">
         <h1 class="font-heading text-3xl text-(--fg)">Nuovo piano alimentare</h1>
         <p class="mb-4 mt-1 text-sm text-(--fg3)">Seleziona il paziente per cui creare il nuovo piano.</p>
-        <SelezionaPazienteCombobox v-model="pazienteSelezionato" />
+        <SelezionaPazienteCombobox v-model="pazienteSelezionato" con-nuovo-paziente />
       </div>
 
       <template v-else>
@@ -1385,7 +1439,8 @@ function stampaPdf() {
             </router-link>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
               <div class="flex min-w-0 max-w-full items-center gap-2">
-                <Input v-model="nome" :maxlength="LIMITI_CAMPI.nomePiano" aria-label="Nome del piano" :readonly="solaLettura" class="w-auto max-w-full field-sizing-content font-heading text-xl! sm:text-3xl! text-(--fg)! border-0 p-0 dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent" />
+                <!-- Un nome lungo va a capo invece di tagliarsi; resta un testo su una riga sola, senza Invio. -->
+                <Textarea :model-value="nome" rows="1" :maxlength="LIMITI_CAMPI.nomePiano" aria-label="Nome del piano" :readonly="solaLettura" @update:model-value="(v) => (nome = String(v).replace(/\s*\n\s*/g, ' '))" @keydown.enter.prevent class="min-h-0 w-auto min-w-0 max-w-full resize-none field-sizing-content break-words font-heading text-xl! sm:text-3xl! text-(--fg)! border-0 p-0 dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent" />
                 <Pencil v-if="!solaLettura" :size="16" class="shrink-0 text-(--fg4)" />
               </div>
               <span
@@ -1472,60 +1527,79 @@ function stampaPdf() {
 
         <!-- In sola lettura i fieldset disabilitano i controlli che contengono (campi, date, pulsanti).
              Restano fuori i selettori del giorno, che servono solo a navigare. -->
+        <!-- Un pannello solo per date, obiettivo e settimana: l'obiettivo scritto nella fascia è la linea del grafico.
+             Negli Esempi, che non hanno giorni, resta la fascia. -->
+        <section ref="pannelloSettimana" aria-label="Date, obiettivo e settimana del piano" class="overflow-hidden rounded-2xl border border-(--bd) bg-(--surf) shadow-(--elev) print:hidden">
         <fieldset :disabled="solaLettura" class="contents" :class="classiSolaLettura">
-        <div data-test="fascia-piano" class="flex flex-wrap items-start justify-start gap-3 lg:gap-6 rounded-2xl border border-(--sage) bg-(--mint) p-4 print:hidden">
-          <div class="flex flex-col gap-1">
-            <label v-if="!piano" for="data-inizio" class="text-xs font-medium text-(--green-d)">Data di partenza*</label>
-            <span v-else class="text-xs font-medium text-(--green-d)">Data di partenza</span>
-            <DatePicker
-              v-if="!piano" id="data-inizio" digitabile :model-value="dataInizioInput" @update:model-value="onDataInizioChange"
-              v-model:non-valido="dataInizioNonValida"
-              :aria-invalid="!!errori.dataInizio"
-              :aria-describedby="errori.dataInizio ? 'piano-errore-data-inizio' : undefined"
-              class="border-(--sage) dark:border-(--sage) bg-(--surf) dark:bg-(--surf) hover:bg-(--surf) dark:hover:bg-(--surf) aria-expanded:bg-(--surf) dark:aria-expanded:bg-(--surf) text-base font-semibold"
-            />
-            <span v-else class="font-heading text-lg font-semibold text-(--fg)">{{ formattaDataItalianaConMese(piano.dataInizio) }}</span>
-            <p v-if="errori.dataInizio" id="piano-errore-data-inizio" data-errore class="text-xs font-medium text-(--danger)">{{ errori.dataInizio }}</p>
-          </div>
-          <div class="hidden h-8 w-px bg-(--sage) sm:block" />
-          <div class="flex flex-col gap-1">
-            <span class="flex items-center gap-1.5 text-xs font-medium text-(--green-d)">
-              <label for="obiettivo-kcal">Obiettivo giornaliero*</label>
-              <span
-                data-test="obiettivo-kcal-info"
-                :title="titleObiettivoKcal"
-                class="flex size-4 cursor-help items-center justify-center rounded-full bg-(--surf) text-[11px] font-bold text-(--green-d)"
-              >i</span>
-            </span>
-            <span class="flex items-center gap-2">
-              <Input
-                id="obiettivo-kcal"
-                data-test="obiettivo-kcal-input"
-                type="text" inputmode="numeric" class="w-24 border-(--sage) bg-(--surf) text-base font-semibold"
-                :model-value="obiettivoKcalInput"
-                :placeholder="suggerimentoObiettivo ? String(Math.round(suggerimentoObiettivo.kcal)) : undefined"
-                :aria-invalid="!!errori.obiettivoKcal" :aria-describedby="errori.obiettivoKcal ? 'piano-errore-obiettivoKcal' : undefined"
-                @keydown="bloccaTastoNonIntero"
-                @update:model-value="onObiettivoKcalInput"
-              />
-              <span class="text-xs font-semibold text-(--green-d)">kcal/giorno</span>
-            </span>
-            <p id="piano-errore-obiettivoKcal" v-if="errori.obiettivoKcal" data-errore class="text-xs font-medium text-(--danger)">{{ errori.obiettivoKcal }}</p>
-          </div>
-          <div class="hidden h-8 w-px bg-(--sage) sm:block" />
-          <div class="flex flex-col gap-1">
-            <label for="data-fine" class="text-xs font-medium text-(--green-d)">Fine piano*</label>
-            <DatePicker
-              id="data-fine" digitabile :model-value="dataFineInput" @update:model-value="onDataFineChange"
-              v-model:non-valido="dataFineNonValida"
-              :aria-invalid="!!errori.dataFine"
-              :aria-describedby="errori.dataFine ? 'piano-errore-data-fine' : undefined"
-              class="border-(--sage) dark:border-(--sage) bg-(--surf) dark:bg-(--surf) hover:bg-(--surf) dark:hover:bg-(--surf) aria-expanded:bg-(--surf) dark:aria-expanded:bg-(--surf) text-base font-semibold"
-            />
-            <p v-if="errori.dataFine" id="piano-errore-data-fine" data-errore class="text-xs font-medium text-(--danger)">{{ errori.dataFine }}</p>
+        <div class="@container bg-(--mint) text-(--green-d)">
+          <!-- Da stretto, con la data di partenza ormai fissa, questa sta in una riga piccola e i due campi affiancati. -->
+          <div data-test="fascia-piano" class="grid grid-cols-[minmax(0,1fr)_minmax(9rem,1fr)] items-start justify-start gap-x-3 gap-y-2 px-3 py-2.5 @min-[36rem]:flex @min-[36rem]:flex-wrap @min-[36rem]:gap-x-7 @min-[36rem]:px-4">
+            <div v-if="piano" class="col-span-2 flex items-center gap-2 @min-[36rem]:min-h-(--comando)">
+              <span class="text-xs font-medium">Data di partenza</span>
+              <span class="font-heading text-sm text-(--fg) @min-[36rem]:text-base">{{ formattaDataItalianaConMese(piano.dataInizio) }}</span>
+            </div>
+            <div v-else class="flex min-w-0 flex-col gap-1 @min-[36rem]:flex-row @min-[36rem]:flex-wrap @min-[36rem]:items-center @min-[36rem]:gap-x-2 @min-[36rem]:[&>p]:w-0 @min-[36rem]:[&>p]:min-w-full">
+              <label for="data-inizio" class="text-xs font-medium">Data di partenza*</label>
+              <div class="w-full @min-[36rem]:w-40">
+                <DatePicker
+                  id="data-inizio" digitabile :model-value="dataInizioInput" @update:model-value="onDataInizioChange"
+                  v-model:non-valido="dataInizioNonValida"
+                  @controlla="controllaDataInizio"
+                  :aria-invalid="!!errori.dataInizio"
+                  :aria-describedby="errori.dataInizio ? 'piano-errore-data-inizio' : undefined"
+                  class="border-(--sage) dark:border-(--sage) bg-(--surf) dark:bg-(--surf) hover:bg-(--surf) dark:hover:bg-(--surf) aria-expanded:bg-(--surf) dark:aria-expanded:bg-(--surf) text-base font-semibold"
+                />
+              </div>
+              <p v-if="errori.dataInizio" id="piano-errore-data-inizio" data-errore class="text-xs font-medium text-(--danger)">{{ errori.dataInizio }}</p>
+            </div>
+
+            <div class="flex min-w-0 flex-col gap-1 @min-[36rem]:flex-row @min-[36rem]:flex-wrap @min-[36rem]:items-center @min-[36rem]:gap-x-2 @min-[36rem]:[&>p]:w-0 @min-[36rem]:[&>p]:min-w-full">
+              <span class="flex items-center gap-1.5 text-xs font-medium">
+                <label for="obiettivo-kcal">Obiettivo<span class="hidden @min-[20rem]:inline"> giornaliero</span>*</label>
+                <span
+                  data-test="obiettivo-kcal-info"
+                  :title="titleObiettivoKcal"
+                  class="flex size-4 cursor-help items-center justify-center rounded-full bg-(--surf) text-[11px] font-bold text-(--green-d)"
+                >i</span>
+              </span>
+              <span class="flex items-center gap-2">
+                <Input
+                  id="obiettivo-kcal"
+                  data-test="obiettivo-kcal-input"
+                  type="text" inputmode="numeric" class="w-20 border-(--sage) bg-(--surf) text-base font-semibold text-(--fg)"
+                  :model-value="obiettivoKcalInput"
+                  :placeholder="suggerimentoObiettivo ? String(Math.round(suggerimentoObiettivo.kcal)) : undefined"
+                  :aria-invalid="!!errori.obiettivoKcal" :aria-describedby="errori.obiettivoKcal ? 'piano-errore-obiettivoKcal' : undefined"
+                  @keydown="bloccaTastoNonIntero"
+                  @update:model-value="onObiettivoKcalInput"
+                />
+                <span class="text-xs font-semibold">kcal<span class="hidden @min-[36rem]:inline">/giorno</span></span>
+              </span>
+              <p id="piano-errore-obiettivoKcal" v-if="errori.obiettivoKcal" data-errore class="text-xs font-medium text-(--danger)">{{ errori.obiettivoKcal }}</p>
+            </div>
+
+            <div class="flex min-w-0 flex-col gap-1 @min-[36rem]:flex-row @min-[36rem]:flex-wrap @min-[36rem]:items-center @min-[36rem]:gap-x-2 @min-[36rem]:[&>p]:w-0 @min-[36rem]:[&>p]:min-w-full" :class="!piano && 'col-span-2'">
+              <label for="data-fine" class="text-xs font-medium">Fine piano*</label>
+              <div class="w-full @min-[36rem]:w-40">
+                <DatePicker
+                  id="data-fine" digitabile :model-value="dataFineInput" @update:model-value="onDataFineChange"
+                  v-model:non-valido="dataFineNonValida"
+                  @controlla="controllaDataFine"
+                  :aria-invalid="!!errori.dataFine"
+                  :aria-describedby="errori.dataFine ? 'piano-errore-data-fine' : undefined"
+                  class="border-(--sage) dark:border-(--sage) bg-(--surf) dark:bg-(--surf) hover:bg-(--surf) dark:hover:bg-(--surf) aria-expanded:bg-(--surf) dark:aria-expanded:bg-(--surf) text-base font-semibold"
+                />
+              </div>
+              <p v-if="errori.dataFine" id="piano-errore-data-fine" data-errore class="text-xs font-medium text-(--danger)">{{ errori.dataFine }}</p>
+            </div>
           </div>
         </div>
+        </fieldset>
+        <!-- Fuori dal fieldset: anche in un piano concluso i giorni si cambiano. -->
+        <SettimanaPiano v-if="modalitaAttiva !== 'ESEMPI'" v-model="giornoSelezionato" :giorni="settimana" :obiettivo="obiettivoKcalNumero" />
+        </section>
 
+        <fieldset :disabled="solaLettura" class="contents" :class="classiSolaLettura">
         <!-- Esempi intercambiabili (ridisegno 2026-11-25): una sezione per categoria con titolo e numero
              di esempi; ogni esempio è una scheda bianca "Esempio N" con i totali in fondo, così gli
              esempi della stessa categoria si confrontano a colpo d'occhio. Prima: grigio su grigio,
@@ -1676,37 +1750,13 @@ function stampaPdf() {
 
         </fieldset>
 
-      <div v-if="modalitaAttiva === 'MACRO'" class="flex flex-col gap-4 sm:grid sm:grid-cols-[200px_minmax(0,1fr)] sm:items-start">
-        <!-- Dropdown Mobile -->
-        <NativeSelect v-model="giornoSelezionato" class="w-full sm:hidden">
-          <NativeSelectOption v-for="giorno in GIORNI" :key="giorno.chiave" :value="giorno.chiave">
-            {{ giorno.etichetta }}{{ kcalTargetGiorno(giorno.chiave) ? `, ${kcalTargetGiorno(giorno.chiave)} kcal` : '' }}
-          </NativeSelectOption>
-        </NativeSelect>
-
-        <!-- Sidebar Giorni Desktop -->
-        <div class="hidden overflow-hidden rounded-xl border border-(--bd) bg-(--surf) sm:block divide-y divide-(--div)">
-          <button
-            v-for="giorno in GIORNI"
-            :key="giorno.chiave"
-            data-test="giorno-tab"
-            class="flex w-full items-center justify-between px-4 py-3 text-left transition-all hover:bg-(--mint)/40"
-            :class="giornoSelezionato === giorno.chiave
-              ? 'bg-(--mint) text-(--green-d) font-semibold border-l-4 border-(--green) pl-3'
-              : 'text-(--fg2)'"
-            @click="giornoSelezionato = giorno.chiave"
-          >
-            <span class="text-sm">{{ giorno.etichetta }}</span>
-            <span class="text-xs font-normal">{{ kcalTargetGiorno(giorno.chiave) || '—' }}</span>
-          </button>
-        </div>
-
-        <!-- Pannello Form Target Macro -->
+      <div v-if="modalitaAttiva === 'MACRO'">
+        <!-- Target del giorno scelto nella settimana -->
         <fieldset :disabled="solaLettura" class="contents" :class="classiSolaLettura">
         <div v-if="macroDelGiornoSelezionato" class="rounded-2xl border border-(--bd) bg-(--surf) p-5">
           <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-heading text-base font-semibold text-(--fg)">
-              Target macro · {{ GIORNI.find(g => g.chiave === giornoSelezionato)?.etichetta }}
+              Target macro di {{ etichettaGiorno.toLowerCase() }}
             </h3>
             <Button
               v-if="!solaLettura"
@@ -1798,47 +1848,18 @@ function stampaPdf() {
         </fieldset>
       </div>
 
-      <div v-if="modalitaAttiva === 'PASTI'" class="flex flex-col gap-4 sm:grid sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start">
-        <NativeSelect v-model="giornoSelezionato" class="sm:hidden">
-          <NativeSelectOption v-for="giorno in GIORNI" :key="giorno.chiave" :value="giorno.chiave">
-            {{ giorno.etichetta }}{{ kcalGiorno(giorno.chiave) ? `, ${kcalGiorno(giorno.chiave)} kcal` : '' }}
-          </NativeSelectOption>
-        </NativeSelect>
-
-        <div class="hidden overflow-hidden rounded-xl border border-(--bd) bg-(--surf) sm:sticky sm:top-0 sm:block divide-y divide-(--div) print:static">
-          <button
-            v-for="giorno in GIORNI"
-            :key="giorno.chiave"
-            data-test="giorno-tab"
-            class="flex w-full items-center justify-between px-4 py-3 text-left transition-all hover:bg-(--mint)/40"
-            :class="giornoSelezionato === giorno.chiave 
-              ? 'bg-(--mint) text-(--green-d) font-semibold border-l-4 border-(--green) pl-3' 
-              : 'text-(--fg2)'"
-            @click="giornoSelezionato = giorno.chiave"
-          >
-            <span class="text-sm">{{ giorno.etichetta }}</span>
-            <span class="text-xs font-normal">{{ kcalGiorno(giorno.chiave) || '—' }}</span>
-          </button>
-        </div>
-
-        <fieldset :disabled="solaLettura" class="contents" :class="classiSolaLettura">
-        <div class="flex flex-col gap-3">
-          <!-- Sempre visibili mentre si scorre tra i pasti: è il riscontro che serve mentre si compone il giorno. -->
-          <div class="sticky top-0 z-10 -mx-1 -mt-1 grid grid-cols-2 gap-2 bg-(--bg) px-1 pb-1 pt-1 sm:grid-cols-[1.5fr_1fr_1fr_1fr] lg:grid-cols-4 print:static" data-test="macro-card-giorno">
-            <div
-              v-for="m in macroCardsGiorno" :key="m.label"
-              class="rounded-xl border p-3"
-              :class="m.hero ? 'border-(--hero-d) bg-(--hero)' : 'border-(--bd) bg-(--surf)'"
-            >
-              <p class="text-xs font-medium" :class="m.hero ? 'text-(--on-hero-2)' : 'text-(--fg3)'">{{ m.label }}</p>
-              <p class="font-heading text-lg font-semibold" :style="{ color: m.valFg }">
-                {{ m.val }}<span class="ml-0.5 text-xs font-normal" :class="m.hero ? 'text-(--on-hero-2)' : 'text-(--fg3)'">{{ m.unit }}</span>
-                <span v-if="m.hero && m.target > 0" class="ml-1 text-xs font-normal" :class="m.hero ? 'text-(--on-hero-2)' : 'text-(--fg3)'">di {{ Math.round(m.target) }}</span>
-              </p>
-              <div class="mt-2 h-1 overflow-hidden rounded-full" :class="m.hero ? 'bg-(--hero-track)' : 'bg-(--div)'">
-                <div class="h-full rounded-full" :style="{ width: m.pct + '%', background: m.barColor }" />
-              </div>
+      <div v-if="modalitaAttiva === 'PASTI'" class="flex flex-col gap-3">
+          <!-- Sempre in vista mentre si scorre tra i pasti: è il riscontro che serve mentre si compone il giorno. -->
+          <!-- Telefono: alta zero, così quando compare non sposta i pasti. -->
+          <div class="sticky -top-4 z-10 -mb-3 h-0 sm:hidden print:hidden">
+            <div v-if="pannelloFuoriVista" class="-mx-1 bg-(--bg) px-1 pt-2 pb-1">
+              <RigaGiornoSottile
+                :etichetta="etichettaGiorno" :kcal="totaliGiornoSelezionato.kcal" :obiettivo="obiettivoKcalNumero" @sposta="spostaGiorno"
+              />
             </div>
+          </div>
+          <div class="sticky -top-4 z-10 -mx-1 -mt-2 hidden bg-(--bg) px-1 pt-2 pb-1 sm:block print:static">
+            <RigaGiornoPiano :etichetta="etichettaGiorno" :misure="macroCardsGiorno" @sposta="spostaGiorno" />
           </div>
           <dl data-test="micro-giorno" class="flex flex-wrap gap-x-5 gap-y-1 px-1 text-xs">
             <div v-for="m in macroCardsPiccole" :key="m.label" class="flex items-baseline gap-1.5 whitespace-nowrap">
@@ -1847,6 +1868,7 @@ function stampaPdf() {
             </div>
           </dl>
 
+          <fieldset :disabled="solaLettura" class="contents" :class="classiSolaLettura">
           <div
             v-for="pasto in pastiDelGiorno" :key="pasto.clientId"
             data-test="card-pasto"
@@ -1955,8 +1977,8 @@ function stampaPdf() {
                     <th class="w-20 px-2 pb-1.5 pt-2 text-right text-xs font-medium text-(--fg3)">Qtà g</th>
                     <th class="px-2 pb-1.5 pt-2 text-right text-xs font-medium text-(--fg3)">Kcal</th>
                     <th class="px-2 pb-1.5 pt-2 text-right text-xs font-medium text-(--fg3)">Prot. g</th>
-                    <th class="px-2 pb-1.5 pt-2 text-right text-xs font-medium text-(--fg3)">Gras. g</th>
                     <th class="px-2 pb-1.5 pt-2 text-right text-xs font-medium text-(--fg3)">Carb. g</th>
+                    <th class="px-2 pb-1.5 pt-2 text-right text-xs font-medium text-(--fg3)">Grassi g</th>
                     <th class="px-2 pb-1.5 pt-2 text-right text-xs font-medium text-(--fg3)">Zucc. g</th>
                     <th class="px-2 pb-1.5 pt-2 text-right text-xs font-medium text-(--fg3)">Fibra g</th>
                     <th class="px-2 pb-1.5 pt-2 text-right text-xs font-medium text-(--fg3)">Ferro mg</th>
@@ -1983,8 +2005,8 @@ function stampaPdf() {
                     </td>
                     <td class="p-2 text-right text-xs font-bold text-(--fg)">{{ Math.round(macroRiga(riga).kcal) }}</td>
                     <td class="p-2 text-right text-xs text-(--fg2)">{{ Math.round(macroRiga(riga).proteine) }}</td>
-                    <td class="p-2 text-right text-xs text-(--fg2)">{{ Math.round(macroRiga(riga).grassi) }}</td>
                     <td class="p-2 text-right text-xs text-(--fg2)">{{ Math.round(macroRiga(riga).carboidrati) }}</td>
+                    <td class="p-2 text-right text-xs text-(--fg2)">{{ Math.round(macroRiga(riga).grassi) }}</td>
                     <td class="p-2 text-right text-xs text-(--fg2)">{{ Math.round(macroRiga(riga).zuccheri) }}</td>
                     <td class="p-2 text-right text-xs text-(--fg2)">{{ Math.round(macroRiga(riga).fibre) }}</td>
                     <td class="p-2 text-right text-xs text-(--fg2)">{{ Math.round(macroRiga(riga).ferro) }}</td>
@@ -2045,8 +2067,7 @@ function stampaPdf() {
             <Plus :size="16" />
             Aggiungi pasto
           </button>
-        </div>
-        </fieldset>
+          </fieldset>
       </div>
 
       <BarraAzioniForm
@@ -2175,7 +2196,7 @@ function stampaPdf() {
         <AlertDialogHeader>
           <AlertDialogTitle>Copiare il pasto negli altri giorni?</AlertDialogTitle>
           <AlertDialogDescription>
-            In alcuni giorni questo pasto ha già degli alimenti: verranno sostituiti con quelli di {{ GIORNI.find((g) => g.chiave === giornoSelezionato)?.etichetta.toLowerCase() }}.
+            In alcuni giorni questo pasto ha già degli alimenti: verranno sostituiti con quelli di {{ etichettaGiorno.toLowerCase() }}.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

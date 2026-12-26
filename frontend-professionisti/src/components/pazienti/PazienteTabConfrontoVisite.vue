@@ -28,6 +28,11 @@ watch(
   },
 )
 
+// «Prima» è sempre la più vecchia: scegliendo le date al contrario, le due visite si scambiano.
+watch([idxA, idxB], ([a, b]) => {
+  if (a > b) [idxA.value, idxB.value] = [b, a]
+})
+
 const visitaA = computed<Visita | undefined>(() => props.visite[idxA.value])
 const visitaB = computed<Visita | undefined>(() => props.visite[idxB.value])
 
@@ -151,20 +156,20 @@ function formattaVariazione(variazione: number | null, unita: string, decimali?:
   <div v-else class="space-y-5">
     <div class="flex flex-wrap items-end gap-4">
       <label class="flex flex-col gap-1.5">
-        <Label class="text-[13px] font-medium text-(--fg2)">Visita A</Label>
+        <Label class="text-[13px] font-medium text-(--fg2)">Prima</Label>
         <NativeSelect v-model="idxA" class="[&_select]:bg-(--surf)">
           <NativeSelectOption v-for="(v, i) in visite" :key="v.id" :value="i">{{ formattaDataItalianaConMese(v.dataVisita) }}</NativeSelectOption>
         </NativeSelect>
       </label>
       <span class="mb-1.5 text-(--fg3)">→</span>
       <label class="flex flex-col gap-1.5">
-        <Label class="text-[13px] font-medium text-(--fg2)">Visita B</Label>
+        <Label class="text-[13px] font-medium text-(--fg2)">Dopo</Label>
         <NativeSelect v-model="idxB" class="[&_select]:bg-(--surf)">
           <NativeSelectOption v-for="(v, i) in visite" :key="v.id" :value="i">{{ formattaDataItalianaConMese(v.dataVisita) }}</NativeSelectOption>
         </NativeSelect>
       </label>
       <p class="min-w-0 flex-1 basis-72 text-xs text-(--fg3) lg:text-right" data-test="confronto-nota">
-        Le barre mostrano la variazione in % rispetto alla visita A.
+        Le barre mostrano di quanto è cambiato ogni valore, in %.
       </p>
     </div>
 

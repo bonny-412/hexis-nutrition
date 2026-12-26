@@ -11,6 +11,7 @@ import { ApiError, ErroreRete } from '@/api/client'
 import type { Paziente, Visita } from '@/api/pazienti'
 
 vi.mock('@/api/pazienti')
+vi.mock('@/api/agenda', () => ({ elenco: vi.fn().mockResolvedValue([]) }))
 vi.mock('vue-sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }))
@@ -212,6 +213,34 @@ describe('VisitaFormView', () => {
     expect(chiavi).toHaveLength(2)
     expect(chiavi[0]).toEqual(expect.any(String))
     expect(chiavi[1]).toBe(chiavi[0])
+    expect(router.currentRoute.value.fullPath).toBe('/pazienti/1')
+  })
+
+  // Difetto D1 del secondo giro (26/12/2026): il primo tentativo era riuscito e il peso è stato corretto dopo.
+  it('se il primo tentativo era riuscito applica la correzione alla visita già creata', async () => {
+    vi.mocked(pazientiApi.dettaglio).mockResolvedValue(pazienteEsempio())
+    vi.mocked(pazientiApi.visite).mockResolvedValue([])
+    vi.mocked(pazientiApi.creaVisita).mockReset()
+    vi.mocked(pazientiApi.creaVisita)
+      .mockRejectedValueOnce(new ErroreRete(new TypeError('Failed to fetch')))
+      .mockRejectedValueOnce(new ApiError(
+        409,
+        JSON.stringify({ codice: 'CREAZIONE_GIA_RIUSCITA', creato: { ...visitaEsempio(), id: 'gia-creata' } }),
+        'CREAZIONE_GIA_RIUSCITA',
+      ))
+    vi.mocked(pazientiApi.aggiornaVisita).mockReset()
+    vi.mocked(pazientiApi.aggiornaVisita).mockResolvedValue(visitaEsempio())
+    const { wrapper, router } = await monta('/pazienti/1/visite/nuova')
+    await wrapper.find('#altezza').setValue('178')
+    await wrapper.find('#peso').setValue('68')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    await wrapper.find('#peso').setValue('86')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(pazientiApi.aggiornaVisita).toHaveBeenCalledExactlyOnceWith('1', 'gia-creata', expect.objectContaining({ pesoKg: 86 }))
     expect(router.currentRoute.value.fullPath).toBe('/pazienti/1')
   })
 

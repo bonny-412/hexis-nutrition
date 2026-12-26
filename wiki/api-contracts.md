@@ -3,7 +3,7 @@ title: Contratti API
 tags: [api]
 stato: in-discussione
 creato: 2026-08-08
-aggiornato: 2026-12-21
+aggiornato: 2026-12-26
 fonti: [docs/superpowers/specs/2026-11-27-blocco-su-piu-giorni-design.md, docs/superpowers/specs/2026-11-10-agenda-design.md, decisioni/0007-appuntamenti-e-visite-registrate.md, sorgenti/2026-08-08-scope-e-stack-iniziali.md, sorgenti/2026-08-08-brainstorming-fondamenta-e-scope-funzionale.md, sorgenti/2026-08-09-migrazione-a-repo-unico.md, log.md#2026-09-03-handoff--modifica-anagrafica-paziente-e-creazionemodifica-visita, decisioni/0005-alimenti-bda-e-custom.md, docs/superpowers/specs/2026-09-12-piano-alimentare-design.md]
 ---
 
@@ -25,7 +25,7 @@ Endpoint del sotto-progetto "Fondamenta" (vedi [decisioni/0002](decisioni/0002-a
 | PUT | `/pazienti/{id}` | PROFESSIONISTA | Aggiorna **solo l'anagrafica** (stessi campi/validazioni di `POST /pazienti` esclusa `visita`); non tocca le visite del paziente; 404 se appartiene a un altro professionista, 400 su validazione. Nessun controllo di unicità sul codice fiscale (stesso comportamento della creazione) |
 | GET | `/pazienti/{id}/visite` | PROFESSIONISTA | Storico visite del paziente, ordinato per `dataVisita` crescente; ogni voce include `plicometria` annidata (nullable, presente solo se la plicometria è stata eseguita per quella visita); 404 se il paziente appartiene a un altro professionista |
 | GET | `/pazienti/{id}/visite/storico` | PROFESSIONISTA | Dal 2026-10-06. Storico visite **paginato**, dalla più recente (query `pagina` default 0, `dimensione` default 5, max 100). Risponde `{contenuto, paginaCorrente, dimensionePagina, totaleElementi, totalePagine}`; ogni elemento è `{visita, posizione, deltaPesoKg, deltaPercentualeGrasso}`: `posizione` è 0 per la più recente, i delta sono rispetto alla visita precedente anche se fuori pagina (`null` per la prima visita, o per la massa grassa se manca la plicometria in una delle due). Usato dal tab "Storico visite", che accoda i blocchi da 5 con "Carica altre visite"; `GET /pazienti/{id}/visite` resta per andamento e confronto Dal 2026-11-27 l'ordine è `dataVisita` desc poi `creatoIl` desc, e la visita precedente dell'ultima della pagina segue lo stesso ordine: le variazioni non dipendono più dalla dimensione della pagina (collaudo bug 03). Anche `GET /pazienti/{id}/visite` è in ordine (data, creazione) crescente. |
-| POST | `/pazienti/{id}/visite` | PROFESSIONISTA | Crea una nuova visita per un paziente **già esistente** (stesso `VisitaRequest` annidato in `POST /pazienti`), 201; un paziente può avere più visite nel tempo; 404 se il paziente appartiene a un altro professionista, 400 su validazione. Dal 2026-11-15 query opzionale `appuntamentoId`: se presente, salvare la visita **conclude** l'appuntamento collegato (vedi sezione Agenda) |
+| POST | `/pazienti/{id}/visite` | PROFESSIONISTA | Crea una nuova visita per un paziente **già esistente** (stesso `VisitaRequest` annidato in `POST /pazienti`), 201; un paziente può avere più visite nel tempo; 404 se il paziente appartiene a un altro professionista, 400 su validazione. Dal 2026-12-26 `dataVisita` futura è rifiutata con 400 (anche in `PUT` e nella visita di `POST /pazienti`); «oggi» è quello di Europe/Rome (`ValidazioneConfig`). Dal 2026-11-15 query opzionale `appuntamentoId`: se presente, salvare la visita **conclude** l'appuntamento collegato (vedi sezione Agenda) |
 | GET | `/pazienti/{id}/visite/{visitaId}` | PROFESSIONISTA | Dettaglio di una singola visita (usato per precompilare la pagina di modifica); 404 se la visita non esiste o non appartiene a quel paziente/professionista |
 | PUT | `/pazienti/{id}/visite/{visitaId}` | PROFESSIONISTA | Aggiorna una visita esistente. Ricalcola sempre BMI/WHR/WHtR/MAMC da zero (azzerati prima del ricalcolo, così un campo rimosso in modifica non lascia un valore "stale"); se la richiesta include `plicometria`, la precedente (se presente) viene eliminata e ricalcolata da zero — stesso comportamento della creazione, applicato in modo speculare; 404 se la visita non esiste o non appartiene a quel paziente/professionista, 400 su validazione |
 | DELETE | `/pazienti/{id}/visite/{visitaId}` | PROFESSIONISTA | Elimina definitivamente una visita (204), plicometria associata inclusa (nessun `ON DELETE CASCADE` sulla FK, eliminata esplicitamente prima della visita); nessun vincolo sul numero minimo di visite rimaste — un paziente può restare senza visite, l'app gestisce già quello stato ovunque; 404 se la visita non esiste o non appartiene a quel paziente/professionista |
@@ -195,12 +195,13 @@ Vedi [decisioni/0014](decisioni/0014-accesso-due-fattori.md) e [moduli/accesso-d
 
 Un `POST` con l'header `Idempotency-Key` (al massimo 100 caratteri) viene eseguito una volta sola per utente e chiave (`IdempotenzaFilter`, tabella `richieste_idempotenti`). Così, se la risposta va persa e il frontend riprova, non si crea un doppione.
 
-- **Stessa chiave, stessa richiesta, prima già riuscita**: risponde con lo stato e il corpo salvati della prima, senza eseguirla di nuovo.
+- **Stessa chiave, stesso contenuto, prima già riuscita**: risponde con lo stato e il corpo salvati della prima, senza eseguirla di nuovo.
+- **Stessa chiave e percorso, contenuto diverso (corpo o query), prima già riuscita** (dal 2026-12-26): `409` con `codice: "CREAZIONE_GIA_RIUSCITA"` e `creato`, la risposta della prima richiesta. Il client applica la correzione a quell'elemento. Senza un `id` nella risposta salvata: `422`.
 - **Prima richiesta ancora in corso**: `409` con corpo `RICHIESTA_IN_CORSO`. Dopo 5 minuti senza risposta la prenotazione si considera abbandonata.
-- **Stessa chiave su un altro metodo o percorso** (query compresa): `422`.
+- **Stessa chiave su un altro metodo o percorso**: `422`.
 - **Chiave vuota o troppo lunga**: `400`.
 - Si salvano solo le risposte 2xx. Dopo un errore la chiave si libera e un nuovo tentativo viene eseguito davvero. Le righe si cancellano dopo 24 ore.
-- Senza header nulla cambia. Il frontend lo manda su: nuovo paziente, nuova visita, nuovo piano, nota del piano, nuovo appuntamento, nuovo alimento, duplica alimento. La chiave resta la stessa finché la creazione non riesce (`utils/chiaveIdempotenza.ts`).
+- Senza header nulla cambia. Il frontend lo manda su: nuovo paziente, nuova visita, nuovo piano, nota del piano, nuovo appuntamento, nuovo alimento, duplica alimento. La chiave resta la stessa finché la creazione non riesce (`utils/chiaveIdempotenza.ts`). Tranne la duplicazione, le form passano da `utils/creazioneRipetibile.ts`: dopo un `CREAZIONE_GIA_RIUSCITA` aggiornano l'elemento creato. La nota, e il piano se cambiano paziente o data d'inizio, si eliminano e si ricreano.
 - Il CORS ammette l'header.
 
 ## Limiti dei campi (dal 2026-11-27, collaudo gruppo 4)

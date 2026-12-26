@@ -3,7 +3,7 @@ title: 0009 - Palette "Verde petrolio + Lime"
 tags: [adr, ui, palette, frontend]
 stato: in-discussione
 creato: 2026-11-16
-aggiornato: 2026-12-23
+aggiornato: 2026-12-26
 fonti: [../../frontend-professionisti/src/assets/main.css, ../stato.md, ../log.md]
 ---
 
@@ -17,7 +17,7 @@ Il dietologo che userà l'app ha scelto, da una conversazione con ChatGPT, la pa
 
 - **Tutto passa dai token** di `frontend-professionisti/src/assets/main.css`: nessun colore esadecimale nei componenti. Cambiare palette significa rimappare i token, in chiaro e in scuro.
 - **Petrolio per i pulsanti** (`--green`, hover `--green-d`), **lime solo per i segnali**: puntino del campanello, puntino sulla voce Agenda, pallino "non letta", barretta della voce attiva in sidebar. Il lime non è mai testo né pulsante su fondo bianco (1,3:1). Il cerchio del giorno corrente nel calendario resta petrolio (il lime non è piaciuto ad Andrea).
-- **Blocchi "hero"** (`--hero`, `--hero-d`, `--hero-track`, `--on-hero`, `--on-hero-2`, `--on-hero-warn`, `--lime-d`, `--on-lime`, `--danger-fixed`): un solo blocco petrolio per pagina, con testi chiari e lime per l'azione principale e le barre di avanzamento. Dove sono: banner della Dashboard, intestazione della scheda paziente, card del piano attivo, tessera "Energia" nell'editor del piano. La fascia "Oggi" dell'agenda è stata tolta il 2026-11-16 (ripeteva la Dashboard; in agenda basta il pulsante "Oggi"). Pillole e pulsanti secondari sul petrolio usano i token `--hero-pill`, `--hero-pill-hover`, `--hero-pill-fg`, `--hero-pill-ring`: bianchi pieni in chiaro, vetro traslucido in scuro. Mai `bg-white` scritto a mano.
+- **Blocchi "hero"** (`--hero`, `--hero-d`, `--hero-track`, `--on-hero`, `--on-hero-2`, `--on-hero-warn`, `--lime-d`, `--on-lime`, `--danger-fixed`): un solo blocco petrolio per pagina, con testi chiari e lime per l'azione principale e le barre di avanzamento. Dove sono: banner della Dashboard, intestazione della scheda paziente, card del piano attivo. L'editor del piano non ne ha più: la tessera "Energia" è stata sostituita dal grafico della settimana il 2026-12-26. La fascia "Oggi" dell'agenda è stata tolta il 2026-11-16 (ripeteva la Dashboard; in agenda basta il pulsante "Oggi"). Pillole e pulsanti secondari sul petrolio usano i token `--hero-pill`, `--hero-pill-hover`, `--hero-pill-fg`, `--hero-pill-ring`: bianchi pieni in chiaro, vetro traslucido in scuro. Mai `bg-white` scritto a mano.
 - **Voce attiva della sidebar** (2026-12-23): fondo petrolio traslucido in entrambi i temi (`--side-act-bg`); prima in chiaro era lime al 16% e sul verde scuro diventava oliva. La barretta lime resta.
 - **Scadenze vicine in ambra** (2026-12-23): un piano attivo che finisce oggi o entro 7 giorni usa `--warn-fg` negli elenchi Pazienti e Piani (tabella e schede) e nella scheda paziente. Regola unica: `scadenzaVicina` in `utils/pianoAlimentare.ts`.
 - **Errori e avvisi**: `--danger` rosso lampone `#B82E47` (scuro `#F27A8C`), `--warn-bg` `#FFF4D9` con `--warn-fg` ambra `#855600` (scuro `#2A2410` / `#E6C45C`). Scelti per stare con petrolio e lime, contrasti ≥ 4,8:1.

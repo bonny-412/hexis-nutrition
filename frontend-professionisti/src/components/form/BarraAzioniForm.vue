@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Check, Save, X } from '@lucide/vue'
 
@@ -7,7 +8,7 @@ import { Check, Save, X } from '@lucide/vue'
 // È una card flottante: sticky si ferma al bordo del padding di 16 px del <main>, quindi resta staccata
 // dal fondo come dai lati. Ha l'ombra perché sta sopra la pagina (ADR 0009, "Ombre").
 // Lo stato "modificato" e la logica di uscita restano nelle view: qui c'è solo la presentazione.
-withDefaults(
+const props = withDefaults(
   defineProps<{
     modificato: boolean
     inCorso: boolean
@@ -29,13 +30,17 @@ withDefaults(
   },
 )
 
+/** Niente da salvare: sul telefono basta una riga bassa, che copra il meno possibile dei pasti. */
+const soloChiudi = computed(() => props.soloChiudiSeNonModificato && !props.modificato && !props.inCorso)
+
 const emit = defineEmits<{ annulla: []; salva: [] }>()
 </script>
 
 <template>
   <div
     data-test="barra-azioni-form"
-    class="sticky bottom-0 z-20 flex flex-col gap-2 rounded-2xl border border-(--bd) bg-(--surf) p-2.5 shadow-lg sm:ml-auto sm:w-fit sm:flex-row sm:items-center sm:gap-4 print:hidden"
+    class="sticky bottom-0 z-20 flex rounded-2xl border border-(--bd) bg-(--surf) shadow-lg sm:ml-auto sm:w-fit sm:flex-row sm:items-center sm:gap-4 sm:p-2.5 print:hidden"
+    :class="soloChiudi ? 'items-center justify-between gap-3 p-1.5' : 'flex-col gap-2 p-2.5'"
   >
     <p class="flex min-h-4 items-center gap-2 px-1.5 text-xs text-(--fg3) empty:hidden sm:pl-2.5 sm:pr-0" aria-live="polite">
       <template v-if="modificato">
@@ -54,7 +59,8 @@ const emit = defineEmits<{ annulla: []; salva: [] }>()
         type="button"
         variant="neutral"
         size="lg"
-        class="flex-1 rounded-xl sm:flex-none"
+        class="rounded-xl"
+        :class="!soloChiudi && 'flex-1 sm:flex-none'"
         :data-test="dataTestAnnulla"
         :disabled="inCorso"
         @click="emit('annulla')"

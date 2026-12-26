@@ -5,6 +5,7 @@ import { ref, computed, watch, nextTick, type Ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { crea, aggiorna, elimina, duplica, type Alimento, type CreaAlimentoRequest } from '@/api/alimenti'
 import { nuovaChiaveIdempotenza } from '@/utils/chiaveIdempotenza'
+import { creazioneRipetibile } from '@/utils/creazioneRipetibile'
 import { messaggioErroreSalvataggio } from '@/utils/erroreSalvataggio'
 import {
   filtraDecimaleItaliano,
@@ -87,9 +88,9 @@ const valori = ref<Record<ChiaveNutriente, string>>({
 })
 const inCorso = ref(false)
 const confermaEliminaAperta = ref(false)
-// Una chiave per creazione e una per duplicazione, nuove a ogni apertura e dopo ogni successo: un nuovo
+// Creazione e duplicazione hanno ciascuna la sua chiave, nuova a ogni apertura e dopo ogni successo: un nuovo
 // tentativo dopo una risposta persa non crea un doppione.
-let chiaveCreazione = nuovaChiaveIdempotenza()
+const creazione = creazioneRipetibile<Alimento>()
 let chiaveDuplicazione = nuovaChiaveIdempotenza()
 const errori = ref<Record<string, string>>({})
 
@@ -105,7 +106,7 @@ function valoreOVuoto(valore: number | null | undefined): string {
 }
 
 function inizializza() {
-  chiaveCreazione = nuovaChiaveIdempotenza()
+  creazione.azzera()
   chiaveDuplicazione = nuovaChiaveIdempotenza()
   alimentoCorrente.value = props.alimento
   const a = props.alimento
@@ -253,8 +254,9 @@ async function onSubmit() {
   inCorso.value = true
   try {
     if (modo.value === 'create') {
-      await crea(costruisciRichiesta(), chiaveCreazione)
-      chiaveCreazione = nuovaChiaveIdempotenza()
+      const richiesta = costruisciRichiesta()
+      await creazione.salva((chiave) => crea(richiesta, chiave), ({ id }) => aggiorna(id, richiesta))
+      creazione.azzera()
       toast.success('Alimento creato.')
     } else {
       await aggiorna(alimentoCorrente.value!.id, costruisciRichiesta())
@@ -323,7 +325,7 @@ const titolo = computed(() => (modo.value === 'create' ? 'Nuovo alimento' : nome
     <DialogContent class="sm:max-w-lg">
       <DialogHeader>
         <DialogTitle>{{ titolo }}</DialogTitle>
-        <DialogDescription v-if="modo === 'view'">Alimento BDA · sola lettura</DialogDescription>
+        <DialogDescription v-if="modo === 'view'">Dalla Banca Dati Alimenti (BDA), in sola lettura</DialogDescription>
       </DialogHeader>
 
       <form class="flex min-h-0 flex-1 flex-col gap-4" @submit.prevent="onSubmit">

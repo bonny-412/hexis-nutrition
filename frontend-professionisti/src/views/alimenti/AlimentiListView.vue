@@ -22,7 +22,7 @@ type CampoOrdinamento = NonNullable<CriteriRicercaAlimenti['ordinaPer']>
 
 const chipFonte: { valore: NonNullable<CriteriRicercaAlimenti['fonte']>; etichetta: string }[] = [
   { valore: 'TUTTI', etichetta: 'Tutti' },
-  { valore: 'BDA', etichetta: 'BDA' },
+  { valore: 'BDA', etichetta: 'Banca dati (BDA)' },
   { valore: 'PERSONALIZZATI', etichetta: 'Personalizzati' },
 ]
 
@@ -187,13 +187,13 @@ const conteggioTesto = computed(() => {
 
 <template>
   <AppShell>
-    <div class="mb-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div class="mb-6 flex items-center justify-between gap-4 max-sm:mb-4">
       <div>
         <h1 class="font-heading text-3xl text-(--fg)">Alimenti</h1>
-        <p class="mt-1 text-sm text-(--fg3)">Banca Dati Alimenti in sola lettura e i tuoi alimenti personalizzati, in un'unica tabella.</p>
+        <p class="mt-1 text-sm text-(--fg3) max-sm:hidden">Gli alimenti della Banca Dati Alimenti (BDA) e quelli aggiunti da te.</p>
       </div>
-      <Button @click="apriCreazione">
-        <Plus :size="16" /> Nuovo alimento
+      <Button class="max-sm:w-(--comando) max-sm:px-0" title="Nuovo alimento" @click="apriCreazione">
+        <Plus :size="16" /> <span class="max-sm:sr-only">Nuovo alimento</span>
       </Button>
     </div>
 
@@ -229,29 +229,34 @@ const conteggioTesto = computed(() => {
         >
           <li v-for="alimento in paginaDati.contenuto" :key="alimento.id" class="relative flex items-start gap-3 px-4 py-3">
             <div class="min-w-0 flex-1">
-              <button
-                type="button"
-                class="block w-full truncate text-left font-semibold text-(--fg) after:absolute after:inset-0"
-                @click="apriDettaglio(alimento)"
-              >
-                {{ nomeAlimentoLeggibile(alimento.nome) }}
-              </button>
-              <div class="truncate text-xs text-(--fg3)">
-                <span
-                  class="mr-1 rounded px-1.5 py-px text-[10.5px] font-bold"
-                  :class="alimento.bda ? TONI_STATO.neutro : TONI_STATO.attivo"
-                >{{ alimento.bda ? 'BDA' : 'Personalizzato' }}</span>
-                {{ alimento.categoria }}
+              <div class="flex items-start gap-3">
+                <div class="min-w-0 flex-1">
+                  <button
+                    type="button"
+                    class="block w-full truncate text-left font-semibold text-(--fg) after:absolute after:inset-0"
+                    @click="apriDettaglio(alimento)"
+                  >
+                    {{ nomeAlimentoLeggibile(alimento.nome) }}
+                  </button>
+                  <div class="truncate text-xs text-(--fg3)">
+                    <span
+                      class="mr-1 rounded px-1.5 py-px text-[10.5px] font-bold"
+                      :class="alimento.bda ? TONI_STATO.neutro : TONI_STATO.attivo"
+                    >{{ alimento.bda ? 'BDA' : 'Personalizzato' }}</span>
+                    {{ alimento.categoria }}
+                  </div>
+                </div>
+                <div class="text-right text-xs whitespace-nowrap text-(--fg3)">
+                  <div><span class="text-base font-semibold tabular-nums text-(--fg)">{{ formattaNumero(alimento.kcal, 0) }}</span> kcal</div>
+                  <div>per {{ alimento.quantitaG.toFixed(0) }} g</div>
+                </div>
               </div>
-              <div class="mt-1 flex gap-3 text-xs tabular-nums text-(--fg2)">
+              <!-- Sotto, a tutta larghezza: accanto alle kcal andavano su due righe. -->
+              <div class="mt-1 flex flex-wrap gap-x-3 text-xs whitespace-nowrap tabular-nums text-(--fg2)">
                 <span>Prot. {{ formattaNumero(alimento.proteineG, 1) }} g</span>
                 <span>Carb. {{ formattaNumero(alimento.carboidratiG, 1) }} g</span>
                 <span>Grassi {{ formattaNumero(alimento.grassiG, 1) }} g</span>
               </div>
-            </div>
-            <div class="text-right">
-              <div class="font-semibold tabular-nums text-(--fg)">{{ formattaNumero(alimento.kcal, 0) }}</div>
-              <div class="text-[11px] text-(--fg3)">kcal<template v-if="!alimento.bda"> / {{ alimento.quantitaG.toFixed(0) }} g</template></div>
             </div>
             <div class="relative z-10 -mr-2">
               <AlimentoRigaAzioni :alimento="alimento" @apri="apriDettaglio" @elimina="onEliminato" />
@@ -288,7 +293,7 @@ const conteggioTesto = computed(() => {
                   <div class="flex flex-col gap-0.5">
                     <span class="font-semibold text-(--fg)">{{ nomeAlimentoLeggibile(alimento.nome) }}</span>
                     <span class="text-xs text-(--fg3)">
-                      {{ alimento.categoria }}<template v-if="!alimento.bda"> · {{ alimento.quantitaG.toFixed(0) }} g</template>
+                      {{ alimento.categoria }}, valori per {{ alimento.quantitaG.toFixed(0) }} g
                     </span>
                   </div>
                 </TableCell>

@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { LIMITI_CAMPI } from '@/config/limitiCampi'
 import ContatoreCaratteri from '@/components/form/ContatoreCaratteri.vue'
+import GruppoCampi from '@/components/form/GruppoCampi.vue'
 import { useConfermaUscita } from '@/composables/useConfermaUscita'
 import { scorriAlPrimoErrore } from '@/utils/form'
-import { computed, nextTick, ref, type Ref } from 'vue'
+import { nextTick, ref, type Ref } from 'vue'
 import type { AcceptableValue } from 'reka-ui'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import AppShell from '@/components/AppShell.vue'
 import DatiVisitaForm from '@/components/pazienti/DatiVisitaForm.vue'
 import BarraAzioniForm from '@/components/form/BarraAzioniForm.vue'
-import { crea } from '@/api/pazienti'
-import { nuovaChiaveIdempotenza } from '@/utils/chiaveIdempotenza'
+import { aggiorna, aggiornaVisita, crea, creaVisita, visite, type Paziente } from '@/api/pazienti'
+import { creazioneRipetibile } from '@/utils/creazioneRipetibile'
 import { messaggioErroreSalvataggio } from '@/utils/erroreSalvataggio'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -54,7 +55,7 @@ import {
   erroreSesso,
   erroreCodiceFiscale,
 } from '@/utils/validators'
-import { calcolaEta } from '@/utils/data'
+import { testoEta } from '@/utils/data'
 import { oggiIso } from '@/utils/agenda'
 
 // --- STATO DEL FORM ---
@@ -73,13 +74,11 @@ const stileDiVita = ref<'' | 'SEDENTARIO' | 'POCO_ATTIVO' | 'ATTIVO' | 'MOLTO_AT
 const note = ref('')
 const trattamenti = ref('')
 
-const eta = computed(() => calcolaEta(dataNascita.value))
-
 const datiVisitaForm = ref<InstanceType<typeof DatiVisitaForm>>()
 
 const inCorso = ref(false)
-// Una chiave per tutta la pagina: un nuovo tentativo dopo una risposta persa non crea un secondo paziente.
-const chiaveCreazione = nuovaChiaveIdempotenza()
+// Una per tutta la pagina: un nuovo tentativo dopo una risposta persa non crea un secondo paziente.
+const creazione = creazioneRipetibile<Paziente>()
 const errori = ref<Record<string, string>>({})
 
 const router = useRouter()
@@ -127,6 +126,11 @@ const onMedicoRiferimentoInput = conFiltro(medicoRiferimento, capitalizzaPrimaLe
 function onDataNascitaChange(valore: string) {
   dataNascita.value = valore
   pulisciErroreSeCorretto('dataNascita', (v) => erroreDataNascita(v, dataNascitaNonValida.value), valore)
+}
+
+function controllaDataNascita() {
+  const errore = erroreDataNascita(dataNascita.value, dataNascitaNonValida.value)
+  if (errore) errori.value = { ...errori.value, dataNascita: errore }
 }
 
 function onSessoChange(valore: AcceptableValue) {
@@ -213,7 +217,7 @@ async function onSubmit() {
 
   inCorso.value = true
   try {
-    const paziente = await crea({
+    const anagrafica = {
       nome: nome.value,
       cognome: cognome.value,
       codiceFiscale: codiceFiscale.value,
@@ -227,8 +231,19 @@ async function onSubmit() {
       stileDiVita: stileDiVita.value || undefined,
       note: note.value || undefined,
       trattamenti: trattamenti.value || undefined,
-      visita: datiVisitaForm.value!.ottieniDati(),
-    }, chiaveCreazione)
+    }
+    const visita = datiVisitaForm.value!.ottieniDati()
+    const paziente = await creazione.salva(
+      (chiave) => crea({ ...anagrafica, visita }, chiave),
+      async ({ id }) => {
+        const corretto = await aggiorna(id, anagrafica)
+        // Appena creato il paziente ha solo la prima visita, nata insieme a lui.
+        const [prima] = await visite(id)
+        if (prima) await aggiornaVisita(id, prima.id, visita)
+        else await creaVisita(id, visita)
+        return corretto
+      },
+    )
     toast.success('Paziente creato.')
     consentiUscita()
     router.push(`/pazienti/${paziente.id}`)
@@ -250,21 +265,12 @@ async function onSubmit() {
         </router-link>
       </Button>
       <h1 class="font-heading text-3xl text-(--fg)">Nuovo paziente</h1>
-      <p class="mt-1 text-sm text-(--fg3)">
-        Inserisci le informazioni personali e i dati della prima visita per registrare una nuova scheda clinica.
-      </p>
+      <p class="mt-1 text-sm text-(--fg3)">I campi con l'asterisco sono obbligatori.</p>
     </div>
 
     <form class="space-y-6" @submit.prevent="onSubmit">
-      <div class="rounded-2xl border border-(--bd) bg-(--surf) p-5">
-        <div class="w-full flex items-center">
-          <!-- <div class="flex size-8 shrink-0 items-center justify-center  text-(--green)">
-            <User :size="18" />
-          </div> -->
-          <h2 class="font-heading text-xl text-(--fg)">Dati anagrafici</h2>
-        </div>
-
-        <div class="mt-5 grid gap-5 sm:grid-cols-2">
+      <div class="@container rounded-2xl border border-(--bd) bg-(--surf) p-5">
+        <GruppoCampi titolo="Chi è">
           <div class="flex flex-col gap-1.5">
             <Label for="nome" class="text-[13px] font-medium text-(--fg2)">Nome*</Label>
             <Input id="nome" :model-value="nome" @update:model-value="onNomeInput" type="text" :aria-invalid="!!errori.nome" :aria-describedby="errori.nome ? 'nuovo-paziente-errore-nome' : undefined" placeholder="Es. Mario" :maxlength="LIMITI_CAMPI.nomePersona" />
@@ -280,9 +286,10 @@ async function onSubmit() {
           </div>
 
           <div class="flex flex-col gap-1.5">
-            <Label for="codice-fiscale" class="text-[13px] font-medium text-(--fg2)">Codice fiscale*</Label>
-            <Input id="codice-fiscale" :model-value="codiceFiscale" @update:model-value="onCodiceFiscaleInput" type="text" :aria-invalid="!!errori.codiceFiscale" :aria-describedby="errori.codiceFiscale ? 'nuovo-paziente-errore-codiceFiscale' : undefined" placeholder="Es. RSSMRA80A01H501U" />
-            <p id="nuovo-paziente-errore-codiceFiscale" v-if="errori.codiceFiscale" class="text-xs font-medium text-(--danger)">{{ errori.codiceFiscale }}</p>
+            <Label for="data-nascita" class="text-[13px] font-medium text-(--fg2)">Data di nascita*</Label>
+            <DatePicker id="data-nascita" digitabile :min="DATA_NASCITA_MIN" :max="oggiIso()" v-model:non-valido="dataNascitaNonValida" :model-value="dataNascita" :aria-invalid="!!errori.dataNascita" :aria-describedby="errori.dataNascita ? 'nuovo-paziente-errore-data-nascita' : undefined" @update:model-value="onDataNascitaChange" @controlla="controllaDataNascita" />
+            <p v-if="errori.dataNascita" id="nuovo-paziente-errore-data-nascita" class="text-xs font-medium text-(--danger)">{{ errori.dataNascita }}</p>
+            <p id="eta" aria-live="polite" class="min-h-4 text-xs font-semibold text-(--fg)">{{ testoEta(dataNascita) }}</p>
           </div>
 
           <div class="flex flex-col gap-1.5">
@@ -301,27 +308,24 @@ async function onSubmit() {
           </div>
 
           <div class="flex flex-col gap-1.5">
-            <Label for="data-nascita" class="text-[13px] font-medium text-(--fg2)">Data di nascita*</Label>
-            <DatePicker id="data-nascita" digitabile :min="DATA_NASCITA_MIN" :max="oggiIso()" v-model:non-valido="dataNascitaNonValida" :model-value="dataNascita" :aria-invalid="!!errori.dataNascita" :aria-describedby="errori.dataNascita ? 'nuovo-paziente-errore-data-nascita' : undefined" @update:model-value="onDataNascitaChange" />
-            <p v-if="errori.dataNascita" id="nuovo-paziente-errore-data-nascita" class="text-xs font-medium text-(--danger)">{{ errori.dataNascita }}</p>
+            <Label for="codice-fiscale" class="text-[13px] font-medium text-(--fg2)">Codice fiscale*</Label>
+            <Input id="codice-fiscale" :model-value="codiceFiscale" @update:model-value="onCodiceFiscaleInput" type="text" :aria-invalid="!!errori.codiceFiscale" :aria-describedby="errori.codiceFiscale ? 'nuovo-paziente-errore-codiceFiscale' : undefined" placeholder="Es. RSSMRA80A01H501U" />
+            <p id="nuovo-paziente-errore-codiceFiscale" v-if="errori.codiceFiscale" class="text-xs font-medium text-(--danger)">{{ errori.codiceFiscale }}</p>
           </div>
 
           <div class="flex flex-col gap-1.5">
-            <Label for="eta" class="text-[13px] font-medium text-(--fg2)">Età</Label>
-            <Input id="eta" :model-value="eta ?? ''" type="text" disabled placeholder="—" />
+            <Label for="lavoro" class="text-[13px] font-medium text-(--fg2)">Lavoro</Label>
+            <Input id="lavoro" :model-value="lavoro" @update:model-value="onLavoroInput" type="text" placeholder="Es. Impiegato" :maxlength="LIMITI_CAMPI.lavoro" />
+            <ContatoreCaratteri :valore="lavoro" :max="LIMITI_CAMPI.lavoro" />
           </div>
+        </GruppoCampi>
 
+        <GruppoCampi titolo="Contatti">
           <div class="flex flex-col gap-1.5">
             <Label for="email" class="text-[13px] font-medium text-(--fg2)">Email*</Label>
             <Input id="email" :model-value="email" @update:model-value="onEmailInput" type="text" :aria-invalid="!!errori.email" :aria-describedby="errori.email ? 'nuovo-paziente-errore-email' : undefined" placeholder="Es. mariorossi@gmail.com" :maxlength="LIMITI_CAMPI.email" />
             <p id="nuovo-paziente-errore-email" v-if="errori.email" class="text-xs font-medium text-(--danger)">{{ errori.email }}</p>
             <ContatoreCaratteri :valore="email" :max="LIMITI_CAMPI.email" />
-          </div>
-
-          <div class="flex flex-col gap-1.5">
-            <Label for="telefono" class="text-[13px] font-medium text-(--fg2)">Telefono</Label>
-            <Input id="telefono" :model-value="telefono" @update:model-value="onTelefonoInput" type="text" inputmode="numeric" :aria-invalid="!!errori.telefono" :aria-describedby="errori.telefono ? 'nuovo-paziente-errore-telefono' : undefined" placeholder="Es. 0212345678" />
-            <p id="nuovo-paziente-errore-telefono" v-if="errori.telefono" class="text-xs font-medium text-(--danger)">{{ errori.telefono }}</p>
           </div>
 
           <div class="flex flex-col gap-1.5">
@@ -331,17 +335,13 @@ async function onSubmit() {
           </div>
 
           <div class="flex flex-col gap-1.5">
-            <Label for="lavoro" class="text-[13px] font-medium text-(--fg2)">Lavoro</Label>
-            <Input id="lavoro" :model-value="lavoro" @update:model-value="onLavoroInput" type="text" placeholder="Es. Impiegato" :maxlength="LIMITI_CAMPI.lavoro" />
-            <ContatoreCaratteri :valore="lavoro" :max="LIMITI_CAMPI.lavoro" />
+            <Label for="telefono" class="text-[13px] font-medium text-(--fg2)">Telefono</Label>
+            <Input id="telefono" :model-value="telefono" @update:model-value="onTelefonoInput" type="text" inputmode="numeric" :aria-invalid="!!errori.telefono" :aria-describedby="errori.telefono ? 'nuovo-paziente-errore-telefono' : undefined" placeholder="Es. 0212345678" />
+            <p id="nuovo-paziente-errore-telefono" v-if="errori.telefono" class="text-xs font-medium text-(--danger)">{{ errori.telefono }}</p>
           </div>
+        </GruppoCampi>
 
-          <div class="flex flex-col gap-1.5">
-            <Label for="medico-riferimento" class="text-[13px] font-medium text-(--fg2)">Medico di riferimento</Label>
-            <Input id="medico-riferimento" :model-value="medicoRiferimento" @update:model-value="onMedicoRiferimentoInput" type="text" placeholder="Es. Dott. Mario Bianchi" :maxlength="LIMITI_CAMPI.medicoRiferimento" />
-            <ContatoreCaratteri :valore="medicoRiferimento" :max="LIMITI_CAMPI.medicoRiferimento" />
-          </div>
-
+        <GruppoCampi titolo="Salute e abitudini">
           <div class="flex flex-col gap-1.5">
             <Label for="stile-di-vita" class="text-[13px] font-medium text-(--fg2)">Livello di attività</Label>
             <Select :model-value="stileDiVita || VALORE_SELEZIONA" @update:model-value="onStileDiVitaChange">
@@ -359,19 +359,25 @@ async function onSubmit() {
               </SelectContent>
             </Select>
           </div>
-        </div>
 
-        <div class="mt-5 flex flex-col gap-1.5">
-          <Label for="note" class="text-[13px] font-medium text-(--fg2)">Storia del paziente</Label>
-          <Textarea id="note" v-model="note" placeholder="Es. vive da solo, fuma, beve, è autonomo, allergie, patologie…" :maxlength="LIMITI_CAMPI.notePaziente" />
-          <ContatoreCaratteri :valore="note" :max="LIMITI_CAMPI.notePaziente" sempre />
-        </div>
+          <div class="flex flex-col gap-1.5">
+            <Label for="medico-riferimento" class="text-[13px] font-medium text-(--fg2)">Medico di riferimento</Label>
+            <Input id="medico-riferimento" :model-value="medicoRiferimento" @update:model-value="onMedicoRiferimentoInput" type="text" placeholder="Es. Dott. Mario Bianchi" :maxlength="LIMITI_CAMPI.medicoRiferimento" />
+            <ContatoreCaratteri :valore="medicoRiferimento" :max="LIMITI_CAMPI.medicoRiferimento" />
+          </div>
 
-        <div class="mt-5 flex flex-col gap-1.5">
-          <Label for="trattamenti" class="text-[13px] font-medium text-(--fg2)">Terapie in corso</Label>
-          <Textarea id="trattamenti" v-model="trattamenti" placeholder="Es. terapie farmacologiche in corso, integratori, trattamenti…" :maxlength="LIMITI_CAMPI.trattamenti" />
-          <ContatoreCaratteri :valore="trattamenti" :max="LIMITI_CAMPI.trattamenti" sempre />
-        </div>
+          <div class="flex flex-col gap-1.5 sm:col-span-2">
+            <Label for="note" class="text-[13px] font-medium text-(--fg2)">Storia del paziente</Label>
+            <Textarea id="note" v-model="note" placeholder="Es. vive da solo, fuma, beve, è autonomo, allergie, patologie…" :maxlength="LIMITI_CAMPI.notePaziente" />
+            <ContatoreCaratteri :valore="note" :max="LIMITI_CAMPI.notePaziente" sempre />
+          </div>
+
+          <div class="flex flex-col gap-1.5 sm:col-span-2">
+            <Label for="trattamenti" class="text-[13px] font-medium text-(--fg2)">Terapie in corso</Label>
+            <Textarea id="trattamenti" v-model="trattamenti" placeholder="Es. terapie farmacologiche in corso, integratori, trattamenti…" :maxlength="LIMITI_CAMPI.trattamenti" />
+            <ContatoreCaratteri :valore="trattamenti" :max="LIMITI_CAMPI.trattamenti" sempre />
+          </div>
+        </GruppoCampi>
       </div>
 
       <div class="rounded-2xl border border-(--bd) bg-(--surf) p-5">

@@ -54,7 +54,7 @@ export function riepilogoOggi(appuntamentiDiOggi: Appuntamento[], adesso: Date =
   else frase = `Oggi ${visiteTesto} e ${promemoriaTesto}.`
 
   // A giornata in corso è una frase a parte: il conto delle visite che restano è già nella prima.
-  if (rimaste > 0 && sospese > 0) frase += sospese === 1 ? ' 1 visita è da concludere.' : ` ${sospese} visite sono da concludere.`
+  if (rimaste > 0 && sospese > 0) frase += sospese === 1 ? ' 1 di oggi è da concludere.' : ` ${sospese} di oggi sono da concludere.`
 
   return { visite: v, rimaste, daConcludere: sospese, promemoria, prossima, frase }
 }

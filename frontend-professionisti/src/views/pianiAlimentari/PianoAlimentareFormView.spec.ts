@@ -343,7 +343,7 @@ describe('PianoAlimentareFormView', () => {
   it('nel tema scuro i campi senza riquadro restano trasparenti: nome del piano, del pasto, dell\'esempio e note', async () => {
     const wrapper = await montaPiano(pianoConAlimenti)
     const pasto = wrapper.find('[data-test="card-pasto"]')
-    for (const campo of [wrapper.find('input[aria-label="Nome del piano"]'), pasto.find('input[aria-label="Nome del pasto"]'), pasto.find('textarea')]) {
+    for (const campo of [wrapper.find('textarea[aria-label="Nome del piano"]'), pasto.find('input[aria-label="Nome del pasto"]'), pasto.find('textarea')]) {
       expect(campo.classes()).toEqual(expect.arrayContaining(['dark:bg-transparent', 'disabled:bg-transparent', 'dark:disabled:bg-transparent']))
     }
     wrapper.unmount()

@@ -54,7 +54,7 @@ describe('PazienteNuovoView', () => {
     vi.useRealTimers()
   })
 
-  it('calcola e mostra l\'età in automatico quando si seleziona la data di nascita, come campo non modificabile', async () => {
+  it('calcola e mostra l\'età in automatico quando si seleziona la data di nascita, come testo e non come campo', async () => {
     vi.setSystemTime(new Date('2026-09-01'))
     const router = creaRouter()
     router.push('/pazienti/nuovo')
@@ -63,9 +63,26 @@ describe('PazienteNuovoView', () => {
 
     await selezionaDataNascita(wrapper, '2000-01-15')
 
-    const etaInput = wrapper.find('#eta').element as HTMLInputElement
-    expect(etaInput.value).toBe('26')
-    expect(etaInput.disabled).toBe(true)
+    expect(wrapper.find('#eta').text()).toBe('26 anni')
+    expect(wrapper.find('input#eta').exists()).toBe(false)
+  })
+
+  // Difetto D8 del secondo giro (26/12/2026): l'errore compariva solo al salvataggio.
+  it('segnala una data di nascita futura appena è completa, e toglie l\'errore quando si corregge', async () => {
+    vi.setSystemTime(new Date('2026-12-26'))
+    const router = creaRouter()
+    router.push('/pazienti/nuovo')
+    await router.isReady()
+    const wrapper = mount(PazienteNuovoView, { global: { plugins: [router, createTestingPinia()] } })
+    const errore = () => wrapper.find('#nuovo-paziente-errore-data-nascita')
+
+    await wrapper.find('#data-nascita').setValue('01012030')
+    await flushPromises()
+    expect(errore().text()).toBe('Inserisci una data di nascita valida, non futura.')
+
+    await wrapper.find('#data-nascita').setValue('01012000')
+    await flushPromises()
+    expect(errore().exists()).toBe(false)
   })
 
   it('crea il paziente con i dati anagrafici e della visita, poi naviga al suo dettaglio', async () => {

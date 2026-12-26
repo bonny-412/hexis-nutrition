@@ -90,7 +90,7 @@ describe('AlimentiListView', () => {
     vi.mocked(alimentiApi.cerca).mockClear()
 
     const chipTutti = wrapper.findAll('button').find((b) => b.text() === 'Tutti')
-    const chipBda = wrapper.findAll('button').find((b) => b.text() === 'BDA')
+    const chipBda = wrapper.findAll('button').find((b) => b.text() === 'Banca dati (BDA)')
     expect(chipTutti?.attributes('aria-pressed')).toBe('true')
     expect(chipBda?.attributes('aria-pressed')).toBe('false')
 
@@ -122,13 +122,13 @@ describe('AlimentiListView', () => {
     expect(alimentiApi.cerca).toHaveBeenLastCalledWith(expect.objectContaining({ ordinaPer: undefined, direzione: 'asc' }))
   })
 
-  it('mostra la quantità di riferimento solo per gli alimenti personalizzati, non per quelli BDA', async () => {
+  it('dice per quanti grammi valgono i numeri, sia per gli alimenti BDA sia per i personalizzati', async () => {
     vi.mocked(alimentiApi.cerca).mockResolvedValue(paginaCon([alimentoEsempio, alimentoCustomEsempio]))
     const wrapper = await montaView()
 
     const righe = wrapper.findAll('tbody tr')
-    expect(righe[0].text()).not.toContain('100 g')
-    expect(righe[1].text()).toContain('30 g')
+    expect(righe[0].text()).toContain('valori per 100 g')
+    expect(righe[1].text()).toContain('valori per 30 g')
   })
 
   it('mostra un errore con bottone Riprova se il caricamento fallisce, e Riprova richiama cerca()', async () => {
@@ -157,7 +157,7 @@ describe('AlimentiListView', () => {
     const wrapper = await montaView()
 
     vi.mocked(alimentiApi.cerca).mockResolvedValueOnce(paginaCon([]))
-    const chipBda = wrapper.findAll('button').find((b) => b.text() === 'BDA')
+    const chipBda = wrapper.findAll('button').find((b) => b.text() === 'Banca dati (BDA)')
     await chipBda?.trigger('click')
     await flushPromises()
 

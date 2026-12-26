@@ -111,3 +111,10 @@ export function fraseUltimoSalvataggio(istante: string, adesso: Date = new Date(
     const anno = quando.getFullYear() === adesso.getFullYear() ? '' : ` ${quando.getFullYear()}`
     return `Salvato il ${quando.getDate()} ${MESI_BREVI_ITALIANI[quando.getMonth()]}${anno} alle ${ora}`
 }
+
+/** L'età sotto la data di nascita nelle form: vuota finché la data manca o non è valida. */
+export function testoEta(dataNascita: string): string {
+  const eta = calcolaEta(dataNascita)
+  if (eta === null) return ''
+  return eta === 0 ? 'Meno di un anno' : eta === 1 ? '1 anno' : `${eta} anni`
+}

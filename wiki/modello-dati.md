@@ -3,7 +3,7 @@ title: Modello dati
 tags: [dati]
 stato: in-discussione
 creato: 2026-08-08
-aggiornato: 2026-12-21
+aggiornato: 2026-12-26
 fonti: [docs/superpowers/specs/2026-11-27-blocco-su-piu-giorni-design.md, sorgenti/2026-11-19-alimenti-bda-json/, docs/superpowers/specs/2026-11-10-agenda-design.md, sorgenti/2026-08-08-scope-e-stack-iniziali.md, sorgenti/2026-08-08-brainstorming-fondamenta-e-scope-funzionale.md, sorgenti/2026-08-09-migrazione-a-repo-unico.md, sorgenti/2026-09-05-brainstorming-alimenti-design.md, docs/superpowers/plans/2026-09-05-alimenti.md, docs/superpowers/specs/2026-09-12-piano-alimentare-design.md]
 ---
 
@@ -58,7 +58,7 @@ Le invarianti che l'API già controlla valgono anche per le scritture dirette ne
 
 Risposte già date ai `POST` con `Idempotency-Key`, per evitare doppioni quando una creazione viene ripetuta (vedi [api-contracts](api-contracts.md#creazioni-ripetute-header-idempotency-key-dal-2026-11-28-verifica-3)).
 
-- Colonne: `utente_id`, `chiave` (chiave primaria insieme), `metodo`, `percorso`, `stato_http` (`NULL` = in corso), `content_type`, `corpo`, `creata_il`.
+- Colonne: `utente_id`, `chiave` (chiave primaria insieme), `metodo`, `percorso`, `impronta` (V45: SHA-256 di query e corpo, `NULL` sulle righe precedenti), `stato_http` (`NULL` = in corso), `content_type`, `corpo`, `creata_il`.
 - Nessuna chiave esterna: vale per qualunque utente autenticato.
 - Si svuota da sola (`PuliziaRichiesteIdempotenti`, ogni ora, righe più vecchie di 24 ore). È nel `TRUNCATE` dei test.
 

@@ -4,7 +4,7 @@ import ContatoreCaratteri from '@/components/form/ContatoreCaratteri.vue'
 import { ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { aggiungiNota, eliminaNota, type NotaPiano } from '@/api/pianiAlimentari'
-import { nuovaChiaveIdempotenza } from '@/utils/chiaveIdempotenza'
+import { creazioneRipetibile } from '@/utils/creazioneRipetibile'
 import { messaggioErroreSalvataggio } from '@/utils/erroreSalvataggio'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -47,10 +47,16 @@ function oggiIso(): string {
 }
 
 const data = ref(oggiIso())
+// Vuota o scritta male: il pulsante resta spento e qui si dice perché.
+const dataNonValida = ref(false)
+const erroreData = ref('')
+function controllaData() {
+  erroreData.value = dataNonValida.value ? 'Data non valida.' : data.value ? '' : 'La data è obbligatoria.'
+}
 const testo = ref('')
 const salvataggioInCorso = ref(false)
-// Nuova dopo ogni nota aggiunta: un nuovo tentativo dopo una risposta persa non aggiunge la nota due volte.
-let chiaveNota = nuovaChiaveIdempotenza()
+// Riparte a ogni apertura e dopo ogni nota aggiunta: un nuovo tentativo dopo una risposta persa non aggiunge la nota due volte.
+const creazione = creazioneRipetibile<NotaPiano>()
 const notaDaEliminare = ref<NotaPiano | null>(null)
 
 // A ogni apertura il modulo riparte pulito, con la data di oggi.
@@ -58,7 +64,13 @@ watch(() => props.open, (aperto) => {
   if (aperto) {
     data.value = oggiIso()
     testo.value = ''
+    erroreData.value = ''
+    creazione.azzera()
   }
+})
+
+watch(data, (valore) => {
+  if (valore) erroreData.value = ''
 })
 
 // All'apertura il focus va sul testo della nota, non sul primo campo (la data). Senza modulo resta il comportamento di default.
@@ -73,8 +85,12 @@ async function aggiungi() {
   if (!testo.value.trim() || !data.value || salvataggioInCorso.value) return
   salvataggioInCorso.value = true
   try {
-    const nota = await aggiungiNota(props.pianoId, { data: data.value, testo: testo.value.trim() }, chiaveNota)
-    chiaveNota = nuovaChiaveIdempotenza()
+    const richiesta = { data: data.value, testo: testo.value.trim() }
+    const aggiungiNuova = (chiave: string) => aggiungiNota(props.pianoId, richiesta, chiave)
+    // Una nota non si modifica: se il primo tentativo era riuscito, la si sostituisce.
+    const nota = await creazione.salva(aggiungiNuova, ({ id }) =>
+      creazione.sostituisci(() => eliminaNota(props.pianoId, id), aggiungiNuova))
+    creazione.azzera()
     emit('aggiunta', nota)
     testo.value = ''
     toast.success('Nota aggiunta.')
@@ -115,7 +131,12 @@ async function confermaElimina() {
         <form v-if="modificabile" class="flex flex-col gap-3" data-test="modulo-nota" @submit.prevent="aggiungi">
           <div class="flex flex-col gap-1.5">
             <Label class="text-xs font-medium text-(--fg3)" for="nota-data">Data</Label>
-            <DatePicker id="nota-data" digitabile v-model="data" />
+            <DatePicker
+              id="nota-data" v-model="data" v-model:non-valido="dataNonValida" digitabile
+              :aria-invalid="!!erroreData" :aria-describedby="erroreData ? 'nota-errore-data' : undefined"
+              @controlla="controllaData"
+            />
+            <p v-if="erroreData" id="nota-errore-data" class="text-xs font-medium text-(--danger)">{{ erroreData }}</p>
           </div>
           <div class="flex flex-col gap-1.5">
             <Label class="text-xs font-medium text-(--fg3)" for="nota-testo">Nota</Label>

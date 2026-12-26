@@ -62,14 +62,13 @@ async function intercettaSovrapposizione<T>(chiamata: Promise<T>): Promise<T> {
     return await chiamata
   } catch (errore) {
     if (errore instanceof ApiError && errore.status === 409) {
-      let conflitti: Appuntamento[] = []
+      let conflitti: Appuntamento[] | undefined
       try {
-        const corpo = JSON.parse(errore.message) as { conflitti?: Appuntamento[] }
-        conflitti = corpo.conflitti ?? []
+        conflitti = (JSON.parse(errore.message) as { conflitti?: Appuntamento[] }).conflitti
       } catch {
-        // corpo non JSON: nessun dettaglio sui conflitti
+        // corpo non JSON: non è una sovrapposizione (es. RICHIESTA_IN_CORSO)
       }
-      throw new SovrapposizioneError(conflitti)
+      if (conflitti) throw new SovrapposizioneError(conflitti)
     }
     throw errore
   }

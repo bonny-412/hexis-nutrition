@@ -143,6 +143,11 @@ export function erroreDataNascita(valore: string, nonValida = false): string | u
     return undefined
 }
 
+export function erroreDataVisita(valore: string, oggi: string): string | undefined {
+    if (valore > oggi) return 'La data della visita non può essere futura.'
+    return undefined
+}
+
 export function erroreDataInizioPiano(valore: string, nonValida = false): string | undefined {
     if (nonValida) return 'La data di partenza non è valida.'
     if (!valore.trim()) return 'La data di partenza è obbligatoria.'

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { LIMITI_CAMPI } from '@/config/limitiCampi'
 import ContatoreCaratteri from '@/components/form/ContatoreCaratteri.vue'
-import { nextTick, ref, watch, type Ref } from 'vue'
+import GruppoCampi from '@/components/form/GruppoCampi.vue'
+import { computed, nextTick, ref, watch, type Ref } from 'vue'
 import type { AcceptableValue } from 'reka-ui'
 import { toast } from 'vue-sonner'
 import { aggiorna, type Paziente } from '@/api/pazienti'
@@ -25,7 +26,17 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog'
-import { Save, X } from '@lucide/vue'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { LogOut, Pencil, Save, X } from '@lucide/vue'
 
 import {
   filtraNome,
@@ -43,6 +54,7 @@ import {
   erroreSesso,
   erroreCodiceFiscale,
 } from '@/utils/validators'
+import { testoEta } from '@/utils/data'
 import { oggiIso } from '@/utils/agenda'
 
 const props = defineProps<{
@@ -76,6 +88,14 @@ const trattamenti = ref('')
 const inCorso = ref(false)
 const errori = ref<Record<string, string>>({})
 
+const confermaUscitaAperta = ref(false)
+const firma = computed(() => JSON.stringify([
+  nome.value, cognome.value, codiceFiscale.value, sesso.value, email.value, telefono.value, cellulare.value,
+  dataNascita.value, dataNascitaNonValida.value, lavoro.value, medicoRiferimento.value, stileDiVita.value,
+  note.value, trattamenti.value,
+]))
+const firmaIniziale = ref('')
+
 function inizializza() {
   nome.value = props.paziente.nome
   cognome.value = props.paziente.cognome
@@ -92,6 +112,13 @@ function inizializza() {
   note.value = props.paziente.note ?? ''
   trattamenti.value = props.paziente.trattamenti ?? ''
   errori.value = {}
+  firmaIniziale.value = firma.value
+}
+
+function richiediChiusura() {
+  if (inCorso.value) return
+  if (firma.value !== firmaIniziale.value) confermaUscitaAperta.value = true
+  else emit('update:open', false)
 }
 
 watch(
@@ -138,6 +165,11 @@ const onMedicoRiferimentoInput = conFiltro(medicoRiferimento, capitalizzaPrimaLe
 function onDataNascitaChange(valore: string) {
   dataNascita.value = valore
   pulisciErroreSeCorretto('dataNascita', (v) => erroreDataNascita(v, dataNascitaNonValida.value), valore)
+}
+
+function controllaDataNascita() {
+  const errore = erroreDataNascita(dataNascita.value, dataNascitaNonValida.value)
+  if (errore) errori.value = { ...errori.value, dataNascita: errore }
 }
 
 function onSessoChange(valore: AcceptableValue) {
@@ -202,15 +234,15 @@ async function onSubmit() {
 </script>
 
 <template>
-  <Dialog :open="open" @update:open="(valore) => emit('update:open', valore)">
+  <Dialog :open="open" @update:open="(valore) => (valore ? emit('update:open', true) : richiediChiusura())">
     <DialogContent class="sm:max-w-2xl">
       <DialogHeader>
         <DialogTitle>Modifica dati anagrafici</DialogTitle>
       </DialogHeader>
 
       <form class="flex min-h-0 flex-1 flex-col gap-4" @submit.prevent="onSubmit">
-        <div class="min-h-0 flex-1 space-y-5 overflow-y-auto px-0.5 py-0.5">
-          <div class="grid gap-5 sm:grid-cols-2">
+        <div class="min-h-0 flex-1 overflow-y-auto px-0.5 py-0.5">
+          <GruppoCampi titolo="Chi è" compatto>
             <div class="flex flex-col gap-1.5">
               <Label for="modifica-nome" class="text-[13px] font-medium text-(--fg2)">Nome*</Label>
               <Input id="modifica-nome" :model-value="nome" @update:model-value="onNomeInput" type="text" :aria-invalid="!!errori.nome" :aria-describedby="errori.nome ? 'modifica-paziente-errore-nome' : undefined" placeholder="Es. Mario" :maxlength="LIMITI_CAMPI.nomePersona" />
@@ -226,9 +258,10 @@ async function onSubmit() {
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <Label for="modifica-codice-fiscale" class="text-[13px] font-medium text-(--fg2)">Codice fiscale*</Label>
-              <Input id="modifica-codice-fiscale" :model-value="codiceFiscale" @update:model-value="onCodiceFiscaleInput" type="text" :aria-invalid="!!errori.codiceFiscale" :aria-describedby="errori.codiceFiscale ? 'modifica-paziente-errore-codiceFiscale' : undefined" placeholder="Es. RSSMRA80A01H501U" />
-              <p id="modifica-paziente-errore-codiceFiscale" v-if="errori.codiceFiscale" class="text-xs font-medium text-(--danger)">{{ errori.codiceFiscale }}</p>
+              <Label for="modifica-data-nascita" class="text-[13px] font-medium text-(--fg2)">Data di nascita*</Label>
+              <DatePicker id="modifica-data-nascita" digitabile :min="DATA_NASCITA_MIN" :max="oggiIso()" v-model:non-valido="dataNascitaNonValida" :model-value="dataNascita" :aria-invalid="!!errori.dataNascita" :aria-describedby="errori.dataNascita ? 'modifica-paziente-errore-data-nascita' : undefined" @update:model-value="onDataNascitaChange" @controlla="controllaDataNascita" />
+              <p v-if="errori.dataNascita" id="modifica-paziente-errore-data-nascita" class="text-xs font-medium text-(--danger)">{{ errori.dataNascita }}</p>
+              <p id="modifica-eta" aria-live="polite" class="min-h-4 text-xs font-semibold text-(--fg)">{{ testoEta(dataNascita) }}</p>
             </div>
 
             <div class="flex flex-col gap-1.5">
@@ -247,22 +280,24 @@ async function onSubmit() {
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <Label for="modifica-data-nascita" class="text-[13px] font-medium text-(--fg2)">Data di nascita*</Label>
-              <DatePicker id="modifica-data-nascita" digitabile :min="DATA_NASCITA_MIN" :max="oggiIso()" v-model:non-valido="dataNascitaNonValida" :model-value="dataNascita" :aria-invalid="!!errori.dataNascita" :aria-describedby="errori.dataNascita ? 'modifica-paziente-errore-data-nascita' : undefined" @update:model-value="onDataNascitaChange" />
-              <p v-if="errori.dataNascita" id="modifica-paziente-errore-data-nascita" class="text-xs font-medium text-(--danger)">{{ errori.dataNascita }}</p>
+              <Label for="modifica-codice-fiscale" class="text-[13px] font-medium text-(--fg2)">Codice fiscale*</Label>
+              <Input id="modifica-codice-fiscale" :model-value="codiceFiscale" @update:model-value="onCodiceFiscaleInput" type="text" :aria-invalid="!!errori.codiceFiscale" :aria-describedby="errori.codiceFiscale ? 'modifica-paziente-errore-codiceFiscale' : undefined" placeholder="Es. RSSMRA80A01H501U" />
+              <p id="modifica-paziente-errore-codiceFiscale" v-if="errori.codiceFiscale" class="text-xs font-medium text-(--danger)">{{ errori.codiceFiscale }}</p>
             </div>
 
+            <div class="flex flex-col gap-1.5">
+              <Label for="modifica-lavoro" class="text-[13px] font-medium text-(--fg2)">Lavoro</Label>
+              <Input id="modifica-lavoro" :model-value="lavoro" @update:model-value="onLavoroInput" type="text" placeholder="Es. Impiegato" :maxlength="LIMITI_CAMPI.lavoro" />
+              <ContatoreCaratteri :valore="lavoro" :max="LIMITI_CAMPI.lavoro" />
+            </div>
+          </GruppoCampi>
+
+          <GruppoCampi titolo="Contatti" compatto>
             <div class="flex flex-col gap-1.5">
               <Label for="modifica-email" class="text-[13px] font-medium text-(--fg2)">Email*</Label>
               <Input id="modifica-email" :model-value="email" @update:model-value="onEmailInput" type="text" :aria-invalid="!!errori.email" :aria-describedby="errori.email ? 'modifica-paziente-errore-email' : undefined" placeholder="Es. mariorossi@gmail.com" :maxlength="LIMITI_CAMPI.email" />
               <p id="modifica-paziente-errore-email" v-if="errori.email" class="text-xs font-medium text-(--danger)">{{ errori.email }}</p>
               <ContatoreCaratteri :valore="email" :max="LIMITI_CAMPI.email" />
-            </div>
-
-            <div class="flex flex-col gap-1.5">
-              <Label for="modifica-telefono" class="text-[13px] font-medium text-(--fg2)">Telefono</Label>
-              <Input id="modifica-telefono" :model-value="telefono" @update:model-value="onTelefonoInput" type="text" inputmode="numeric" :aria-invalid="!!errori.telefono" :aria-describedby="errori.telefono ? 'modifica-paziente-errore-telefono' : undefined" placeholder="Es. 0212345678" />
-              <p id="modifica-paziente-errore-telefono" v-if="errori.telefono" class="text-xs font-medium text-(--danger)">{{ errori.telefono }}</p>
             </div>
 
             <div class="flex flex-col gap-1.5">
@@ -272,17 +307,13 @@ async function onSubmit() {
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <Label for="modifica-lavoro" class="text-[13px] font-medium text-(--fg2)">Lavoro</Label>
-              <Input id="modifica-lavoro" :model-value="lavoro" @update:model-value="onLavoroInput" type="text" placeholder="Es. Impiegato" :maxlength="LIMITI_CAMPI.lavoro" />
-              <ContatoreCaratteri :valore="lavoro" :max="LIMITI_CAMPI.lavoro" />
+              <Label for="modifica-telefono" class="text-[13px] font-medium text-(--fg2)">Telefono</Label>
+              <Input id="modifica-telefono" :model-value="telefono" @update:model-value="onTelefonoInput" type="text" inputmode="numeric" :aria-invalid="!!errori.telefono" :aria-describedby="errori.telefono ? 'modifica-paziente-errore-telefono' : undefined" placeholder="Es. 0212345678" />
+              <p id="modifica-paziente-errore-telefono" v-if="errori.telefono" class="text-xs font-medium text-(--danger)">{{ errori.telefono }}</p>
             </div>
+          </GruppoCampi>
 
-            <div class="flex flex-col gap-1.5">
-              <Label for="modifica-medico-riferimento" class="text-[13px] font-medium text-(--fg2)">Medico di riferimento</Label>
-              <Input id="modifica-medico-riferimento" :model-value="medicoRiferimento" @update:model-value="onMedicoRiferimentoInput" type="text" placeholder="Es. Dott. Mario Bianchi" :maxlength="LIMITI_CAMPI.medicoRiferimento" />
-              <ContatoreCaratteri :valore="medicoRiferimento" :max="LIMITI_CAMPI.medicoRiferimento" />
-            </div>
-
+          <GruppoCampi titolo="Salute e abitudini" compatto>
             <div class="flex flex-col gap-1.5">
               <Label for="modifica-stile-di-vita" class="text-[13px] font-medium text-(--fg2)">Livello di attività</Label>
               <Select :model-value="stileDiVita || VALORE_SELEZIONA" @update:model-value="onStileDiVitaChange">
@@ -299,23 +330,29 @@ async function onSubmit() {
                 </SelectContent>
               </Select>
             </div>
-          </div>
 
-          <div class="flex flex-col gap-1.5">
-            <Label for="modifica-note" class="text-[13px] font-medium text-(--fg2)">Storia del paziente</Label>
-            <Textarea id="modifica-note" v-model="note" placeholder="Es. vive da solo, fuma, beve, è autonomo, allergie, patologie…" :maxlength="LIMITI_CAMPI.notePaziente" />
-            <ContatoreCaratteri :valore="note" :max="LIMITI_CAMPI.notePaziente" sempre />
-          </div>
+            <div class="flex flex-col gap-1.5">
+              <Label for="modifica-medico-riferimento" class="text-[13px] font-medium text-(--fg2)">Medico di riferimento</Label>
+              <Input id="modifica-medico-riferimento" :model-value="medicoRiferimento" @update:model-value="onMedicoRiferimentoInput" type="text" placeholder="Es. Dott. Mario Bianchi" :maxlength="LIMITI_CAMPI.medicoRiferimento" />
+              <ContatoreCaratteri :valore="medicoRiferimento" :max="LIMITI_CAMPI.medicoRiferimento" />
+            </div>
 
-          <div class="flex flex-col gap-1.5">
-            <Label for="modifica-trattamenti" class="text-[13px] font-medium text-(--fg2)">Terapie in corso</Label>
-            <Textarea id="modifica-trattamenti" v-model="trattamenti" placeholder="Es. terapie farmacologiche in corso, integratori, trattamenti…" :maxlength="LIMITI_CAMPI.trattamenti" />
-            <ContatoreCaratteri :valore="trattamenti" :max="LIMITI_CAMPI.trattamenti" sempre />
-          </div>
+            <div class="flex flex-col gap-1.5 sm:col-span-2">
+              <Label for="modifica-note" class="text-[13px] font-medium text-(--fg2)">Storia del paziente</Label>
+              <Textarea id="modifica-note" v-model="note" placeholder="Es. vive da solo, fuma, beve, è autonomo, allergie, patologie…" :maxlength="LIMITI_CAMPI.notePaziente" />
+              <ContatoreCaratteri :valore="note" :max="LIMITI_CAMPI.notePaziente" sempre />
+            </div>
+
+            <div class="flex flex-col gap-1.5 sm:col-span-2">
+              <Label for="modifica-trattamenti" class="text-[13px] font-medium text-(--fg2)">Terapie in corso</Label>
+              <Textarea id="modifica-trattamenti" v-model="trattamenti" placeholder="Es. terapie farmacologiche in corso, integratori, trattamenti…" :maxlength="LIMITI_CAMPI.trattamenti" />
+              <ContatoreCaratteri :valore="trattamenti" :max="LIMITI_CAMPI.trattamenti" sempre />
+            </div>
+          </GruppoCampi>
         </div>
 
         <DialogFooter class="flex items-center gap-2.5">
-          <Button type="button" variant="neutral" :disabled="inCorso" @click="emit('update:open', false)">
+          <Button type="button" variant="neutral" :disabled="inCorso" @click="richiediChiusura">
             <X />
             Annulla
           </Button>
@@ -327,4 +364,20 @@ async function onSubmit() {
       </form>
     </DialogContent>
   </Dialog>
+
+  <AlertDialog v-model:open="confermaUscitaAperta">
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>Uscire senza salvare?</AlertDialogTitle>
+        <AlertDialogDescription>Hai delle modifiche non salvate. Se esci ora andranno perse.</AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel data-test="uscita-continua"><Pencil /> Continua a modificare</AlertDialogCancel>
+        <AlertDialogAction data-test="uscita-esci" @click="emit('update:open', false)">
+          <LogOut />
+          Esci senza salvare
+        </AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
 </template>

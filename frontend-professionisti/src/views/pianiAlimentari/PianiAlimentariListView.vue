@@ -262,13 +262,13 @@ const conteggioTesto = computed(() => {
 
 <template>
   <AppShell>
-    <div class="mb-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div class="mb-6 flex items-center justify-between gap-4 max-sm:mb-4">
       <div>
         <h1 class="font-heading text-3xl text-(--fg)">Piani alimentari</h1>
-        <p class="mt-1 text-sm text-(--fg3)">Bozze, piani attivi e conclusi di tutti i pazienti.</p>
+        <p class="mt-1 text-sm text-(--fg3) max-sm:hidden">Bozze, piani attivi e conclusi di tutti i pazienti.</p>
       </div>
-      <Button as-child>
-        <router-link to="/piani-alimentari/nuovo"><Plus :size="16" /> Nuovo piano</router-link>
+      <Button as-child class="max-sm:w-(--comando) max-sm:px-0">
+        <router-link to="/piani-alimentari/nuovo" title="Nuovo piano"><Plus :size="16" /> <span class="max-sm:sr-only">Nuovo piano</span></router-link>
       </Button>
     </div>
 
@@ -383,7 +383,7 @@ const conteggioTesto = computed(() => {
         </ul>
 
         <div class="overflow-x-auto xl:overflow-x-visible" :class="[classiTabella(), { 'pointer-events-none opacity-60': aggiornamentoInCorso }]">
-          <!-- Sotto xl nomi e piani vanno a capo e, sotto lg, le iniziali lasciano il posto: le azioni restano nello schermo. -->
+          <!-- Sotto xl nomi e piani vanno a capo e le iniziali lasciano il posto: con la barra laterale aperta le azioni restano nello schermo. -->
           <Table>
             <TableHeader>
               <TableRow>
@@ -416,13 +416,13 @@ const conteggioTesto = computed(() => {
                 <!-- Da xl la tabella non scorre di lato: paziente e piano si dividono lo spazio che resta e i nomi lunghi si troncano. -->
                 <TableCell class="max-xl:whitespace-normal xl:w-1/2 xl:max-w-0">
                   <div class="flex items-center gap-2.5">
-                    <span class="hidden h-9 w-9 shrink-0 items-center lg:flex justify-center rounded-full text-[13px] font-semibold" :class="CLASSI_STATO[riga.stato]">
+                    <span class="hidden h-9 w-9 shrink-0 items-center justify-center xl:flex rounded-full text-[13px] font-semibold" :class="CLASSI_STATO[riga.stato]">
                       {{ inizialiPaziente(riga.pazienteNome ?? '', riga.pazienteCognome ?? '') || '—' }}
                     </span>
                     <!-- Nome ed email come nella lista pazienti. -->
                     <div class="min-w-0">
                       <div class="truncate font-semibold text-(--fg) max-xl:whitespace-normal" :title="riga.pazienteNomeCompleto ?? undefined">{{ riga.pazienteNomeCompleto }}</div>
-                      <div v-if="riga.pazienteEmail" class="truncate text-xs text-(--fg3) max-lg:max-w-32 lg:max-xl:max-w-44" :title="riga.pazienteEmail">{{ riga.pazienteEmail }}</div>
+                      <div v-if="riga.pazienteEmail" class="truncate text-xs text-(--fg3) max-xl:max-w-32" :title="riga.pazienteEmail">{{ riga.pazienteEmail }}</div>
                     </div>
                   </div>
                 </TableCell>

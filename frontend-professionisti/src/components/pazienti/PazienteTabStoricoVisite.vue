@@ -2,7 +2,6 @@
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { eliminaVisita, storicoVisite, type VisitaStorico } from '@/api/pazienti'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   AlertDialog,
@@ -20,8 +19,7 @@ import { CLASSE_ESITO, esitoVariazione } from '@/utils/obiettivo'
 import { formattaDataItalianaConMese } from '@/utils/data'
 import { ChevronDown, ClipboardPlus, Pencil, Stethoscope, Trash2, X } from '@lucide/vue'
 import StatoVuoto from '@/components/StatoVuoto.vue'
-import PlicometriaCard from './PlicometriaCard.vue'
-import CirconferenzeCard from './CirconferenzeCard.vue'
+import MisureVisita from './MisureVisita.vue'
 import type { Visita } from '@/api/pazienti'
 
 const props = defineProps<{
@@ -168,7 +166,7 @@ const righe = computed<RigaStorico[]>(() =>
   <div v-else class="relative lg:pl-2">
     <div class="absolute bottom-2 left-7.25 top-2 hidden w-0.5 bg-(--bd2) lg:block"></div>
 
-    <div v-for="riga in righe" :key="riga.visita.id" class="relative mb-3.5 flex gap-4 last:mb-0">
+    <div v-for="riga in righe" :key="riga.visita.id" class="relative mb-3 flex gap-2 last:mb-0">
       <div class="relative hidden w-11 shrink-0 justify-center pt-4 lg:flex">
         <span
           class="h-3.25 w-3.25 rounded-full"
@@ -176,24 +174,25 @@ const righe = computed<RigaStorico[]>(() =>
         />
       </div>
 
-      <div class="min-w-0 flex-1 overflow-hidden rounded-2xl border border-(--bd) bg-(--surf) transition-colors hover:border-(--green)">
+      <div class="@container min-w-0 flex-1 overflow-hidden rounded-2xl border border-(--bd) bg-(--surf) transition-colors hover:border-(--green)">
         <button
           type="button"
           data-test="storico-riga"
-          class="relative flex w-full flex-wrap items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-(--soft)"
+          :aria-expanded="idAperto === riga.visita.id"
+          class="grid w-full grid-cols-[minmax(0,1fr)_1rem] items-center gap-x-3 gap-y-2.5 px-5 py-3.5 text-left transition-colors hover:bg-(--soft) @min-[46rem]:grid-cols-[9rem_minmax(0,1fr)_1rem] @min-[46rem]:gap-x-6"
           @click="toggle(riga.visita.id)"
         >
-          <div class="flex min-w-24 flex-col gap-0.5">
-            <span class="text-sm font-bold text-(--fg)">{{ formattaDataItalianaConMese(riga.visita.dataVisita) }}</span>
-            <span class="text-xs text-(--fg3)">{{ riga.rel }}</span>
-          </div>
+          <span class="flex min-w-0 flex-col">
+            <span class="text-[15px] font-bold text-(--fg)">{{ formattaDataItalianaConMese(riga.visita.dataVisita) }}</span>
+            <span class="text-xs text-(--fg3)">
+              {{ riga.rel }}<span class="@min-[46rem]:hidden">, obiettivo {{ ETICHETTE_OBIETTIVO[riga.visita.obiettivo] }}</span>
+            </span>
+          </span>
 
-          <Badge class="bg-(--mint) text-(--green-d)">{{ ETICHETTE_OBIETTIVO[riga.visita.obiettivo] }}</Badge>
-
-          <!-- Da mobile i valori hanno una riga loro e la freccia sta in alto a destra, invece di andare a capo da sola. -->
-          <div class="flex flex-1 flex-wrap gap-6 max-sm:basis-full max-sm:gap-x-4 max-sm:gap-y-2">
-            <div class="flex flex-col gap-0.5">
-              <span class="font-heading text-lg text-(--fg)">{{ formattaNumero(riga.visita.pesoKg) }} <span class="font-sans text-xs font-normal tracking-normal text-(--fg3)">kg</span></span>
+          <!-- Colonne fisse: le stesse misure restano incolonnate da una visita all'altra, anche se una manca. -->
+          <span class="col-span-2 row-start-2 grid grid-cols-[1.15fr_0.75fr_1.1fr] items-start gap-x-2 @min-[46rem]:col-span-1 @min-[46rem]:col-start-2 @min-[46rem]:row-start-1 @min-[46rem]:grid-cols-[8.5rem_5rem_11.5rem_minmax(0,1fr)] @min-[46rem]:gap-x-4">
+            <span class="flex flex-col">
+              <span class="font-heading text-lg whitespace-nowrap text-(--fg)">{{ formattaNumero(riga.visita.pesoKg) }} <span class="font-sans text-xs font-normal tracking-normal text-(--fg3)">kg</span></span>
               <span
                 v-if="riga.deltaPeso !== null"
                 class="text-xs font-bold"
@@ -202,64 +201,61 @@ const righe = computed<RigaStorico[]>(() =>
                 {{ riga.deltaPeso > 0 ? '+' : '' }}{{ formattaNumero(riga.deltaPeso) }} kg
               </span>
               <span v-else class="text-xs text-(--fg3)">Prima visita</span>
-            </div>
+            </span>
 
-            <div v-if="riga.visita.bmi !== null" class="flex flex-col gap-0.5">
-              <span class="font-heading text-lg text-(--fg)">{{ formattaNumero(riga.visita.bmi, 1) }} <span class="font-sans text-xs font-normal tracking-normal text-(--fg3)">BMI</span></span>
-            </div>
+            <span class="flex flex-col">
+              <template v-if="riga.visita.bmi !== null">
+                <span class="font-heading text-lg text-(--fg)">{{ formattaNumero(riga.visita.bmi, 1) }}</span>
+                <span class="text-xs text-(--fg3)">BMI</span>
+              </template>
+            </span>
 
-            <div v-if="riga.visita.plicometria" class="flex flex-col gap-0.5">
-              <span class="font-heading text-lg text-(--fg)">{{ formattaNumero(riga.visita.plicometria.percentualeGrassoCorporeo) }}% <span class="font-sans text-xs font-normal tracking-normal text-(--fg3)">massa grassa</span></span>
-              <span
-                v-if="riga.deltaMg !== null"
-                class="text-xs font-bold"
-                :class="CLASSE_ESITO[esitoVariazione(riga.visita.obiettivo, 'percentualeGrasso', riga.deltaMg)]"
-              >
-                {{ riga.deltaMg > 0 ? '+' : '' }}{{ formattaNumero(riga.deltaMg) }} pt
-              </span>
-            </div>
-          </div>
+            <span class="flex flex-col">
+              <template v-if="riga.visita.plicometria">
+                <span class="font-heading text-lg text-(--fg)">{{ formattaNumero(riga.visita.plicometria.percentualeGrassoCorporeo) }}%</span>
+                <span class="flex flex-wrap gap-x-1.5 text-xs text-(--fg3)">
+                  massa grassa
+                  <span
+                    v-if="riga.deltaMg !== null"
+                    class="font-bold"
+                    :class="CLASSE_ESITO[esitoVariazione(riga.visita.obiettivo, 'percentualeGrasso', riga.deltaMg)]"
+                  >
+                    {{ riga.deltaMg > 0 ? '+' : '' }}{{ formattaNumero(riga.deltaMg) }} pt
+                  </span>
+                </span>
+              </template>
+            </span>
 
-          <ChevronDown :size="16" class="shrink-0 text-(--fg3) transition-transform max-sm:absolute max-sm:right-5 max-sm:top-6" :class="{ 'rotate-180': idAperto === riga.visita.id }" />
+            <span class="hidden min-w-0 flex-col self-center @min-[46rem]:flex">
+              <span class="text-sm font-semibold text-(--fg)">{{ ETICHETTE_OBIETTIVO[riga.visita.obiettivo] }}</span>
+              <span class="text-xs text-(--fg3)">obiettivo</span>
+            </span>
+          </span>
+
+          <ChevronDown :size="16" class="col-start-2 row-start-1 text-(--fg3) transition-transform @min-[46rem]:col-start-3" :class="{ 'rotate-180': idAperto === riga.visita.id }" />
         </button>
 
         <div v-if="idAperto === riga.visita.id" data-test="storico-dettaglio" class="border-t border-(--div) px-5 pb-5 pt-4">
-          <div v-if="!archiviato" class="mb-4 flex justify-end gap-2">
-            <Button as-child variant="neutral" size="sm">
-              <router-link :to="`/pazienti/${pazienteId}/visite/${riga.visita.id}/modifica`"><Pencil :size="16" />Modifica visita</router-link>
-            </Button>
-            <Button
-              type="button"
-              variant="destructive-neutral"
-              size="sm"
-              data-test="elimina-visita"
-              @click="chiediConferma(riga.visita)"
-            >
-              <Trash2 :size="16" />
-              Elimina visita
-            </Button>
-          </div>
-
-          <div class="grid grid-cols-1 gap-3 md:grid-cols-2 md:items-start xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_minmax(0,1fr)]">
-            <div class="grid gap-3 md:col-span-2 md:grid-cols-2 xl:col-span-1 xl:grid-cols-1">
-              <div class="rounded-xl bg-(--soft) p-4">
-                <h5 class="text-xs font-semibold text-(--fg3)">Generali</h5>
-                <dl class="mt-2 space-y-1 text-sm">
-                  <div class="flex items-center justify-between"><dt class="text-(--fg2)">Peso</dt><dd class="font-semibold text-(--fg)">{{ formattaNumero(riga.visita.pesoKg) }} kg</dd></div>
-                  <div v-if="riga.visita.bmi !== null" class="flex items-center justify-between"><dt class="text-(--fg2)">BMI</dt><dd class="font-semibold text-(--fg)">{{ formattaNumero(riga.visita.bmi, 1) }}</dd></div>
-                </dl>
-                <p v-if="riga.visita.note" class="mt-2 border-t border-(--div) pt-2 text-xs leading-relaxed text-(--fg3)">{{ riga.visita.note }}</p>
-              </div>
-
-              <div class="rounded-xl bg-(--soft) p-4">
-                <h5 class="text-xs font-semibold text-(--fg3)">BIA</h5>
-                <p class="mt-2 text-xs text-(--fg3)">Dati non disponibili.</p>
-              </div>
+          <div v-if="riga.visita.note || !archiviato" class="mb-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+            <p v-if="riga.visita.note" class="max-w-[70ch] min-w-0 flex-[1_1_16rem] text-sm leading-relaxed wrap-anywhere whitespace-pre-line text-(--fg)">{{ riga.visita.note }}</p>
+            <div v-if="!archiviato" class="ml-auto flex gap-2 max-sm:ml-0">
+              <Button as-child variant="neutral" size="sm">
+                <router-link :to="`/pazienti/${pazienteId}/visite/${riga.visita.id}/modifica`"><Pencil :size="16" />Modifica visita</router-link>
+              </Button>
+              <Button
+                type="button"
+                variant="destructive-neutral"
+                size="sm"
+                data-test="elimina-visita"
+                @click="chiediConferma(riga.visita)"
+              >
+                <Trash2 :size="16" />
+                Elimina visita
+              </Button>
             </div>
-
-            <PlicometriaCard :visita="riga.visita" annidata testo-vuoto="Nessuna plicometria registrata." />
-            <CirconferenzeCard :visita="riga.visita" annidata testo-vuoto="Nessuna circonferenza registrata." />
           </div>
+
+          <MisureVisita :visita="riga.visita" />
         </div>
       </div>
     </div>

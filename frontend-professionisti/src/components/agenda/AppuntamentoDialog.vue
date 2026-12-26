@@ -14,7 +14,7 @@ import {
   type TipoAppuntamento,
 } from '@/api/agenda'
 import { dettaglio, type Paziente } from '@/api/pazienti'
-import { nuovaChiaveIdempotenza } from '@/utils/chiaveIdempotenza'
+import { creazioneRipetibile } from '@/utils/creazioneRipetibile'
 import { messaggioErroreSalvataggio } from '@/utils/erroreSalvataggio'
 import { ANTICIPI_NOTIFICA, ANTICIPO_NOTIFICA_DEFAULT, minutiDaOra, oraDaMinuti } from '@/utils/agenda'
 import { formattaDataBreve } from '@/utils/data'
@@ -145,11 +145,11 @@ let inizializzando = false
 const pazienteInCaricamento = ref(false)
 
 // Nuova a ogni apertura: un nuovo tentativo dopo una risposta persa non crea l'appuntamento due volte.
-let chiaveCreazione = nuovaChiaveIdempotenza()
+const creazione = creazioneRipetibile<Appuntamento>()
 
 async function inizializza() {
   const token = ++sequenza
-  chiaveCreazione = nuovaChiaveIdempotenza()
+  creazione.azzera()
   inizializzando = true
   const a = props.appuntamento ?? null
   tipo.value = a ? a.tipo : props.tipoIniziale
@@ -282,6 +282,11 @@ watch([tipo, paziente, data, ora, dataFine, oraFine, giornataIntera, durata, tes
   errori.value = nuovi
 })
 
+function controllaCampo(chiave: string) {
+  const errore = erroreCampo(chiave)
+  if (errore) errori.value = { ...errori.value, [chiave]: errore }
+}
+
 // Mantiene coerenti inizio e fine di un blocco quando l'utente cambia data o ora di inizio.
 watch([data, ora], ([nuovaData, nuovaOra], [vecchiaData, vecchiaOra]) => {
   if (!eBlocco.value || inizializzando) return
@@ -388,7 +393,7 @@ async function invia(richiesta: AppuntamentoRichiesta, conferma: boolean) {
   try {
     const salvato = appuntamento
       ? await aggiorna(appuntamento.id, richiesta, conferma)
-      : await crea(richiesta, conferma, chiaveCreazione)
+      : await creazione.salva((chiave) => crea(richiesta, conferma, chiave), ({ id }) => aggiorna(id, richiesta, conferma))
     const evento = richiesta.tipo === 'PROMEMORIA' ? 'Promemoria' : 'Appuntamento'
     if (richiesta.tipo === 'BLOCCO') toast.success(appuntamento ? 'Indisponibilità aggiornata.' : 'Indisponibilità creata.')
     else toast.success(`${evento} ${appuntamento ? 'aggiornato' : 'creato'}.`)
@@ -509,7 +514,7 @@ const titoloSovrapposizione = computed(() => {
               <Label for="appuntamento-data" class="text-[13px] font-medium text-(--fg2)">Inizio*</Label>
               <div class="grid gap-3 sm:grid-cols-2">
                 <div class="flex flex-col gap-1.5">
-                  <DatePicker id="appuntamento-data" v-model="data" v-model:non-valido="dataNonValida" digitabile class="w-full" aria-label="Data di inizio" :aria-invalid="!!errori.data" :aria-describedby="errori.data ? 'appuntamento-errore-data' : undefined" />
+                  <DatePicker id="appuntamento-data" v-model="data" v-model:non-valido="dataNonValida" digitabile @controlla="controllaCampo('data')" class="w-full" aria-label="Data di inizio" :aria-invalid="!!errori.data" :aria-describedby="errori.data ? 'appuntamento-errore-data' : undefined" />
                   <p v-if="errori.data" id="appuntamento-errore-data" class="text-xs font-medium text-(--danger)">{{ errori.data }}</p>
                 </div>
                 <div v-if="!giornataIntera" class="flex flex-col gap-1.5">
@@ -532,7 +537,7 @@ const titoloSovrapposizione = computed(() => {
               <Label for="appuntamento-data-fine" class="text-[13px] font-medium text-(--fg2)">Fine*</Label>
               <div class="grid gap-3 sm:grid-cols-2">
                 <div class="flex flex-col gap-1.5">
-                  <DatePicker id="appuntamento-data-fine" v-model="dataFine" v-model:non-valido="dataFineNonValida" digitabile class="w-full" aria-label="Data di fine" :aria-invalid="!!errori.dataFine" :aria-describedby="errori.dataFine ? 'appuntamento-errore-data-fine' : undefined" />
+                  <DatePicker id="appuntamento-data-fine" v-model="dataFine" v-model:non-valido="dataFineNonValida" digitabile @controlla="controllaCampo('dataFine')" class="w-full" aria-label="Data di fine" :aria-invalid="!!errori.dataFine" :aria-describedby="errori.dataFine ? 'appuntamento-errore-data-fine' : undefined" />
                   <p v-if="errori.dataFine" id="appuntamento-errore-data-fine" class="text-xs font-medium text-(--danger)">{{ errori.dataFine }}</p>
                 </div>
                 <div v-if="!giornataIntera" class="flex flex-col gap-1.5">
@@ -561,7 +566,7 @@ const titoloSovrapposizione = computed(() => {
             <div class="grid gap-3 sm:grid-cols-2">
               <div class="flex flex-col gap-1.5">
                 <Label for="appuntamento-data" class="text-[13px] font-medium text-(--fg2)">Data*</Label>
-                <DatePicker id="appuntamento-data" v-model="data" v-model:non-valido="dataNonValida" digitabile class="w-full" :aria-invalid="!!errori.data" :aria-describedby="errori.data ? 'appuntamento-errore-data' : undefined" />
+                <DatePicker id="appuntamento-data" v-model="data" v-model:non-valido="dataNonValida" digitabile @controlla="controllaCampo('data')" class="w-full" :aria-invalid="!!errori.data" :aria-describedby="errori.data ? 'appuntamento-errore-data' : undefined" />
                 <p v-if="errori.data" id="appuntamento-errore-data" class="text-xs font-medium text-(--danger)">{{ errori.data }}</p>
               </div>
               <div class="flex flex-col gap-1.5">

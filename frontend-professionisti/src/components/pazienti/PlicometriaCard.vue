@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Visita } from '@/api/pazienti'
-import { ETICHETTE_PLICHE, ETICHETTE_PROTOCOLLO_PLICOMETRIA, formattaNumero, type ChiavePlica } from '@/utils/visita'
+import { ETICHETTE_PROTOCOLLO_PLICOMETRIA, formattaNumero } from '@/utils/visita'
+import { indiciPlicometria, righeComposizione, righePliche } from '@/utils/misureVisita'
 
 // Stessa struttura di `CirconferenzeCard`: indici in testa, poi i risultati, poi le misure rilevate.
-// Usata nella Panoramica (ultima visita), nello Storico visite e nel riepilogo accanto al form di visita.
+// Usata nella Panoramica (ultima visita) e nel riepilogo accanto al form di visita.
 const props = withDefaults(
   defineProps<{
     visita: Visita | null
@@ -20,33 +21,9 @@ const props = withDefaults(
 const ultima = computed<Visita | null>(() => props.visita)
 const plicometria = computed(() => ultima.value?.plicometria ?? null)
 
-const composizione = computed(() => {
-  const p = plicometria.value
-  if (!p) return []
-  return [
-    { etichetta: '% Massa grassa', valore: `${formattaNumero(p.percentualeGrassoCorporeo)}%` },
-    { etichetta: 'Massa grassa', valore: `${formattaNumero(p.massaGrassaKg)} kg` },
-    { etichetta: 'Massa magra', valore: `${formattaNumero(p.massaMagraKg)} kg` },
-  ]
-})
-
-const indici = computed(() => {
-  const p = plicometria.value
-  if (!p) return []
-  return [
-    { etichetta: 'FMI', descrizione: 'Indice di massa grassa', valore: p.fmi },
-    { etichetta: 'FFMI', descrizione: 'Indice di massa magra', valore: p.ffmi },
-  ]
-})
-
-// Solo le pliche del protocollo usato sono valorizzate: le altre non si mostrano.
-const pliche = computed(() => {
-  const p = plicometria.value
-  if (!p) return []
-  return (Object.keys(ETICHETTE_PLICHE) as ChiavePlica[])
-    .filter((chiave) => p[chiave] !== null)
-    .map((chiave) => ({ chiave, etichetta: ETICHETTE_PLICHE[chiave], valore: p[chiave] as number }))
-})
+const composizione = computed(() => righeComposizione(ultima.value))
+const indici = computed(() => indiciPlicometria(ultima.value))
+const pliche = computed(() => righePliche(ultima.value))
 </script>
 
 <template>

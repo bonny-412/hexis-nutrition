@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAppuntamentoDellaVisita } from '@/composables/useAppuntamentoDellaVisita'
 import { useConfermaUscita } from '@/composables/useConfermaUscita'
 import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
 import { scorriAlPrimoErrore } from '@/utils/form'
@@ -6,6 +7,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import AppShell from '@/components/AppShell.vue'
+import AppuntamentoDellaVisita from '@/components/pazienti/AppuntamentoDellaVisita.vue'
 import DatiVisitaForm from '@/components/pazienti/DatiVisitaForm.vue'
 import RiepilogoVisitaPrecedente from '@/components/pazienti/RiepilogoVisitaPrecedente.vue'
 import SelezionaPazienteCombobox from '@/components/pazienti/SelezionaPazienteCombobox.vue'
@@ -21,7 +23,7 @@ import {
 import { cerca as cercaPiani, noteDelPiano } from '@/api/pianiAlimentari'
 import { pianiNellIntervallo, type PianoConNote } from '@/utils/pianoAlimentare'
 import { ApiError } from '@/api/client'
-import { nuovaChiaveIdempotenza } from '@/utils/chiaveIdempotenza'
+import { creazioneRipetibile } from '@/utils/creazioneRipetibile'
 import { messaggioErroreSalvataggio } from '@/utils/erroreSalvataggio'
 import { Button } from '@/components/ui/button'
 import BarraAzioniForm from '@/components/form/BarraAzioniForm.vue'
@@ -35,8 +37,11 @@ import {
   AlertDialogCancel,
   AlertDialogAction,
 } from '@/components/ui/alert-dialog'
-import { ArrowLeft, History, LogOut, Pencil } from '@lucide/vue'
+import StatoVuoto from '@/components/StatoVuoto.vue'
+import ErroreLista from '@/components/liste/ErroreLista.vue'
+import { ArrowLeft, History, LogOut, Pencil, SearchX } from '@lucide/vue'
 import { formattaDataItalianaConMese } from '@/utils/data'
+import { oggiIso } from '@/utils/agenda'
 import { formattaNumero } from '@/utils/visita'
 
 const route = useRoute()
@@ -44,12 +49,10 @@ const router = useRouter()
 
 const pazienteIdRoute = route.params.id as string | undefined
 const visitaId = route.params.visitaId as string | undefined
-// Presente quando si arriva da "Avvia visita" dell'agenda o si sceglie una visita di oggi dall'elenco dei pazienti:
-// l'appuntamento viene concluso alla registrazione.
-const appuntamentoId = ref(typeof route.query.appuntamentoId === 'string' ? route.query.appuntamentoId : undefined)
 // Solo con un appuntamento di un giorno passato: la visita si registra in quella data, che resta modificabile.
 const dataAppuntamento = typeof route.query.appuntamentoId === 'string' && typeof route.query.data === 'string'
   && /^\d{4}-\d{2}-\d{2}$/.test(route.query.data) && !Number.isNaN(Date.parse(route.query.data))
+  && route.query.data <= oggiIso()
   ? route.query.data
   : undefined
 const modalitaModifica = computed(() => !!visitaId)
@@ -59,11 +62,24 @@ const visitaEsistente = ref<Visita | null>(null)
 const ultimaVisita = ref<Visita | null>(null)
 const caricamento = ref(true)
 const erroreCaricamento = ref<string | null>(null)
+const nonTrovato = ref(false)
 const inCorso = ref(false)
-// Una chiave per tutta la pagina: un nuovo tentativo dopo una risposta persa non registra la visita due volte.
-const chiaveCreazione = nuovaChiaveIdempotenza()
+// Una per tutta la pagina: un nuovo tentativo dopo una risposta persa non registra la visita due volte.
+const creazione = creazioneRipetibile<Visita>()
+// Appuntamenti mandati nei tentativi di creazione: uno di questi può essere già stato concluso.
+const appuntamentiTentati = new Set<string | undefined>()
 
 const datiVisitaForm = ref<InstanceType<typeof DatiVisitaForm>>()
+
+// Appuntamento concluso alla registrazione: quello da cui si arriva ("Avvia visita", o una visita di oggi scelta
+// dall'elenco dei pazienti), altrimenti quello del paziente nella data della visita. In modifica nessuno.
+const dataVisita = computed(() => datiVisitaForm.value?.dataVisita)
+const appuntamento = useAppuntamentoDellaVisita(
+  computed(() => (modalitaModifica.value ? undefined : paziente.value?.id)),
+  dataVisita,
+  typeof route.query.appuntamentoId === 'string' ? route.query.appuntamentoId : undefined,
+)
+const { id: appuntamentoId, idProposto, candidati, scollegato, errore: erroreAppuntamento } = appuntamento
 
 // Storico visite del paziente, dalla più vecchia: serve a ricavare la visita precedente per il riepilogo.
 const visiteDelPaziente = ref<Visita[]>([])
@@ -122,6 +138,7 @@ watch([riepilogoAperto, visitaPrecedente], caricaPianiEdNote)
 
 async function caricaConPazienteNoto(pazienteId: string) {
   caricamento.value = true
+  erroreCaricamento.value = null
   try {
     paziente.value = await dettaglio(pazienteId)
     if (visitaId) {
@@ -129,7 +146,8 @@ async function caricaConPazienteNoto(pazienteId: string) {
     }
     await caricaUltimaVisita(pazienteId)
   } catch (e) {
-    if (e instanceof ApiError && e.status === 404) {
+    nonTrovato.value = e instanceof ApiError && e.status === 404
+    if (nonTrovato.value) {
       erroreCaricamento.value = modalitaModifica.value ? 'Visita non trovata.' : 'Paziente non trovato.'
     } else {
       erroreCaricamento.value = 'Non è stato possibile caricare i dati.'
@@ -140,7 +158,7 @@ async function caricaConPazienteNoto(pazienteId: string) {
 }
 
 async function onPazienteCambiato(selezionato: Paziente | null, appuntamentoScelto?: string) {
-  appuntamentoId.value = appuntamentoScelto
+  appuntamento.riparti(appuntamentoScelto)
   ultimaVisita.value = null
   visiteDelPaziente.value = []
   riepilogoAperto.value = false
@@ -232,13 +250,35 @@ async function onSubmit() {
       await aggiornaVisita(paziente.value.id, visitaId, dati)
       toast.success('Visita aggiornata.')
     } else {
-      await creaVisita(paziente.value.id, dati, appuntamentoId.value, chiaveCreazione)
-      toast.success('Visita registrata.')
+      await appuntamento.pronto()
+      const pazienteId = paziente.value.id
+      const collegato = appuntamentoId.value
+      let corretta = false
+      await creazione.salva(
+        (chiave) => {
+          appuntamentiTentati.add(collegato)
+          return creaVisita(pazienteId, dati, collegato, chiave)
+        },
+        (creata) => {
+          corretta = true
+          return aggiornaVisita(pazienteId, creata.id, dati)
+        },
+      )
+      // Correggere la visita non tocca l'agenda: se nel frattempo è cambiato il collegamento, va detto.
+      if (corretta && [...appuntamentiTentati].some((id) => id !== collegato)) {
+        toast.success("Visita registrata. L'agenda era già stata aggiornata al primo tentativo: controlla l'appuntamento.")
+      } else toast.success(collegato ? 'Visita registrata e appuntamento concluso.' : 'Visita registrata.')
     }
     consentiUscita()
     router.push(`/pazienti/${paziente.value.id}`)
   } catch (errore) {
-    if (appuntamentoId.value && errore instanceof ApiError && (errore.status === 400 || errore.status === 404)) {
+    const collegato = appuntamentoId.value
+    const nonValido = !!collegato && errore instanceof ApiError && (errore.status === 400 || errore.status === 404)
+    // Trovato dalla data e nel frattempo annullato o concluso altrove: basta ricontrollare l'agenda e salvare di nuovo.
+    if (nonValido && !appuntamento.daAgenda.value) await appuntamento.ricarica()
+    if (nonValido && !appuntamento.daAgenda.value && !candidati.value.some((a) => a.id === collegato)) {
+      toast.error("L'appuntamento collegato non è più in programma: la visita non è stata salvata. Salva di nuovo.")
+    } else if (nonValido && appuntamento.daAgenda.value) {
       toast.error("L'appuntamento non è più valido: la visita non è stata salvata. Riapri la visita dall'agenda o dalla scheda paziente.")
     } else {
       toast.error(messaggioErroreSalvataggio(errore, 'Non è stato possibile salvare la visita. Controlla i dati e riprova.'))
@@ -280,11 +320,10 @@ async function onSubmit() {
 
     <div class="flex items-start gap-6">
     <div class="min-w-0 flex-1">
-    <div
-      v-if="erroreCaricamento"
-      class="flex flex-col items-center justify-center rounded-2xl border border-(--bd) bg-(--surf) p-12 text-center"
-    >
-      <p class="text-sm text-(--fg3)">{{ erroreCaricamento }}</p>
+    <div v-if="erroreCaricamento" class="rounded-2xl border border-(--bd) bg-(--surf)">
+      <!-- Se non esiste, riprovare non serve: resta il link per tornare indietro. -->
+      <StatoVuoto v-if="nonTrovato" :icona="SearchX" :titolo="erroreCaricamento" livello="h2" role="status" />
+      <ErroreLista v-else :messaggio="erroreCaricamento" @riprova="caricaConPazienteNoto(pazienteIdRoute!)" />
     </div>
 
     <CaricamentoLista v-else-if="caricamento" schede etichetta="Caricamento dei dati della visita" :righe="2" />
@@ -294,6 +333,7 @@ async function onSubmit() {
         v-if="!pazienteIdRoute"
         fuoco-automatico
         con-visite-di-oggi
+        con-nuovo-paziente
         class="mb-6"
         :model-value="paziente"
         @update:model-value="onPazienteCambiato"
@@ -309,7 +349,20 @@ async function onSubmit() {
             :altezza-suggerita-cm="ultimaVisita?.altezzaCm"
             :obiettivo-suggerito="ultimaVisita?.obiettivo"
             :parte-dominante-suggerita="ultimaVisita?.parteDominante"
-          />
+          >
+            <template v-if="!modalitaModifica" #dopo-dati>
+              <AppuntamentoDellaVisita
+                v-model:scollegato="scollegato"
+                class="mt-4"
+                :id-proposto="idProposto"
+                :candidati="candidati"
+                :data-visita="dataVisita"
+                :errore="erroreAppuntamento"
+                @scegli="appuntamento.scegli"
+                @riprova="appuntamento.ricarica"
+              />
+            </template>
+          </DatiVisitaForm>
         </div>
 
         <BarraAzioniForm

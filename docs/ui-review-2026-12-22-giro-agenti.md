@@ -2,7 +2,9 @@
 
 Due agenti con la skill `frontend-design` hanno usato tutta l'area professionista, uno guardando la chiarezza e l'altro l'impatto visivo. Claude ha poi ricontrollato i punti. **Andrea li ha messi tutti tra le cose da fare il 22 dicembre 2026.** 
 
-**Stato al 23 dicembre 2026**: fatti il blocco 1 (B1-B4, C1, C3, C5, V3 e V5), il blocco 2 (C4 e V4) e il blocco 3 (V1 e V2), in staging, da committare. Da fare, in quest'ordine: B5 (trovato il 23 dicembre), C2 e V6.
+**Stato al 26 dicembre 2026**: fatti anche B5, C2 e V6, in staging. Fatto anche il [secondo giro](ui-review-2026-12-26-secondo-giro.md).
+
+**Stato al 23 dicembre 2026** (committato, `2275aec`): fatti il blocco 1 (B1-B4, C1, C3, C5, V3 e V5), il blocco 2 (C4 e V4) e il blocco 3 (V1 e V2), in staging, da committare. Da fare, in quest'ordine: B5 (trovato il 23 dicembre), C2 e V6.
 
 Provato su `hexis_test` dopo la nuova veste (`ecee61b`), soprattutto a 1440 px, con controlli a 768 e 375 px, in chiaro e scuro. Le foto stanno in `.superpowers/giro-agenti-2026-12-22/` (`a-` chiarezza, `b-` impatto visivo), solo sul PC di Andrea.
 
@@ -13,8 +15,8 @@ Percorsi relativi a `frontend-professionisti/src/`, salvo dove è scritto `backe
 1. Bug (B1-B4), C1 e gli interventi piccoli: C3, C5, V3, V5. *Fatto.*
 2. C4 e V4 insieme: riguardano entrambi le visite da concludere. *Fatto.*
 3. V1 e V2, scheda paziente. *Fatto.*
-4. **B5**, appuntamento che resta aperto. Andrea vuole che venga prima del punto seguente.
-5. C2 e poi V6, editor del piano. Per V6 prima un bozzetto da far approvare.
+4. **B5**, appuntamento che resta aperto. *Fatto.*
+5. C2 (*fatto*) e poi V6 (*fatto*, dopo il bozzetto approvato), editor del piano.
 
 ## Bug
 
@@ -24,7 +26,7 @@ Percorsi relativi a `frontend-professionisti/src/`, salvo dove è scritto `backe
 | B2 | Svuotando l'obiettivo calorico di un piano salvato il suggerimento è «1760.34» | `views/pianiAlimentari/PianoAlimentareFormView.vue:1503`, `String(suggerimentoObiettivo.kcal)`: arrotondare, le calorie sono intere in tutta l'app. Guardare anche il testo della «i» (righe 370-380) | Foto `a-piano-kcal-vuoto` |
 | B3 | «Sostituisci alimento» ha un doppio scroll | `components/pianiAlimentari/SostituisciAlimentoDialog.vue:172` e `:225`, due `overflow-y-auto` uno dentro l'altro | Visto da un agente a 1440×900; i due contenitori sono nel codice |
 | B4 | Alla ricarica lo schermo resta bianco, anche in tema scuro, finché il server non risponde | `main.ts`: `router.isReady()` aspetta il ripristino della sessione prima di `app.mount`. Serve almeno lo sfondo del tema, meglio la struttura della pagina | Visto da un agente trattenendo le risposte; con un server veloce dura poco |
-| B5 | Una visita registrata da «Nuova visita» non conclude l'appuntamento dello stesso giorno: resta tra le visite da concludere e, premendo lì «Avvia visita», se ne registra una seconda | `views/pazienti/VisitaFormView.vue`: `appuntamentoId` arriva solo da «Avvia visita» o scegliendo una visita di oggi nel campo del paziente. Proposta, da confermare con Andrea: se il paziente ha un appuntamento ancora programmato nella data della visita, il form lo collega da solo, lo dice con una riga e permette di scollegarlo. Da decidere: più appuntamenti nello stesso giorno, e il cambio di data nel form | Riprodotto su `hexis_test` il 23 dicembre 2026: visita salvata, appuntamento ancora `PROGRAMMATA` |
+| B5 | *Fatto il 26 dicembre 2026, regole in [0007](../wiki/decisioni/0007-appuntamenti-e-visite-registrate.md).* Una visita registrata da «Nuova visita» non conclude l'appuntamento dello stesso giorno: resta tra le visite da concludere e, premendo lì «Avvia visita», se ne registra una seconda | `views/pazienti/VisitaFormView.vue`: `appuntamentoId` arriva solo da «Avvia visita» o scegliendo una visita di oggi nel campo del paziente. Proposta, da confermare con Andrea: se il paziente ha un appuntamento ancora programmato nella data della visita, il form lo collega da solo, lo dice con una riga e permette di scollegarlo. Da decidere: più appuntamenti nello stesso giorno, e il cambio di data nel form | Riprodotto su `hexis_test` il 23 dicembre 2026: visita salvata, appuntamento ancora `PROGRAMMATA` |
 
 ## Più chiara
 
@@ -32,7 +34,7 @@ Percorsi relativi a `frontend-professionisti/src/`, salvo dove è scritto `backe
 «Ferri» trova Anna Ferri, «Anna Ferri» zero risultati. «Pollo petto» zero, pur esistendo «Pollo, petto, senza pelle». Cercare ogni parola, in qualsiasi ordine: tutte devono esserci, ognuna in uno qualunque dei campi.
 `backend`: `PazienteSpecifications.java:48`, `PianoAlimentareSpecifications.java:40`, `AlimentoSpecifications.java:22` e l'ordinamento per pertinenza (`:34`), da mantenere. Tenere l'escape di `TestoLike`. Riguarda anche Ctrl+K, scelta del paziente e «Aggiungi alimento», che usano le stesse ricerche: riprovarli tutti.
 
-**C2. Inserire più alimenti senza riaprire la finestra.** *Medio.*
+**C2. Inserire più alimenti senza riaprire la finestra.** *Medio. Fatto il 26 dicembre 2026.*
 La finestra si chiude a ogni scelta e mette 100 g da correggere poi in tabella: 20 alimenti sono 20 aperture. Chiedere i grammi nella finestra e offrire «Aggiungi e continua», con il cursore di nuovo nella ricerca. `components/pianiAlimentari/AggiungiAlimentoDialog.vue:97` e `:118`. Per i grammi seguire la convenzione dei campi numerici (virgola italiana, mai `type="number"`).
 
 **C3. «Attiva piano» visibile.** *Piccolo.*
@@ -63,8 +65,16 @@ Sono dello stesso grigio. Le passate tengono una tinta chiara del loro tipo, que
 - La voce attiva della barra laterale diventa verde oliva in chiaro: `assets/main.css:105`, `--side-act-bg` lime al 16%. Provare la tinta petrolio già usata in scuro (riga 232). La barretta lime e la struttura restano.
 - Aloni sfumati nel login: `components/auth/AccessoLayout.vue:9-10`, da togliere.
 
-**V6. La settimana del piano.** *Grande, prima un bozzetto.*
+**V6. La settimana del piano.** *Fatto il 26 dicembre 2026.*
 Nell'editor sette colonne, una per giorno, con le calorie rispetto all'obiettivo e i tre macro nei colori dei grafici; si clicca il giorno per modificarlo. Sostituisce l'elenco dei giorni e la tessera Energia. Proteine, carboidrati e grassi del giorno, micronutrienti e campi dell'obiettivo devono restare. Da risolvere nel bozzetto: tablet e telefono, la modalità Macronutrienti (anch'essa ha i giorni) e gli Esempi (che non li hanno).
+
+*Bozzetto approvato da Andrea il 26 dicembre 2026*: `.superpowers/giro-design/v6-settimana-piano.html` (solo sul PC di Andrea; sorgente e generatore accanto).
+- **Un pannello solo**: la fascia con date e obiettivo diventa la testata della settimana. L'obiettivo scritto lì è la linea tratteggiata che attraversa i sette giorni. La barra di un giorno è alta quanto le sue kcal, divisa per l'energia di proteine, carboidrati e grassi; sotto, kcal e differenza dall'obiettivo in colore neutro.
+- **Riga del giorno**: frecce, energia, proteine, carboidrati e grassi; resta in vista scorrendo i pasti. Sostituisce le quattro tessere. Micronutrienti e pasti come oggi, più larghi perché l'elenco dei giorni non c'è più.
+- **Macronutrienti**: stesso grafico con i target; senza riga del giorno, che ripeterebbe i campi. **Esempi**: solo la fascia. **Telefono**: le sette colonne sostituiscono il menu dei giorni.
+- **Costo**: a 1440 px i pasti iniziano circa 120 px più in basso di prima.
+- **Fatto** con `SettimanaPiano.vue`, `RigaGiornoPiano.vue` e `utils/settimanaPiano.ts`. Rispetto al bozzetto: sul telefono, se il piano è già salvato, la partenza sta in una riga piccola e obiettivo e fine piano sono affiancati (chiesto da Andrea); in un piano nuovo la fine resta sotto. A 768 px la riga del giorno è su due righe.
+- **Telefono, rifatto lo stesso giorno** (sotto 640 px): sette colonne erano troppo piccole e attaccate. Tra tre alternative (`.superpowers/giro-design/v6-telefono.html`) Andrea ha scelto «un giorno alla volta»: iniziali dei giorni con un trattino di riempimento (con un pezzetto in più se si supera l'obiettivo), poi il giorno aperto in grande con una barra a tutta larghezza e i grammi. Quando il pannello esce dallo schermo compare una riga sottile con giorno, kcal e frecce (`RigaGiornoSottile.vue`).
 
 ## Vincoli di Andrea
 
@@ -84,7 +94,7 @@ Funzioni invariate, novità da segnalare come rifiutabili; barra laterale stacca
 Deciso da Andrea il 22 dicembre 2026. Si fa **quando tutti i punti di questo documento sono corretti**, non prima: così il giro verifica anche le correzioni.
 
 - **Permesso**: gli agenti possono **inserire, modificare e cancellare i dati**. Usare account di prova su `hexis_test`, uno per agente, con il kit in `.superpowers/kit-prova/LEGGIMI.md`.
-- **Prima parte**: riprovare uno per uno B1-B4, C1-C5 e V1-V6.
+- **Prima parte**: riprovare uno per uno B1-B5, C1-C5 e V1-V6.
 - **Seconda parte**: completare i flussi non ancora provati. 2FA dall'attivazione ai codici di recupero, Google, reset password, notifiche con contenuto, archiviazione del paziente, uso da sola tastiera, dispositivi veri.
 - **Dati**: un account pieno, con molti pazienti, visite, piani e impegni, per vedere liste lunghe, paginazione, nomi lunghi e giornate affollate. Il kit oggi crea 12 pazienti: va ampliato.
 - **Serve Andrea** per l'accesso e il consenso a Google e per i dispositivi veri: gli agenti possono solo emularli.

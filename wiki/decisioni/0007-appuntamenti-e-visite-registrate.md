@@ -3,7 +3,7 @@ title: 0007 - Appuntamenti e visite registrate
 tags: [adr, agenda]
 stato: stabile
 creato: 2026-11-15
-aggiornato: 2026-11-15
+aggiornato: 2026-12-26
 fonti: [../../docs/superpowers/specs/2026-11-10-agenda-design.md, ../stato.md]
 ---
 
@@ -13,6 +13,7 @@ fonti: [../../docs/superpowers/specs/2026-11-10-agenda-design.md, ../stato.md]
 
 - **Appuntamento e visita registrata sono due entità diverse.** L'*appuntamento* (tabella `appuntamenti`, V30) è un evento d'agenda: quando, con chi, di che tipo (visita in studio, videoconsulto, promemoria, blocco di fascia oraria). La *visita registrata* (`Visita`) è il rilievo di misure e plicometria. Un appuntamento non contiene misure e una visita registrata non richiede un appuntamento.
 - **La conclusione avviene al salvataggio della visita registrata.** "Avvia visita" apre il normale form di visita con `?appuntamentoId=`; salvandolo (`POST /pazienti/{id}/visite?appuntamentoId=`) l'appuntamento diventa `CONCLUSA` e riceve `visita_id`, nella stessa transazione. Non esiste un'azione "segna come conclusa" separata. Se l'appuntamento non è valido per quel paziente (inesistente, di altri, non visita, non `PROGRAMMATA`) la visita **non viene creata**.
+- **«Nuova visita» collega da sola l'appuntamento del giorno** (2026-12-26, approvato da Andrea; `useAppuntamentoDellaVisita.ts`, `AppuntamentoDellaVisita.vue`). Se il paziente ha una visita `PROGRAMMATA` nella data della visita, il form lo dice («Salvando si conclude anche…») e permette di scollegarla. Con più appuntamenti propone il primo e lascia scegliere. Cambiando la data si ricalcola, salvo se si è partiti da un appuntamento preciso («Avvia visita» o visita di oggi scelta dall'elenco): quello resta. Se l'agenda non risponde il form lo dice e la visita si salva comunque, senza collegamento. In modifica non si collega nulla.
 - **Sovrapposizioni: un avviso, non un blocco.** Se una visita si sovrappone ad altre visite (programmate o concluse) o a un blocco, il backend risponde 409 con l'elenco dei conflitti; il professionista può cambiare orario o **"Conferma comunque"** (`confermaSovrapposizione=true`). Le annullate non contano; due visite adiacenti (una finisce quando l'altra inizia) non si sovrappongono. Creare un blocco sopra visite esistenti non avvisa.
 - **Archiviare un paziente elimina il suo futuro in agenda**: le visite `PROGRAMMATA` e i promemoria da adesso in avanti vengono cancellati. Restano concluse, annullate, blocchi e tutto ciò che è già passato. De-archiviare non ripristina nulla.
 - **Data e ora come `DATE` + `TIME` locali (`Europe/Rome`)**, non come istante.

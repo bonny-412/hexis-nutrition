@@ -34,6 +34,7 @@ import {
   filtraSoloCifre,
   filtraDecimaleItaliano,
   erroreAltezza,
+  erroreDataVisita,
   errorePeso,
   erroreCirconferenza,
 } from '@/utils/validators'
@@ -146,6 +147,10 @@ function conFiltro(
   }
 }
 
+function onDataVisitaChange(valore: string) {
+  dataVisita.value = valore
+  pulisciErroreSeCorretto('dataVisita', (v) => erroreDataVisita(v, oggiIso()), valore)
+}
 const onAltezzaInput = conFiltro(altezzaCm, (v) => filtraSoloCifre(v, 3), 'altezzaCm', erroreAltezza)
 const onPesoInput = conFiltro(pesoKg, filtraDecimaleItaliano, 'pesoKg', errorePeso)
 
@@ -179,6 +184,8 @@ function valida(): boolean {
     if (messaggio) nuoviErrori[chiave] = messaggio
   }
 
+  // Il calendario non la lascia scegliere: qui una visita futura registrata prima del blocco.
+  assegna('dataVisita', erroreDataVisita(dataVisita.value, oggiIso()))
   assegna('altezzaCm', erroreAltezza(altezzaCm.value))
   assegna('pesoKg', errorePeso(pesoKg.value))
 
@@ -283,6 +290,8 @@ defineExpose({
   ottieniDati,
   valorizzato,
   modificato,
+  /** Data scelta nel form, reattiva: da questa dipende l'appuntamento da concludere. */
+  dataVisita,
 })
 </script>
 
@@ -314,7 +323,12 @@ defineExpose({
 
       <div class="col-span-2 flex min-w-0 flex-col gap-1.5 @min-[32rem]:col-span-3 @min-[52rem]:col-span-1">
         <Label for="data-visita" class="text-[13px] font-medium text-(--fg2)">Data visita</Label>
-        <DatePicker id="data-visita" v-model="dataVisita" />
+        <DatePicker
+          id="data-visita" :model-value="dataVisita" :max="oggiIso()"
+          :aria-invalid="!!errori.dataVisita" :aria-describedby="errori.dataVisita ? 'visita-errore-dataVisita' : undefined"
+          @update:model-value="onDataVisitaChange"
+        />
+        <p v-if="errori.dataVisita" id="visita-errore-dataVisita" class="text-xs font-medium text-(--danger)">{{ errori.dataVisita }}</p>
       </div>
 
       <div class="flex min-w-0 flex-col gap-1.5 @min-[32rem]:col-span-2 @min-[52rem]:col-span-1">
@@ -340,6 +354,8 @@ defineExpose({
         </div>
       </div>
     </div>
+
+    <slot name="dopo-dati" />
 
     <div class="mt-5 flex flex-col gap-1.5">
       <Label for="note-visita" class="text-[13px] font-medium text-(--fg2)">Note</Label>

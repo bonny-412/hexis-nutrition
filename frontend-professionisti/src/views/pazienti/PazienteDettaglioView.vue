@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useErroreConnessione } from '@/composables/useErroreConnessione'
 import { ref, computed, onMounted } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 import AppShell from '@/components/AppShell.vue'
@@ -29,22 +30,24 @@ import PercorsoPaziente from '@/components/pazienti/PercorsoPaziente.vue'
 import PazienteStatoAccount from '@/components/pazienti/PazienteStatoAccount.vue'
 import { AREA_PAZIENTE_ATTIVA } from '@/config/funzioni'
 import ModificaPazienteDialog from '@/components/pazienti/ModificaPazienteDialog.vue'
-import { prepareAndamento } from '@/utils/andamento'
+import { prepareAndamento, type AndamentoPaziente } from '@/utils/andamento'
 import { formattaDataItalianaConMese } from '@/utils/data'
 import { ETICHETTE_OBIETTIVO } from '@/utils/visita'
 import { inizialiPaziente } from '@/utils/paziente'
 import { AlertCircle, Archive, ArchiveRestore, ArrowLeft, CalendarCheck, CalendarPlus, CalendarX2, ChevronRight, ClipboardPlus, MoreHorizontal, Pencil, RotateCcw, Utensils, X } from '@lucide/vue'
 
 const TAB_DEFS = [
-  { id: 'panoramica', label: 'Panoramica' },
-  { id: 'storico', label: 'Storico visite' },
-  { id: 'confronto', label: 'Confronto visite' },
-  { id: 'piani', label: 'Piani alimentari' },
+  { id: 'panoramica', label: 'Panoramica', breve: 'Panoramica' },
+  { id: 'storico', label: 'Storico visite', breve: 'Visite' },
+  { id: 'confronto', label: 'Confronto visite', breve: 'Confronto' },
+  { id: 'piani', label: 'Piani alimentari', breve: 'Piani' },
 ] as const
 
 type TabId = (typeof TAB_DEFS)[number]['id']
 
 const route = useRoute()
+/** Sul telefono la fascia verde dice solo chi è e cosa fare; indicatori e curva stanno in Panoramica. */
+const telefono = useMediaQuery('(max-width: 639.98px)')
 
 // Stato Paziente
 const caricamento = ref(true)
@@ -67,6 +70,8 @@ function onCambiaTab(valore: AcceptableValue) {
   tabAttivo.value = valore as TabId
 }
 
+/** Indicatore aperto sul telefono: resta quello scelto anche passando a un'altra sezione e tornando. */
+const misuraTelefono = ref<keyof AndamentoPaziente>('peso')
 const andamento = computed(() => prepareAndamento(visite.value))
 
 const primaVisita = computed(() => (visite.value.length > 0 ? visite.value[0] : null))
@@ -193,7 +198,7 @@ const dettagliTestata = computed(() => {
       <!-- Da xl i pulsanti stanno sempre a destra: prima andavano a capo o no secondo la lunghezza delle pillole. -->
       <div class="rounded-2xl border border-(--hero-d) bg-(--hero) px-5 py-4 text-(--on-hero)" data-test="paziente-hero">
       <div class="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between xl:flex-nowrap">
-        <div class="flex min-w-0 items-start gap-4">
+        <div class="flex min-w-0 gap-4 max-sm:items-center sm:items-start">
           <span
             class="flex size-10 shrink-0 items-center justify-center rounded-xl font-heading text-lg font-semibold select-none sm:size-14 sm:rounded-2xl sm:text-2xl"
             :class="paziente.archiviato ? 'bg-(--hero-pill) text-(--fg3) ring-1 ring-(--hero-pill-ring)' : 'bg-(--hero-pill) text-(--hero-pill-fg) ring-1 ring-(--hero-pill-ring)'"
@@ -215,10 +220,10 @@ const dettagliTestata = computed(() => {
                 <Pencil :size="14" />
               </Button>
             </div>
-            <div class="mt-1 flex w-full flex-col text-sm text-(--on-hero-2) lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-4">
+            <div v-if="!telefono" class="mt-1 flex w-full flex-col text-sm text-(--on-hero-2) lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-4">
               <span v-for="voce in dettagliTestata" :key="voce.testo" :class="voce.classe">{{ voce.testo }}</span>
             </div>
-            <div class="mt-2.5 flex flex-wrap items-center gap-2">
+            <div v-if="!telefono || paziente.archiviato || AREA_PAZIENTE_ATTIVA" class="mt-2.5 flex flex-wrap items-center gap-2">
               <PazienteStatoAccount v-if="AREA_PAZIENTE_ATTIVA" :paziente="paziente" hero :invito-in-corso="invitoInCorso" @invita="onInvita" />
               <span
                 v-if="paziente.archiviato"
@@ -229,6 +234,7 @@ const dettagliTestata = computed(() => {
               </span>
               <!-- Pillole cliccabili: la prossima visita apre quel giorno in Agenda; senza visita, il nuovo appuntamento.
                    La freccia finale le distingue dagli stati non cliccabili (es. "Mai invitato"). -->
+              <template v-else-if="telefono" />
               <router-link
                 v-else-if="paziente.prossimaVisita"
                 :to="{ name: 'agenda', query: { data: paziente.prossimaVisita.slice(0, 10) } }"
@@ -253,6 +259,38 @@ const dettagliTestata = computed(() => {
             </div>
           </div>
         </div>
+
+        <dl v-if="telefono && (ultimaVisita || !paziente.archiviato)" class="-my-1 text-sm" data-test="paziente-voci">
+          <div v-if="ultimaVisita" class="flex min-h-8 items-center">
+            <dt class="w-28 shrink-0 text-(--on-hero-2)">Obiettivo</dt>
+            <dd class="min-w-0 font-semibold">{{ ETICHETTE_OBIETTIVO[ultimaVisita.obiettivo] }}</dd>
+          </div>
+          <div v-if="!paziente.archiviato" class="flex min-h-8 items-center">
+            <dt class="w-28 shrink-0 text-(--on-hero-2)">Prossima visita</dt>
+            <dd class="min-w-0 flex-1 font-semibold">
+              <router-link
+                v-if="paziente.prossimaVisita"
+                :to="{ name: 'agenda', query: { data: paziente.prossimaVisita.slice(0, 10) } }"
+                data-test="pillola-prossima-visita"
+                class="flex min-h-8 items-center justify-between gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-(--lime)"
+              >
+                {{ formattaDataItalianaConMese(paziente.prossimaVisita.slice(0, 10)) }}, {{ paziente.prossimaVisita.slice(11, 16) }}
+                <ChevronRight :size="16" class="shrink-0" aria-hidden="true" />
+              </router-link>
+              <router-link
+                v-else
+                :to="`/agenda?nuovo=visita&pazienteId=${paziente.id}`"
+                data-test="pillola-nessuna-visita"
+                title="Nuovo appuntamento"
+                class="inline-flex items-center gap-1.5 rounded-full bg-(--warn-bg) px-2.5 py-1 text-xs font-bold text-(--warn-fg)"
+              >
+                <CalendarX2 :size="16" />
+                Da programmare
+                <ChevronRight :size="14" class="-mr-1 shrink-0" aria-hidden="true" />
+              </router-link>
+            </dd>
+          </div>
+        </dl>
 
         <div v-if="!paziente.archiviato" class="flex items-center gap-2 sm:flex-wrap xl:flex-none xl:flex-nowrap">
           <!-- Da mobile un'azione principale e le altre nel menu; da 640 px i tre pulsanti. -->
@@ -300,7 +338,7 @@ const dettagliTestata = computed(() => {
 
         <!-- 2. INDICATORI E CURVA, sullo stesso asse dei piani -->
         <PercorsoPaziente
-          v-if="!erroreVisite"
+          v-if="!erroreVisite && !telefono"
           class="mt-4 border-t border-(--on-hero)/25 pt-3"
           :paziente="paziente"
           :visite="visite"
@@ -315,8 +353,21 @@ const dettagliTestata = computed(() => {
 
       <!-- 3. SEZIONE CLINICA A TAB -->
       <TabsRoot :model-value="tabAttivo" @update:model-value="onCambiaTab">
-        <!-- Selettore per schermi piccoli -->
-        <Select :model-value="tabAttivo" @update:model-value="onCambiaTab">
+        <!-- Telefono: le quattro sezioni in vista, con nomi corti. -->
+        <TabsList v-if="telefono" aria-label="Sezioni cliniche" class="-mt-2 flex gap-0.5 rounded-xl border border-(--bd) bg-(--surf) p-1">
+          <TabsTrigger
+            v-for="tab in TAB_DEFS"
+            :key="tab.id"
+            :value="tab.id"
+            :aria-label="tab.label"
+            class="h-10 flex-auto rounded-lg px-1.5 text-sm font-medium text-(--fg3) transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--green-d) data-[state=active]:bg-(--mint) data-[state=active]:font-bold data-[state=active]:text-(--green-d)"
+          >
+            {{ tab.breve }}
+          </TabsTrigger>
+        </TabsList>
+
+        <!-- Selettore per schermi medi -->
+        <Select v-else :model-value="tabAttivo" @update:model-value="onCambiaTab">
           <SelectTrigger id="sezione-clinica-tab" aria-label="Sezione clinica" class="w-full lg:hidden">
             <SelectValue />
           </SelectTrigger>
@@ -326,7 +377,7 @@ const dettagliTestata = computed(() => {
         </Select>
 
         <!-- Barra a tab per schermi grandi -->
-        <TabsList aria-label="Sezioni cliniche" class="hidden gap-1 overflow-x-auto border-b border-(--bd) lg:flex">
+        <TabsList v-if="!telefono" aria-label="Sezioni cliniche" class="hidden gap-1 overflow-x-auto border-b border-(--bd) lg:flex">
           <TabsTrigger
             v-for="tab in TAB_DEFS"
             :key="tab.id"
@@ -337,7 +388,18 @@ const dettagliTestata = computed(() => {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="panoramica" class="mt-5 focus-visible:outline-2 focus-visible:outline-(--green-d)">
+        <TabsContent value="panoramica" class="mt-4 focus-visible:outline-2 focus-visible:outline-(--green-d) sm:mt-5">
+          <PercorsoPaziente
+            v-if="telefono && !erroreVisite && (visiteInCaricamento || visite.length)"
+            class="mb-4"
+            v-model:scelta="misuraTelefono"
+            uno-alla-volta
+            con-curva
+            :paziente="paziente"
+            :visite="visite"
+            :andamento="andamento"
+            :caricamento="visiteInCaricamento"
+          />
           <PazienteTabPanoramica
             :paziente="paziente"
             :visite-in-caricamento="visiteInCaricamento"

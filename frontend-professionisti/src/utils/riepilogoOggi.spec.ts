@@ -18,8 +18,8 @@ describe('riepilogoOggi', () => {
   })
 
   it('a giornata iniziata dice quante ne restano, compresa quella in corso', () => {
-    expect(riepilogoOggi(tre, alle(11, 30)).frase).toBe('Oggi ti restano 2 visite su 3. 1 visita è da concludere.')
-    expect(riepilogoOggi([...tre, promemoria], alle(13)).frase).toBe('Oggi ti resta 1 visita su 3 e 1 promemoria da fare. 2 visite sono da concludere.')
+    expect(riepilogoOggi(tre, alle(11, 30)).frase).toBe('Oggi ti restano 2 visite su 3. 1 di oggi è da concludere.')
+    expect(riepilogoOggi([...tre, promemoria], alle(13)).frase).toBe('Oggi ti resta 1 visita su 3 e 1 promemoria da fare. 2 di oggi sono da concludere.')
   })
 
   it('una visita conclusa in anticipo non conta tra quelle rimaste', () => {

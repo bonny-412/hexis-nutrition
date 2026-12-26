@@ -102,7 +102,7 @@ describe('PazienteTabStoricoVisite', () => {
     expect(testo).toContain('2,50 kg')
   })
 
-  it('apre di default la visita più recente, mostrando generali, BIA, plicometria e circonferenze', async () => {
+  it('apre di default la visita più recente, mostrando note, BIA, plicometria e circonferenze', async () => {
     const wrapper = await monta([
       riga(visita({
         id: 'v1',
@@ -122,11 +122,10 @@ describe('PazienteTabStoricoVisite', () => {
     ])
 
     const dettaglio = wrapper.get('[data-test="storico-dettaglio"]')
-    expect(dettaglio.text()).toContain('Generali')
     expect(dettaglio.text()).toContain('Prima visita, nessuna allergia nota.')
-    expect(dettaglio.text()).toContain('BIA')
-    expect(dettaglio.text()).toContain('Dati non disponibili')
-    expect(dettaglio.text()).toContain('Plicometria')
+    expect(dettaglio.text()).toContain('Composizione')
+    expect(dettaglio.text()).toContain('BIA non disponibile')
+    expect(dettaglio.text()).toContain('Dalla plicometria')
     expect(dettaglio.text()).toContain('18,20%')
     expect(dettaglio.text()).toContain('Circonferenze')
     expect(dettaglio.text()).toContain('84,0 cm')

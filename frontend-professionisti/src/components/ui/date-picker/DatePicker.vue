@@ -27,7 +27,15 @@ const props = withDefaults(defineProps<{
   digitabile: false,
 })
 
-const emit = defineEmits<{ (e: 'update:modelValue', value: string): void }>()
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: string): void
+  /**
+   * Solo in modalità digitabile: è il momento di mostrare o aggiornare l'errore del campo. Scatta quando la data è
+   * completa ma non valida, quando si esce lasciandola a metà e quando si svuota un testo non valido; mai mentre si
+   * sta ancora scrivendo.
+   */
+  (e: 'controlla'): void
+}>()
 
 /**
  * Solo in modalità digitabile: vero quando nel campo c'è del testo che non è una data valida (incompleta,
@@ -40,7 +48,12 @@ const formatter = new DateFormatter('it-IT', { dateStyle: 'long' })
 
 const valore = computed<DateValue | undefined>({
   get: () => (props.modelValue ? parseDate(props.modelValue) : undefined),
-  set: (data) => emit('update:modelValue', data ? data.toString() : ''),
+  // Selezionare una data nel calendario chiude il popover: nessun secondo click per confermare.
+  set: (data) => {
+    emit('update:modelValue', data ? data.toString() : '')
+    sceltaDalCalendario = true
+    aperto.value = false
+  },
 })
 
 const valoreMin = computed<DateValue | undefined>(() => (props.min ? parseDate(props.min) : undefined))
@@ -48,6 +61,7 @@ const valoreMax = computed<DateValue | undefined>(() => (props.max ? parseDate(p
 
 const aperto = ref(false)
 const ancora = ref<HTMLElement | null>(null)
+let sceltaDalCalendario = false
 
 /** Nella modalità digitabile il focus resta sul campo: aprendo il calendario con un click si può continuare a scrivere. */
 function evitaFocusSulCalendario(evento: Event) {
@@ -60,9 +74,23 @@ function nonChiudereSulCampo(evento: Event & { detail?: { originalEvent?: Event 
   if (props.digitabile && bersaglio && ancora.value?.contains(bersaglio)) evento.preventDefault()
 }
 
-/** Selezionare una data nel calendario chiude il popover: nessun secondo click per confermare. */
+/** Chiudendosi, il calendario porta il focus sulla sua icona solo dopo una scelta: se no resta dov'è chi scrive. */
+function gestisciFocusAllaChiusura(evento: Event) {
+  if (!props.digitabile) return
+  evento.preventDefault()
+  if (sceltaDalCalendario) ancora.value?.querySelector('button')?.focus()
+  sceltaDalCalendario = false
+}
+
+/** Uscendo con Tab il calendario si chiude, altrimenti coprirebbe i campi successivi. */
+function onUscita(evento: FocusEvent) {
+  const nuovo = evento.relatedTarget as HTMLElement | null
+  if (nuovo && !ancora.value?.contains(nuovo) && !nuovo.closest('[data-slot=popover-content]')) aperto.value = false
+}
+
+/** Un valore cambiato da fuori chiude il calendario; mentre si scrive resta aperto e il cursore non si sposta. */
 watch(() => props.modelValue, () => {
-  aperto.value = false
+  if (!inFocus.value) aperto.value = false
 })
 
 const testoVisualizzato = computed(() =>
@@ -86,24 +114,51 @@ function testoDaIso(iso: string): string {
   return anno && mese && giorno ? `${giorno}/${mese}/${anno}` : ''
 }
 
-/** Tiene solo le cifre (max 8) e inserisce da solo le barre: `12032026` diventa `12/03/2026`. */
-function formattaTesto(grezzo: string): string {
-  const cifre = grezzo.replace(/\D/g, '').slice(0, 8)
+/** Come `isoDaTesto`, ma vuota anche fuori da min/max: una data non ammessa è come se fosse incompleta. */
+function isoAmmessa(testo: string): string {
+  const iso = isoDaTesto(testo)
+  return (props.min && iso < props.min) || (props.max && iso > props.max) ? '' : iso
+}
+
+const dueCifre = (n: string) => n.padStart(2, '0')
+
+/** Data intera con giorno o mese di una cifra (`1/3/1990`): `01/03/1990`. Altrimenti il testo com'è. */
+function completaZeri(testo: string): string {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(testo)
+  return m ? `${dueCifre(m[1]!)}/${dueCifre(m[2]!)}/${m[3]}` : testo
+}
+
+/**
+ * Inserisce da solo le barre (`12032026` diventa `12/03/2026`) e accetta anche quelle scritte a mano, o un punto,
+ * un trattino o uno spazio: `1/3/1990` diventa `01/03/1990`.
+ */
+function formattaTesto(grezzo: string, precedente: string): string {
+  const pulito = grezzo.replace(/[.\-\s]/g, '/').replace(/[^\d/]/g, '')
+  // Data incollata intera (un solo carattere in più o in meno è invece una correzione in corso).
+  if (Math.abs(pulito.length - precedente.length) !== 1 && completaZeri(pulito) !== pulito) return completaZeri(pulito)
+  // Barra scritta dopo una sola cifra: la cifra è un giorno o un mese intero.
+  const dopoBarra = /^(\d{2}\/)?(\d)\/$/.exec(pulito)
+  if (dopoBarra && pulito.length > precedente.length) return `${dopoBarra[1] ?? ''}0${dopoBarra[2]}/`
+  // Barre già al loro posto, anche correggendo una cifra in mezzo: il resto della data non si sposta.
+  if (/^\d{0,2}\/\d{1,2}(\/\d{0,4})?$/.test(pulito) || /^\d{2}\/$/.test(pulito) || /^\d{0,2}\/\d{0,2}\/\d{1,4}$/.test(pulito)) {
+    return pulito
+  }
+  const cifre = pulito.replace(/\D/g, '').slice(0, 8)
   return [cifre.slice(0, 2), cifre.slice(2, 4), cifre.slice(4)].filter(Boolean).join('/')
 }
 
 const testo = ref(testoDaIso(props.modelValue))
 const inFocus = ref(false)
 
-/** A riposo una data valida si legge come `14 set 2026`; con il focus torna `gg/mm/aaaa`, il formato in cui si scrive. */
+/** A riposo una data ammessa si legge come `14 set 2026`; con il focus torna `gg/mm/aaaa`, il formato in cui si scrive. */
 const testoMostrato = computed(() => {
-  const iso = isoDaTesto(testo.value)
+  const iso = isoAmmessa(testo.value)
   return !inFocus.value && iso ? formattaDataItalianaConMese(iso) : testo.value
 })
 
 /** Aggiorna il testo solo per cambi esterni (calendario, reset): mentre si scrive il valore è '' finché la data non è completa. */
 watch(() => props.modelValue, (iso) => {
-  if (iso !== isoDaTesto(testo.value)) {
+  if (iso !== isoAmmessa(testo.value)) {
     testo.value = testoDaIso(iso)
     nonValido.value = false
   }
@@ -117,17 +172,46 @@ const MARCATORE_INVISIBILE = '​'
  * stesso workaround di PlicaInput.vue.
  */
 async function onTestoInput(valore: string | number) {
-  const filtrato = formattaTesto(String(valore))
+  const filtrato = formattaTesto(String(valore), testo.value)
   if (filtrato === testo.value) {
     testo.value = `${filtrato}${MARCATORE_INVISIBILE}`
     await nextTick()
   }
-  testo.value = filtrato
-  let iso = isoDaTesto(filtrato)
-  // Una data scritta a mano fuori dall'intervallo ammesso non è valida, come se fosse incompleta.
-  if ((props.min && iso < props.min) || (props.max && iso > props.max)) iso = ''
-  nonValido.value = filtrato !== '' && iso === ''
+  applica(filtrato)
+}
+
+function applica(nuovo: string) {
+  testo.value = nuovo
+  const iso = isoAmmessa(nuovo)
+  const eraNonValido = nonValido.value
+  // In una costante: riletto subito, `nonValido` ha ancora il valore di prima finché la form non lo ripassa.
+  const adessoNonValido = nuovo !== '' && iso === ''
+  nonValido.value = adessoNonValido
   if (iso !== props.modelValue) emit('update:modelValue', iso)
+  const completaMaNonValida = adessoNonValido && nuovo.length === 10
+  // Il messaggio d'errore sta sotto il campo, dove il calendario lo coprirebbe.
+  if (completaMaNonValida) aperto.value = false
+  if (completaMaNonValida || (eraNonValido && nuovo === '')) emit('controlla')
+}
+
+let daPuntatore = false
+
+/** Arrivando con Tab il testo si seleziona, come in ogni campo: si può scrivere subito un'altra data. */
+async function onFocus(evento: FocusEvent) {
+  inFocus.value = true
+  const conPuntatore = daPuntatore
+  daPuntatore = false
+  if (conPuntatore) return
+  // Il focus cambia il testo mostrato (da `14 set 2026` a `14/09/2026`): si seleziona quello nuovo.
+  await nextTick()
+  if (inFocus.value) (evento.target as HTMLInputElement).select()
+}
+
+function onBlur() {
+  inFocus.value = false
+  const completo = completaZeri(testo.value)
+  if (completo !== testo.value) applica(completo)
+  if (testo.value !== '' && isoAmmessa(testo.value) === '') emit('controlla')
 }
 </script>
 
@@ -135,18 +219,20 @@ async function onTestoInput(valore: string | number) {
   <Popover v-model:open="aperto">
     <template v-if="digitabile">
       <PopoverAnchor as-child>
-        <div ref="ancora" class="relative w-full">
+        <div ref="ancora" class="relative w-full" @focusout="onUscita">
           <Input
             v-bind="$attrs"
             :id="id"
             type="text"
             inputmode="numeric"
             autocomplete="off"
-            placeholder="gg/mm/aaaa"            maxlength="10"
+            placeholder="gg/mm/aaaa"
+            maxlength="10"
             :model-value="testoMostrato"
             :class="cn('pr-9', props.class)"
-            @focus="inFocus = true"
-            @blur="inFocus = false"
+            @pointerdown="daPuntatore = !inFocus"
+            @focus="onFocus"
+            @blur="onBlur"
             @click="aperto = true"
             @update:model-value="onTestoInput"
           />
@@ -182,6 +268,7 @@ async function onTestoInput(valore: string | number) {
     <PopoverContent
       class="w-auto overflow-hidden p-0"
       @open-auto-focus="evitaFocusSulCalendario"
+      @close-auto-focus="gestisciFocusAllaChiusura"
       @interact-outside="nonChiudereSulCampo"
     >
       <Calendar

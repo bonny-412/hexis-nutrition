@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { elenco as elencoAgenda, type Appuntamento } from '@/api/agenda'
 import { cerca, dettaglio, type Paziente } from '@/api/pazienti'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverAnchor } from '@/components/ui/popover'
-import { X } from '@lucide/vue'
+import { UserPlus, X } from '@lucide/vue'
 import { oggiIso } from '@/utils/agenda'
 import { eVisitaAttiva, nomePaziente } from '@/utils/agendaStile'
 import { classiAvatarPaziente, inizialiPaziente } from '@/utils/paziente'
@@ -20,6 +21,8 @@ const props = defineProps<{
   fuocoAutomatico?: boolean
   /** In cima ai suggerimenti le visite di oggi ancora da registrare. */
   conVisiteDiOggi?: boolean
+  /** Senza risultati propone «Nuovo paziente», che lascia la pagina: solo dove non c'è ancora nulla di scritto. */
+  conNuovoPaziente?: boolean
 }>()
 // `appuntamentoId` c'è solo se si sceglie una visita di oggi: chi salva la visita lo usa per concluderla.
 const emit = defineEmits<{ 'update:modelValue': [paziente: Paziente | null, appuntamentoId?: string] }>()
@@ -32,6 +35,7 @@ const popoverAperto = ref(false)
 // Con il campo vuoto si propongono le visite di oggi (se richieste) e i pazienti visti più di recente:
 // di solito si cerca uno di loro.
 const recenti = ref<Paziente[]>([])
+const elencoVuoto = ref(false)
 const visiteOggi = ref<Appuntamento[]>([])
 const mostraRecenti = ref(false)
 /** Chi è già tra le visite di oggi non si ripete sotto; con molte visite i recenti si accorciano. */
@@ -42,6 +46,7 @@ const recentiVisibili = computed(() => {
 
 async function caricaRecenti() {
   const pagina = await cerca({ ordinaPer: 'dataUltimaVisita', direzione: 'desc', dimensione: 20, archiviato: false })
+  elencoVuoto.value = pagina.totaleElementi === 0
   // In PostgreSQL l'ordine decrescente mette prima i pazienti senza visite: si scartano qui.
   recenti.value = pagina.contenuto.filter((p) => p.dataUltimaVisita)
 }
@@ -65,7 +70,7 @@ async function apriRecenti() {
   await suggerimenti
   if (!recentiVisibili.value.length && !visiteOggi.value.length) {
     suggerimenti = undefined
-    return
+    if (!props.conNuovoPaziente || !elencoVuoto.value) return
   }
   if (props.modelValue || testoRicerca.value.trim()) return
   if (!popoverAperto.value) attiva.value = -1
@@ -76,8 +81,20 @@ async function apriRecenti() {
 // Riga evidenziata, una sola per frecce e mouse: -1 nessuna. Il fuoco resta nel campo.
 const idElenco = useId()
 const attiva = ref(-1)
+const nessunRisultato = computed(() =>
+  mostraRecenti.value
+    ? !recentiVisibili.value.length && !visiteOggi.value.length
+    : !ricercaInCorso.value && !erroreRicerca.value && !risultati.value.length,
+)
+const proponiNuovo = computed(() => !!props.conNuovoPaziente && nessunRisultato.value)
+const router = useRouter()
+function nuovoPaziente() {
+  popoverAperto.value = false
+  void router.push('/pazienti/nuovo')
+}
 /** Le righe nell'ordine in cui si vedono: prima le visite di oggi, poi i pazienti. */
 const righe = computed(() => {
+  if (proponiNuovo.value) return [nuovoPaziente]
   if (!mostraRecenti.value) return risultati.value.map((p) => () => seleziona(p))
   return [...visiteOggi.value.map((v) => () => selezionaVisita(v)), ...recentiVisibili.value.map((p) => () => seleziona(p))]
 })
@@ -234,7 +251,7 @@ async function cambiaSelezione() {
       <PopoverContent class="max-h-(--reka-popover-content-available-height) w-(--reka-popper-anchor-width) gap-0 overflow-y-auto p-1" @open-auto-focus.prevent @interact-outside="tieniApertoSulCampo">
         <p v-if="!mostraRecenti && ricercaInCorso" class="px-3 py-2 text-xs text-(--fg3)">Ricerca in corso…</p>
         <p v-else-if="!mostraRecenti && erroreRicerca" class="px-3 py-2 text-xs text-(--danger)">Ricerca non riuscita, riprova.</p>
-        <p v-else-if="!mostraRecenti && risultati.length === 0" class="px-3 py-2 text-xs text-(--fg3)">Nessun paziente trovato.</p>
+        <p v-else-if="nessunRisultato" class="px-3 py-2 text-xs text-(--fg3)">{{ mostraRecenti ? 'Nessun paziente in elenco.' : 'Nessun paziente trovato.' }}</p>
         <div :id="idElenco" role="listbox" aria-label="Pazienti">
           <div v-if="mostraRecenti && visiteOggi.length" role="group" :aria-labelledby="`${idElenco}-oggi`">
             <p :id="`${idElenco}-oggi`" class="px-3 pb-1 pt-2 text-xs font-medium text-(--fg3)">Oggi in agenda</p>
@@ -297,6 +314,22 @@ async function cambiaSelezione() {
               </span>
             </button>
           </div>
+          <button
+            v-if="proponiNuovo"
+            :id="idRiga(0)"
+            type="button"
+            role="option"
+            :aria-selected="attiva === 0"
+            data-test="nuovo-paziente"
+            class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-semibold text-(--fg)"
+            :class="attiva === 0 && 'bg-(--hover)'"
+            @pointermove="attiva = 0"
+            @focus="attiva = 0"
+            @click="nuovoPaziente"
+          >
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-(--mint) text-(--green-d)"><UserPlus :size="16" /></span>
+            Nuovo paziente
+          </button>
         </div>
       </PopoverContent>
     </Popover>

@@ -74,7 +74,7 @@ function formattaDimensione(byte: number): string {
           </div>
 
           <div class="flex flex-col items-start">
-            <span class="text-sm font-bold text-(--fg)">Bioimpedenziometria (BIA)</span>
+            <span class="text-sm font-bold text-(--fg)">Bioimpedenziometria (BIA) <span class="ml-1 rounded-full bg-(--warn-bg) px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-(--warn-fg)">In arrivo</span></span>
             <span class="mt-0.5 text-xs text-(--fg3)">
               {{ file.length ? `${file.length} ${file.length === 1 ? 'file caricato' : 'file caricati'}` : 'File CSV esportati da BodyGram' }}
             </span>

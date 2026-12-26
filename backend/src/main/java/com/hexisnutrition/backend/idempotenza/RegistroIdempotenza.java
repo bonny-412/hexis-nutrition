@@ -17,7 +17,7 @@ import java.util.UUID;
 public class RegistroIdempotenza {
 
     /** Risposta salvata; {@code statoHttp} null vuol dire che la prima richiesta è ancora in corso. */
-    public record RichiestaRegistrata(String metodo, String percorso, Integer statoHttp, String contentType,
+    public record RichiestaRegistrata(String metodo, String percorso, String impronta, Integer statoHttp, String contentType,
                                       String corpo, Instant creataIl) {
     }
 
@@ -28,22 +28,23 @@ public class RegistroIdempotenza {
     }
 
     /** Segna la chiave come "in corso". Restituisce false se la chiave esiste già. */
-    public boolean prenota(UUID utenteId, String chiave, String metodo, String percorso) {
+    public boolean prenota(UUID utenteId, String chiave, String metodo, String percorso, String impronta) {
         int inserite = jdbc.update("""
-                INSERT INTO richieste_idempotenti (utente_id, chiave, metodo, percorso)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO richieste_idempotenti (utente_id, chiave, metodo, percorso, impronta)
+                VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT (utente_id, chiave) DO NOTHING
-                """, utenteId, chiave, metodo, percorso);
+                """, utenteId, chiave, metodo, percorso, impronta);
         return inserite == 1;
     }
 
     public Optional<RichiestaRegistrata> trova(UUID utenteId, String chiave) {
         return jdbc.query("""
-                SELECT metodo, percorso, stato_http, content_type, corpo, creata_il
+                SELECT metodo, percorso, impronta, stato_http, content_type, corpo, creata_il
                 FROM richieste_idempotenti WHERE utente_id = ? AND chiave = ?
                 """, (rs, i) -> new RichiestaRegistrata(
                 rs.getString("metodo"),
                 rs.getString("percorso"),
+                rs.getString("impronta"),
                 (Integer) rs.getObject("stato_http"),
                 rs.getString("content_type"),
                 rs.getString("corpo"),

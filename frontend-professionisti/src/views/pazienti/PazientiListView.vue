@@ -343,13 +343,13 @@ const conteggioTesto = computed(() => {
 
 <template>
   <AppShell>
-    <div class="mb-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div class="mb-6 flex items-center justify-between gap-4 max-sm:mb-4">
       <div>
         <h1 class="font-heading text-3xl text-(--fg)">Pazienti</h1>
-        <p class="mt-1 text-sm text-(--fg3)">{{ AREA_PAZIENTE_ATTIVA ? "Cartelle cliniche, inviti all'app e prossime visite." : 'Cartelle cliniche e prossime visite.' }}</p>
+        <p class="mt-1 text-sm text-(--fg3) max-sm:hidden">{{ AREA_PAZIENTE_ATTIVA ? "Cartelle cliniche, inviti all'app e prossime visite." : 'Cartelle cliniche e prossime visite.' }}</p>
       </div>
-      <Button as-child>
-        <router-link to="/pazienti/nuovo"><UserPlus :size="16" /> Nuovo paziente</router-link>
+      <Button as-child class="max-sm:w-(--comando) max-sm:px-0">
+        <router-link to="/pazienti/nuovo" title="Nuovo paziente"><UserPlus :size="16" /> <span class="max-sm:sr-only">Nuovo paziente</span></router-link>
       </Button>
     </div>
 
@@ -484,38 +484,31 @@ const conteggioTesto = computed(() => {
                 />
               </div>
             </div>
-            <dl class="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-(--div) pt-3 text-xs">
-              <div>
-                <dt class="text-(--fg3)">Prossima visita</dt>
-                <dd class="font-semibold text-(--fg)">
-                  <template v-if="paziente.prossimaVisita">
-                    {{ formattaDataItalianaConMese(paziente.prossimaVisita.slice(0, 10)) }}, {{ paziente.prossimaVisita.slice(11, 16) }}
-                  </template>
-                  <span v-else class="font-normal text-(--fg3)">—</span>
+            <!-- Prima la prossima visita, poi il resto in piccolo: quello che manca non si scrive. -->
+            <dl
+              v-if="paziente.prossimaVisita || paziente.dataUltimaVisita || paziente.obiettivoUltimaVisita || paziente.pianoNome"
+              class="space-y-2 border-t border-(--div) pt-3 text-xs text-(--fg3)"
+            >
+              <div v-if="paziente.prossimaVisita">
+                <dt>Prossima visita</dt>
+                <dd class="font-heading text-lg leading-tight text-(--green-d) tabular-nums">
+                  {{ formattaDataItalianaConMese(paziente.prossimaVisita.slice(0, 10)) }}, {{ paziente.prossimaVisita.slice(11, 16) }}
                 </dd>
               </div>
-              <div>
-                <dt class="text-(--fg3)">Ultima visita</dt>
-                <dd class="font-semibold text-(--fg)">
-                  <template v-if="paziente.dataUltimaVisita">{{ testoUltimaVisita(paziente.dataUltimaVisita) }}</template>
-                  <span v-else class="font-normal text-(--fg3)">—</span>
-                </dd>
+              <div v-if="paziente.dataUltimaVisita || paziente.obiettivoUltimaVisita" class="flex flex-wrap gap-x-4 gap-y-1">
+                <div v-if="paziente.dataUltimaVisita" class="flex gap-1">
+                  <dt>Ultima visita</dt>
+                  <dd class="font-medium text-(--fg2)">{{ testoUltimaVisita(paziente.dataUltimaVisita) }}</dd>
+                </div>
+                <div v-if="paziente.obiettivoUltimaVisita">
+                  <dt class="sr-only">Obiettivo</dt>
+                  <dd class="font-medium text-(--fg2)">{{ ETICHETTE_OBIETTIVO[paziente.obiettivoUltimaVisita] }}</dd>
+                </div>
               </div>
-              <div>
-                <dt class="text-(--fg3)">Obiettivo</dt>
-                <dd class="font-semibold text-(--fg)">
-                  <template v-if="paziente.obiettivoUltimaVisita">{{ ETICHETTE_OBIETTIVO[paziente.obiettivoUltimaVisita] }}</template>
-                  <span v-else class="font-normal text-(--fg3)">—</span>
-                </dd>
-              </div>
-              <div>
-                <dt class="text-(--fg3)">Piano</dt>
-                <dd class="font-semibold break-words" :class="paziente.pianoStato ? CLASSE_TESTO_STATO_PIANO[paziente.pianoStato] : ''">
-                  <template v-if="paziente.pianoNome">
-                    {{ paziente.pianoNome }}
-                    <span v-if="pianoInScadenza(paziente)" class="block text-(--warn-fg)">{{ notaPiano(paziente) }}</span>
-                  </template>
-                  <span v-else class="font-normal text-(--fg3)">—</span>
+              <div v-if="paziente.pianoNome">
+                <dt class="sr-only">Piano</dt>
+                <dd class="break-words">
+                  <span class="font-medium" :class="paziente.pianoStato === 'ATTIVO' ? 'text-(--fg2)' : ''">{{ paziente.pianoNome }}</span><template v-if="notaPiano(paziente)">, <span :class="pianoInScadenza(paziente) && 'font-semibold text-(--warn-fg)'">{{ notaPiano(paziente) }}</span></template>
                 </dd>
               </div>
             </dl>
@@ -523,7 +516,7 @@ const conteggioTesto = computed(() => {
         </ul>
 
         <div class="overflow-x-auto xl:overflow-x-visible" :class="[classiTabella(), { 'pointer-events-none opacity-60': aggiornamentoInCorso }]">
-          <!-- Sotto xl nomi e piani vanno a capo e, sotto lg, le iniziali lasciano il posto: le azioni restano nello schermo. -->
+          <!-- Sotto xl nomi e piani vanno a capo e le iniziali lasciano il posto: con la barra laterale aperta le azioni restano nello schermo. -->
           <Table>
             <TableHeader>
               <TableRow>
@@ -562,7 +555,7 @@ const conteggioTesto = computed(() => {
                 <TableCell class="max-xl:whitespace-normal xl:w-1/2 xl:max-w-0">
                   <div class="flex items-center gap-2.5">
                     <span
-                      class="hidden h-9 w-9 shrink-0 items-center lg:flex justify-center rounded-full text-[13px] font-semibold"
+                      class="hidden h-9 w-9 shrink-0 items-center justify-center xl:flex rounded-full text-[13px] font-semibold"
                       :class="classiAvatarPaziente(paziente)"
                     >
                       {{ inizialiPaziente(paziente.nome, paziente.cognome) }}
@@ -572,7 +565,7 @@ const conteggioTesto = computed(() => {
                       <div class="truncate font-semibold text-(--fg) max-xl:whitespace-normal" :title="`${paziente.nome} ${paziente.cognome}`">{{ paziente.nome }} {{ paziente.cognome }}</div>
                       <!-- Solo l'email: col codice fiscale la tabella non entrava a 1280 px (serve per l'intestazione fissa).
                         Il CF resta cercabile e compare passando il mouse. -->
-                      <div class="truncate text-xs text-(--fg3) max-lg:max-w-32 lg:max-xl:max-w-44" :title="`${paziente.email} · Codice fiscale: ${paziente.codiceFiscale}`">{{ paziente.email }}</div>
+                      <div class="truncate text-xs text-(--fg3) max-xl:max-w-32" :title="`${paziente.email} · Codice fiscale: ${paziente.codiceFiscale}`">{{ paziente.email }}</div>
                     </div>
                   </div>
                 </TableCell>

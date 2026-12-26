@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
@@ -12,7 +13,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record VisitaRequest(
-        LocalDate dataVisita,
+        @PastOrPresent LocalDate dataVisita,
         @NotNull @Min(50) @Max(300) Integer altezzaCm,
         @NotNull @Positive @Digits(integer = 4, fraction = 2) BigDecimal pesoKg,
         @Positive @Digits(integer = 4, fraction = 2) BigDecimal circonferenzaVitaCm,

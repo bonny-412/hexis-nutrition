@@ -1501,3 +1501,97 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 - Eliminati `ConfrontoBarChart.vue` e `AndamentoChart.vue` con i loro spec; adattati gli altri. Vitest 731/731, vue-tsc pulito, prova nel browser da 375 a 1440 px.
 - Trovato e non corretto: «Nuova visita» non conclude l'appuntamento del giorno. Andrea lo vuole prima di C2 e V6: segnato come B5 nel documento del giro.
 - Sessione chiusa qui. Si riparte da [stato](stato.md#prossimo-passo-consigliato).
+
+## [2026-12-26] handoff | B5: «Nuova visita» conclude l'appuntamento del giorno
+
+- Collegamento automatico, scollegabile, in `VisitaFormView`; aggiornate [0007](decisioni/0007-appuntamenti-e-visite-registrate.md) e [glossario](glossario.md). Vitest 731/731, vue-tsc pulito, prova nel browser. Nessun test nuovo, nessun commit.
+- Prossimo: C2 (vedi [stato](stato.md#prossimo-passo-consigliato)).
+
+## [2026-12-26] handoff | C2: più alimenti senza riaprire la finestra
+
+- Grammi e «Aggiungi e continua» in `AggiungiAlimentoDialog`, uso da tastiera. Solo adattati gli spec esistenti: vitest 731/731, vue-tsc pulito, prova nel browser. Nessun commit.
+- Prossimo: bozzetto di V6 (vedi [stato](stato.md#prossimo-passo-consigliato)).
+
+## [2026-12-26] handoff | V6: bozzetto della settimana del piano
+
+- Bozzetto interattivo in `.superpowers/giro-design/v6-settimana-piano.html`, scelte nel [documento del giro](../docs/ui-review-2026-12-22-giro-agenti.md). Nessuna modifica al codice. In attesa di approvazione.
+
+## [2026-12-26] handoff | V6: la settimana del piano nell'editor
+
+- Bozzetto approvato da Andrea e realizzato: `SettimanaPiano.vue` e `RigaGiornoPiano.vue` al posto di elenco e menu dei giorni e delle quattro tessere; fascia più bassa sul telefono. Nessuna modifica a backend, dati o API. Aggiornata la [ADR 0009](decisioni/0009-palette-verde-petrolio-lime.md): l'editor non ha più un blocco petrolio.
+- Vitest 731/731 senza toccare gli spec, vue-tsc pulito, prova nel browser su `hexis_test` da 375 a 1440 px e nel tema scuro. Nessun commit.
+- Prossimo: secondo giro con gli agenti.
+
+## [2026-12-26] handoff | V6: un giorno alla volta sul telefono
+
+- Le sette colonne sul telefono erano troppo piccole: scelta da Andrea, tra tre alternative, la versione con un giorno in grande e le iniziali degli altri. Computer e tablet invariati. Dettagli nel [documento del giro](../docs/ui-review-2026-12-22-giro-agenti.md).
+- Vitest 731/731 e, dopo gli ultimi ritocchi, spec dell'editor 37/37; vue-tsc pulito; prova nel browser su `hexis_test` a 320, 375, 640, 768 e 1440 px, scuro a 375. Nessun commit.
+
+## [2026-12-26] query | Secondo giro con due agenti
+
+- Riprovati i 16 lavori del primo giro (resta a metà C5), provati 2FA, reset password, archiviazione, tastiera ed errori del server, votata ogni pagina. Esito in [secondo giro](../docs/ui-review-2026-12-26-secondo-giro.md). Nessuna modifica al codice.
+- Kit di prova ampliato (`.superpowers/kit-prova/secondo-giro.py`: account pieno e vuoto, posta finta). Dati di prova rimossi da `hexis_test`.
+
+## [2026-12-26] ingest | Corretto D1: correzione persa dopo una risposta persa
+
+- Backend: V45 (`richieste_idempotenti.impronta`), `IdempotenzaFilter` risponde `409 CREAZIONE_GIA_RIUSCITA` con l'elemento già creato quando la stessa chiave torna con un contenuto diverso.
+- Frontend: `utils/creazioneRipetibile.ts`, usato da visita, paziente, appuntamento, alimento, nota e piano. In agenda un `409` senza `conflitti` non apre più la finestra delle sovrapposizioni.
+- Provato in Chrome su `hexis_test`, un caso per form più sovrapposizione confermata e visita con appuntamento (`.superpowers/kit-prova/risposta-persa.mjs`).
+- Test aggiunti: 2 in `IdempotenzaFilterTest`, 5 in `creazioneRipetibile.spec.ts`, 1 in `VisitaFormView.spec.ts`.
+
+## [2026-12-26] ingest | Corretto il campo data (D2, D3, D8 del secondo giro)
+
+- `DatePicker.vue`: il cursore non salta più, Tab seleziona il testo, barre scritte a mano accettate, nuovo evento `controlla` che dice alle form quando mostrare l'errore. Collegato in nuovo paziente, modifica anagrafica, piano, agenda e note del piano.
+- Provato in Chrome con tasti veri (`.superpowers/kit-prova/campo-data.mjs`). Test aggiunti: 11 in `DatePicker.spec.ts`, 1 in `PazienteNuovoView.spec.ts`.
+
+## [2026-12-26] ingest | Visite con data futura bloccate (D6 del secondo giro)
+
+- `VisitaRequest.dataVisita` con `@PastOrPresent`; `ValidazioneConfig` fa contare a tutte le validazioni «oggi» sull'ora italiana. Nella form: giorni futuri spenti, errore sotto il campo, data futura nell'indirizzo ignorata.
+- Nel database di Andrea non c'erano visite future. Suite: backend 573, frontend 749; provato in Chrome. Nessun test nuovo.
+
+## [2026-12-26] ingest | Dati anagrafici e bozze nelle schede (D4 e D5 del secondo giro)
+
+- `ModificaPazienteDialog.vue`: conferma prima di chiudere con modifiche non salvate; niente chiusura durante il salvataggio.
+- `PazientiListView.vue`: nelle schede lo stato del piano è sempre scritto, come nella tabella.
+- Frontend 749 test; provato in Chrome. Nessun test nuovo (scelta di Andrea).
+
+## [2026-12-26] ingest | Chiusi i difetti del secondo giro (D7, D9-D12)
+
+- `PianoAlimentareFormView.vue`, `VisitaFormView.vue`, `SelezionaPazienteCombobox.vue` (nuova prop `conNuovoPaziente`), elenchi Pazienti e Piani.
+- Il nome del piano è ora una `Textarea` su più righe, senza a capo manuali; adattato il selettore in un test esistente.
+- Frontend 749 test; provato in Chrome. Nessun test nuovo.
+
+## [2026-12-26] query | Bozzetto telefono per Dashboard e scheda paziente (P1 e P2)
+
+- `.superpowers/giro-design/telefono-dashboard-scheda.html` (solo sul PC di Andrea), **in attesa di approvazione**. Nessun codice modificato.
+- Dashboard: i prossimi tre impegni al posto dei blocchi, «Da fare» subito sotto. Scheda: testata compatta uguale in tutte le sezioni, schede al posto del menu, indicatori e curva solo in Panoramica.
+
+## [2026-12-26] ingest | Dashboard e scheda paziente sul telefono (P1 e P2)
+
+- Andrea ha approvato la Dashboard del primo bozzetto; per la scheda, giudicata poco chiara, ha scelto la versione A del secondo (`.superpowers/giro-design/telefono-scheda2.html`, solo sul suo PC).
+- Solo sotto 640 px. Dashboard: nuovo `ProssimiInFascia.vue`, ordine dei riquadri cambiato; se la settimana non ha altri impegni ne cerca uno nei 30 giorni dopo. Scheda: `PercorsoPaziente.vue` con `unoAllaVolta`, sezioni in vista al posto del menu.
+- Frontend 749 test; provato in Chrome tra 320 e 1440 px, anche in tema scuro. Nessun test nuovo.
+
+## [2026-12-26] ingest | Proposte piccole del secondo giro (P3, P6, P7, P8)
+
+- P3: `PazientiListView.vue`, nelle schede le voci vuote non si scrivono più. P6: Pazienti, Piani e Alimenti sotto 640 px, pulsante «Nuovo» a icona e niente sottotitolo. P8: `BarraAzioniForm.vue`, una riga quando non c'è niente da salvare.
+- P7: Alimenti dice per quanti grammi valgono i numeri anche per la BDA (prima solo per i personalizzati); Confronto con «Prima» e «Dopo», che si scambiano se le date sono al contrario; proteine, carboidrati, grassi nello stesso ordine nella tabella dei pasti; BIA «In arrivo»; «3 di oggi sono da concludere» in Dashboard.
+- Adattati i test esistenti di `riepilogoOggi` e `AlimentiListView`, nessuno nuovo (scelta di Andrea). Frontend 749 test; provato in Chrome.
+- Verificato: con il server irraggiungibile o in errore 500 la Dashboard, come le altre pagine, lascia il posto alla pagina «Riprova».
+
+## [2026-12-26] query | Bozzetto per Storico visite, Nuovo paziente e Modifica dati (P4 e P5)
+
+- `.superpowers/giro-design/p4p5.html` (solo sul PC di Andrea), **in attesa di approvazione**. Nessun codice modificato.
+- Storico: dentro la visita quattro colonne separate da linee al posto dei riquadri. Form: tre gruppi (chi è, contatti, salute e abitudini), età sotto la data di nascita.
+
+## [2026-12-26] ingest | Storico visite, Nuovo paziente e Modifica dati (P4 e P5)
+
+- Bozzetto approvato da Andrea. Nuovi `MisureVisita.vue`, `GruppoCampi.vue` e `utils/misureVisita.ts` (calcolo delle righe tolto dalle due card e reso comune).
+- L'ordine dei campi cambia: data di nascita e sesso prima del codice fiscale, Lavoro in «Chi è», Cellulare prima di Telefono. L'età non è più un campo disabilitato e compare anche in Modifica dati.
+- Adattati i test esistenti di `PazienteNuovoView` e `PazienteTabStoricoVisite`, nessuno nuovo. Frontend 749 test; provato in Chrome tra 320 e 1440 px, anche in tema scuro e con dati parziali.
+- Domanda di Andrea: con più misure e la BIA lo Storico non sarà troppo? Proposta, **da decidere quando si conosceranno i dati della BIA**: una fascia sotto le colonne con i pochi valori principali e il resto da aprire; sul telefono gruppi chiusi.
+
+## [2026-12-26] handoff | Secondo giro chiuso, decise le novità
+
+- Andrea: sì a «Cambia password», Dashboard vuota con «Nuovo paziente» e blocco «3 visite» in Agenda; no alla ricerca alimenti con singolare e plurale. Rifiniture ancora da confermare.
+- Aggiornati [stato](stato.md), [domande aperte](domande-aperte.md) e il documento del secondo giro. Niente codice.

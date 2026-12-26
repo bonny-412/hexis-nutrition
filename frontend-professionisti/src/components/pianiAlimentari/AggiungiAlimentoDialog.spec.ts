@@ -29,7 +29,7 @@ describe('AggiungiAlimentoDialog', () => {
     })
   })
 
-  it('selezionando un risultato di ricerca emette aggiunto con grammi 100 e chiude il dialog', async () => {
+  it('scegliendo un risultato e premendo Aggiungi emette aggiunto con grammi 100 e chiude il dialog', async () => {
     const wrapper = mount(AggiungiAlimentoDialog, { props: { open: true }, attachTo: document.body })
     await flushPromises()
     await campo('input[placeholder="Cerca per nome o categoria…"]').setValue('avena')
@@ -37,6 +37,7 @@ describe('AggiungiAlimentoDialog', () => {
     await nextTick()
 
     await campo('[data-test="risultato-ricerca"]').trigger('click')
+    await campo('[data-test="aggiungi"]').trigger('click')
 
     expect(wrapper.emitted('aggiunto')?.[0]?.[0]).toEqual({
       alimentoId: 'a1', nome: 'Avena in fiocchi', kcal100g: 372, proteine100g: 12.9, carboidrati100g: 65,
@@ -60,6 +61,7 @@ describe('AggiungiAlimentoDialog', () => {
     await nextTick()
 
     await campo('[data-test="risultato-ricerca"]').trigger('click')
+    await campo('[data-test="aggiungi"]').trigger('click')
 
     expect(wrapper.emitted('aggiunto')?.[0]?.[0]).toEqual({
       alimentoId: 'p1', nome: 'Barretta proteica', kcal100g: 200, proteine100g: 20, carboidrati100g: 30,
@@ -73,7 +75,7 @@ describe('AggiungiAlimentoDialog', () => {
     await flushPromises()
     await campo('[data-test="tab-manuale"]').trigger('mousedown')
 
-    await campo('[data-test="aggiungi-manuale"]').trigger('click')
+    await campo('[data-test="aggiungi"]').trigger('click')
 
     expect(wrapper.emitted('aggiunto')).toBeUndefined()
     expect(document.body.textContent).toContain('obbligatorio')
@@ -89,7 +91,7 @@ describe('AggiungiAlimentoDialog', () => {
     await campo('[data-test="manuale-carboidrati"]').setValue('5')
     await campo('[data-test="manuale-grassi"]').setValue('1')
 
-    await campo('[data-test="aggiungi-manuale"]').trigger('click')
+    await campo('[data-test="aggiungi"]').trigger('click')
 
     expect(wrapper.emitted('aggiunto')?.[0]?.[0]).toEqual({
       alimentoId: null, nome: 'Insalata mista', kcal100g: 50, proteine100g: 2, carboidrati100g: 5,

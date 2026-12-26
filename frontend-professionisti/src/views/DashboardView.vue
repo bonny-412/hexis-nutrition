@@ -2,6 +2,7 @@
 import { useErroreConnessione } from '@/composables/useErroreConnessione'
 import { useAdesso, useMomento } from '@/composables/useAdesso'
 import { computed, ref, onMounted, watch } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import AppShell from '@/components/AppShell.vue'
 import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
 import { conteggioAttivi, cerca as cercaPazienti, dettaglio as dettaglioPaziente, type Paziente } from '@/api/pazienti'
@@ -14,6 +15,7 @@ import StatoVuoto from '@/components/StatoVuoto.vue'
 import DaFareCard, { type GruppoDaFare } from '@/components/dashboard/DaFareCard.vue'
 import ProteggiAccessoAvviso from '@/components/dashboard/ProteggiAccessoAvviso.vue'
 import GiornataTimeline from '@/components/dashboard/GiornataTimeline.vue'
+import ProssimiInFascia from '@/components/dashboard/ProssimiInFascia.vue'
 import SettimanaStrip from '@/components/dashboard/SettimanaStrip.vue'
 import PazientiDaRichiamareCard from '@/components/dashboard/PazientiDaRichiamareCard.vue'
 import { ETICHETTE_OBIETTIVO } from '@/utils/visita'
@@ -32,7 +34,12 @@ const MAX_DA_FARE = 3
 /** Quanto indietro si cercano le visite da concludere: oltre, di solito non servono più. */
 const GIORNI_DA_CONCLUDERE = 30
 
+/** Fin dove si cerca il prossimo impegno quando la settimana è finita. */
+const GIORNI_PROSSIMO = 30
+
 const auth = useAuthStore()
+/** Sul telefono la fascia elenca i prossimi impegni e «Da fare» sale subito sotto. */
+const telefono = useMediaQuery('(max-width: 639.98px)')
 const adesso = useAdesso()
 const pazientiAttivi = ref<number | null>(null)
 const erroreCaricamento = ref(false)
@@ -60,6 +67,15 @@ const pianiInBozza = ref<GruppoDaFare<PianoAlimentareRigaLista>>({ voci: [], tot
 const pianiInScadenza = ref<GruppoDaFare<PianoAlimentareRigaLista>>({ voci: [], totale: 0 })
 const maiInvitati = ref<GruppoDaFare<Paziente>>({ voci: [], totale: 0 })
 const caricamentoDaFare = ref(true)
+const daFareInCaricamento = computed(() => caricamentoDaFare.value || (agenda.value === null && !erroreAgenda.value))
+const daFare = computed(() => ({
+  daConcludere: visiteDaConcludere.value,
+  inScadenza: pianiInScadenza.value,
+  bozze: pianiInBozza.value,
+  maiInvitati: maiInvitati.value,
+  oggi: oggi.value,
+  fineFinestraScadenze: fineFinestraScadenze.value,
+}))
 
 /** Dopo "Invita" il paziente esce dal gruppo senza ricaricare la pagina. */
 function onInvitato(id: string) {
@@ -68,7 +84,7 @@ function onInvitato(id: string) {
   maiInvitati.value = { voci: g.voci.filter((p) => p.id !== id), totale: Math.max(g.totale - 1, 0) }
 }
 
-const prossimeVisite = computed(() => {
+const visiteInArrivo = computed(() => {
   if (!agendaSettimana.value) return null
   return agendaSettimana.value
     .filter((a) => a.data >= oggi.value && eVisitaAttiva(a) && a.stato === 'PROGRAMMATA')
@@ -76,8 +92,34 @@ const prossimeVisite = computed(() => {
     // chi apre la Dashboard alle 10:05 deve poter avviare la visita delle 10:00.
     .filter((a) => a.data !== oggi.value || a.oraInizio === null || minutiDaOra(a.oraInizio) + (a.durataMinuti ?? 60) > momento.value.minuti)
     .sort((x, y) => (x.data + (x.oraInizio ?? '')).localeCompare(y.data + (y.oraInizio ?? '')))
-    .slice(0, MAX_PROSSIME_VISITE)
 })
+const prossimeVisite = computed(() => visiteInArrivo.value?.slice(0, MAX_PROSSIME_VISITE) ?? null)
+
+/** Per la fascia sul telefono: visite non finite e promemoria con un orario ancora da venire. */
+function daFascia(eventi: Appuntamento[]): Appuntamento[] {
+  return eventi
+    .filter((a) => a.oraInizio !== null && (a.tipo !== 'PROMEMORIA' || a.data !== oggi.value || minutiDaOra(a.oraInizio) > momento.value.minuti))
+    .sort((x, y) => (x.data + x.oraInizio).localeCompare(y.data + y.oraInizio))
+}
+const inArrivo = computed(() => daFascia([...(visiteInArrivo.value ?? []), ...promemoriaDaFare.value]))
+const impegniOggi = computed(() => inArrivo.value.filter((a) => a.data === oggi.value))
+const oltreSettimana = ref<Appuntamento | null>(null)
+const successivo = computed(() => inArrivo.value.find((a) => a.data > oggi.value) ?? oltreSettimana.value)
+// Settimana finita: il prossimo impegno sta oltre domenica e si chiede solo qui.
+watch(
+  () => (telefono.value && agenda.value && !inArrivo.value.length ? settimanaCorrente.value.a : null),
+  async (domenica) => {
+    oltreSettimana.value = null
+    if (!domenica) return
+    try {
+      const eventi = await elencoAgenda(aggiungiGiorni(domenica, 1), aggiungiGiorni(domenica, GIORNI_PROSSIMO))
+      if (domenica !== settimanaCorrente.value.a) return
+      oltreSettimana.value = daFascia(eventi.filter((a) => (eVisitaAttiva(a) && a.stato === 'PROGRAMMATA') || (a.tipo === 'PROMEMORIA' && !a.fatto)))[0] ?? null
+    } catch {
+      // Senza il prossimo impegno la fascia resta con il solo riepilogo.
+    }
+  },
+)
 
 /** I promemoria da fare condividono la sequenza delle visite, senza incidere sul limite delle visite. */
 const gruppiAgenda = computed(() => {
@@ -246,7 +288,7 @@ watch(oggi, caricaTutto)
           </div>
           <div v-if="riepilogo" class="mt-1.5 flex flex-wrap items-baseline gap-x-3">
             <p class="text-[15px] font-semibold" data-test="dashboard-riepilogo">{{ riepilogo.frase }}</p>
-            <p v-if="riepilogo.prossima" class="text-sm text-(--on-hero-2)" data-test="dashboard-prossima">
+            <p v-if="riepilogo.prossima && !telefono" class="text-sm text-(--on-hero-2)" data-test="dashboard-prossima">
               Prossima visita alle {{ riepilogo.prossima.oraInizio }}, {{ nomePaziente(riepilogo.prossima) }}
             </p>
           </div>
@@ -298,10 +340,18 @@ watch(oggi, caricaTutto)
         </div>
       </div>
 
-      <GiornataTimeline v-if="agendaSettimana" :appuntamenti="agendaSettimana" :momento="momento" />
+      <template v-if="agendaSettimana">
+        <ProssimiInFascia v-if="telefono" :impegni="impegniOggi" :successivo="successivo" :momento="momento" :etichetta-giorno="etichettaGiorno" />
+        <GiornataTimeline v-else :appuntamenti="agendaSettimana" :momento="momento" />
+      </template>
     </section>
 
-    <ProteggiAccessoAvviso class="mt-4" />
+    <ProteggiAccessoAvviso v-if="!telefono" class="mt-4" />
+
+    <template v-if="telefono">
+      <CaricamentoLista v-if="daFareInCaricamento" class="mt-4 rounded-2xl border border-(--bd) bg-(--surf)" etichetta="Caricamento delle attività da fare" :righe="3" data-test="dashboard-da-fare-skeleton" />
+      <DaFareCard v-else class="mt-4" v-bind="daFare" @invitato="onInvitato" />
+    </template>
 
     <!-- La settimana a colpo d'occhio, subito sotto il saluto: ogni giorno apre l'agenda su quella data. -->
     <SettimanaStrip class="mt-4" :oggi="oggi" :appuntamenti="agendaSettimana" :errore="erroreAgenda" />
@@ -415,9 +465,13 @@ watch(oggi, caricaTutto)
           </div>
         </div>
 
-        <CaricamentoLista v-if="caricamentoDaFare || (agenda === null && !erroreAgenda)" class="rounded-2xl border border-(--bd) bg-(--surf)" etichetta="Caricamento delle attività da fare" :righe="3" data-test="dashboard-da-fare-skeleton" />
-        <DaFareCard v-else :da-concludere="visiteDaConcludere" :in-scadenza="pianiInScadenza" :bozze="pianiInBozza" :mai-invitati="maiInvitati" :oggi="oggi" :fine-finestra-scadenze="fineFinestraScadenze" @invitato="onInvitato" />
+        <template v-if="!telefono">
+        <CaricamentoLista v-if="daFareInCaricamento" class="rounded-2xl border border-(--bd) bg-(--surf)" etichetta="Caricamento delle attività da fare" :righe="3" data-test="dashboard-da-fare-skeleton" />
+        <DaFareCard v-else v-bind="daFare" @invitato="onInvitato" />
+        </template>
       </div>
     </div>
+
+    <ProteggiAccessoAvviso v-if="telefono" class="mt-4" />
   </AppShell>
 </template>
