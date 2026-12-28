@@ -52,7 +52,7 @@ const misureMancanti = computed(() => {
       </div>
 
       <div v-else-if="visiteInCaricamento" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div v-for="n in 2" :key="n" data-test="andamento-chart-skeleton" class="h-48 animate-pulse rounded-xl bg-(--hover)" />
+        <div v-for="n in 2" :key="n" data-test="andamento-chart-skeleton" class="h-48 motion-safe:animate-pulse rounded-xl bg-(--hover)" />
       </div>
 
       <div v-else-if="visite.length === 0" class="rounded-2xl border border-(--bd) bg-(--surf)">

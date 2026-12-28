@@ -221,7 +221,7 @@ describe('PazientiListView', () => {
     vi.advanceTimersByTime(300)
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Nessun risultato trovato')
+    expect(wrapper.text()).toContain('Nessun paziente per «nessuna-corrispondenza-xyz»')
   })
 
   it('mostra un errore con bottone Riprova se il caricamento fallisce, e Riprova richiama cerca()', async () => {
@@ -456,5 +456,39 @@ describe('PazientiListView', () => {
     localStorage.removeItem('hexis.vista.pazienti')
 
     expect(wrapper.get('[data-test="riquadro-elenco"]').classes()).toEqual(expect.arrayContaining(['border', 'rounded-2xl', 'bg-(--surf)']))
+  })
+
+  it('dallo stato vuoto della ricerca «Cancella ricerca» ricarica tutto e riporta il cursore nel campo', async () => {
+    vi.useFakeTimers()
+    vi.mocked(pazientiApi.cerca).mockResolvedValueOnce(paginaCon([pazienteEsempio])).mockResolvedValueOnce(paginaCon([]))
+      .mockResolvedValue(paginaCon([pazienteEsempio]))
+    const wrapper = await montaView(true)
+    const campo = wrapper.get<HTMLInputElement>('input[type="search"]')
+    await campo.setValue('xyz')
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+    expect(wrapper.text()).toContain('Controlla come è scritto o prova con meno lettere.')
+    expect(wrapper.text()).not.toContain('Pulisci filtri')
+
+    await wrapper.findAll('button').find((b) => b.text() === 'Cancella ricerca')!.trigger('click')
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+    expect(campo.element.value).toBe('')
+    expect(document.activeElement).toBe(campo.element)
+    expect(wrapper.text()).toContain('Luca Verdi')
+    wrapper.unmount()
+  })
+
+  it('se c\'è anche un filtro lo stato vuoto parla dei filtri', async () => {
+    vi.useFakeTimers()
+    vi.mocked(pazientiApi.cerca).mockResolvedValue(paginaCon([]))
+    const wrapper = await montaView(false, '/pazienti?statoAccount=MAI_INVITATO')
+    await wrapper.get('input[type="search"]').setValue('xyz')
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+    expect(wrapper.text()).toContain('Nessun risultato trovato')
+    expect(wrapper.text()).toContain('Prova a modificare o a togliere i filtri.')
+    expect(wrapper.text()).toContain('Pulisci filtri')
+    expect(wrapper.text()).not.toContain('Cancella ricerca')
   })
 })

@@ -329,4 +329,32 @@ describe('useAuthStore', () => {
     expect(authApi.me).toHaveBeenCalledTimes(1)
     expect(store.professionista?.nome).toBe('Anna')
   })
+
+  it('segnalaSessioneScaduta non toglie il token nuovo salvato da un\'altra scheda', () => {
+    const store = useAuthStore()
+    store.token = 'vecchio'
+    localStorage.setItem('hexis-auth-token', 'nuovo')
+    sessionStorage.setItem('hexis-auth-token', 'vecchio')
+
+    store.segnalaSessioneScaduta()
+
+    expect(store.sessioneScaduta).toBe(true)
+    expect(localStorage.getItem('hexis-auth-token')).toBe('nuovo')
+    expect(sessionStorage.getItem('hexis-auth-token')).toBeNull()
+  })
+
+  it.each([[true, 'nuovo', null], [false, null, 'nuovo']])(
+    'sostituisciToken dopo un 401 rispetta «Ricordami» (%s)', async (ricordami, inLocal, inSession) => {
+      vi.mocked(authApi.login).mockResolvedValue({ token: 'vecchio', ruolo: 'PROFESSIONISTA' })
+      vi.mocked(authApi.me).mockResolvedValue({ id: '1', nome: 'Anna', cognome: 'Bianchi', email: 'a@b.it', ruolo: 'PROFESSIONISTA', ...SENZA_2FA })
+      const store = useAuthStore()
+      await store.login('a@b.it', 'password123', ricordami)
+      store.segnalaSessioneScaduta()
+
+      store.sostituisciToken('nuovo')
+
+      expect(localStorage.getItem('hexis-auth-token')).toBe(inLocal)
+      expect(sessionStorage.getItem('hexis-auth-token')).toBe(inSession)
+      expect(store.sessioneScaduta).toBe(false)
+    })
 })

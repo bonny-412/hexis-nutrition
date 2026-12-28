@@ -75,4 +75,22 @@ describe('ResetPasswordView', () => {
       expect.objectContaining({ action: expect.objectContaining({ label: 'Richiedi un nuovo link' }) }),
     )
   })
+
+  it('parte dal primo campo e rifiuta una password di soli spazi o troppo lunga', async () => {
+    vi.mocked(authApi.resetPassword).mockClear()
+    const router = creaRouter()
+    await router.push('/reset-password?token=abc')
+    const wrapper = mount(ResetPasswordView, { attachTo: document.body, global: { plugins: [router] } })
+    const [nuova, conferma] = wrapper.findAll('input[type="password"]')
+    expect(document.activeElement).toBe(nuova!.element)
+
+    for (const [valore, errore] of [[' '.repeat(9), 'La nuova password è obbligatoria.'], ['a'.repeat(73), 'al massimo 72 caratteri']] as const) {
+      await nuova!.setValue(valore)
+      await conferma!.setValue(valore)
+      await wrapper.find('form').trigger('submit')
+      expect(wrapper.text()).toContain(errore)
+    }
+    expect(authApi.resetPassword).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
 })

@@ -185,6 +185,22 @@ export function sottotitolo(a: Appuntamento): string {
   return a.testo ?? ''
 }
 
+/** "3 visite", oppure "3 impegni" se c'è altro. Gli annullati non si contano, salvo che non ci sia nient'altro. */
+export function contaImpegni(eventi: Appuntamento[]): string {
+  const attivi = eventi.filter((a) => a.stato !== 'ANNULLATA')
+  const contati = attivi.length > 0 ? attivi : eventi
+  const visite = contati.every((a) => a.tipo === 'VISITA_STUDIO' || a.tipo === 'VIDEOCONSULTO')
+  if (contati.length === 1) return visite ? '1 visita' : '1 impegno'
+  return `${contati.length} ${visite ? 'visite' : 'impegni'}`
+}
+
+/** Da dove parte il popup di più impegni: il primo ancora da fare, altrimenti il primo da concludere, altrimenti il primo. */
+export function primoDaAprire(eventi: Appuntamento[], adesso: Momento): Appuntamento | undefined {
+  return eventi.find((a) => !['passato', 'annullato'].includes(aspettoEvento(a, adesso)))
+    ?? eventi.find((a) => daConcludere(a, adesso))
+    ?? eventi[0]
+}
+
 /** Visita (studio o videoconsulto) non annullata: è ciò che il conteggio giornaliero conta. */
 export function eVisitaAttiva(a: Appuntamento): boolean {
   return (a.tipo === 'VISITA_STUDIO' || a.tipo === 'VIDEOCONSULTO') && a.stato !== 'ANNULLATA'

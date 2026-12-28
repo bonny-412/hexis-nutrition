@@ -145,7 +145,7 @@ const righe = computed<RigaStorico[]>(() =>
   </div>
 
   <div v-else-if="caricamentoIniziale" class="space-y-3">
-    <div v-for="n in 3" :key="n" data-test="storico-skeleton" class="h-16 animate-pulse rounded-2xl bg-(--hover)" />
+    <div v-for="n in 3" :key="n" data-test="storico-skeleton" class="h-16 motion-safe:animate-pulse rounded-2xl bg-(--hover)" />
   </div>
 
   <div v-else-if="totale === 0" class="rounded-2xl border border-(--bd) bg-(--surf)">

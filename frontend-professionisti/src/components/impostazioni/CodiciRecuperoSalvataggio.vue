@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { Check, Copy, Download, Loader2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { portaFuoco } from '@/utils/fuoco'
 
 // I codici di recupero compaiono una volta sola: si copiano o si scaricano, e "Fatto" si abilita
 // solo dopo aver spuntato "Li ho salvati". Usato dall'attivazione e dalla rigenerazione dei codici.
@@ -12,6 +13,9 @@ const props = defineProps<{ codici: string[]; inCorso?: boolean; intro?: string 
 const emit = defineEmits<{ fatto: [] }>()
 
 const salvati = ref(false)
+// Il passaggio di prima è appena sparito con il suo pulsante: si riparte dalla spiegazione dei codici.
+const spiegazione = ref<HTMLElement | null>(null)
+onMounted(() => portaFuoco(spiegazione.value))
 const testo = computed(() => props.codici.join('\n'))
 
 async function copia() {
@@ -38,7 +42,7 @@ function scarica() {
 
 <template>
   <div class="@container space-y-4" data-test="att-codici-passo">
-    <p class="text-sm text-(--fg2)">
+    <p ref="spiegazione" class="text-sm text-(--fg2)">
       {{ intro ?? 'Se perdi il telefono, questi codici sono l\'unico modo per entrare.' }}
       <strong class="font-semibold text-(--fg)">Ogni codice vale una sola volta</strong> e non verranno mostrati di nuovo.
     </p>

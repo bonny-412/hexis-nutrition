@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import { createRouter, createMemoryHistory } from 'vue-router'
@@ -331,6 +331,65 @@ describe('PazienteDettaglioView', () => {
       await flushPromises()
 
       expect(wrapper.findAll('[data-test="storico-riga"]')).toHaveLength(2)
+    })
+  })
+
+  describe('ritorno dall\'agenda e fuoco', () => {
+    afterEach(() => {
+      window.history.replaceState(null, '')
+      document.body.innerHTML = ''
+    })
+
+    async function montaNelDocumento(overrides: Partial<pazientiApi.Paziente> = {}) {
+      const base = await montaConPaziente(overrides)
+      base.unmount()
+      const router = creaRouter()
+      await router.push('/pazienti/1')
+      const wrapper = mount(PazienteDettaglioView, {
+        attachTo: document.body, global: { plugins: [router, createTestingPinia()], stubs: { ChartContainer: true } },
+      })
+      await flushPromises()
+      return wrapper
+    }
+
+    it('i link per un nuovo appuntamento chiedono all\'agenda di tornare qui', async () => {
+      const wrapper = await montaConPaziente()
+      const verso = wrapper.findAll('a[href^="/agenda?nuovo"]').map((a) => a.attributes('href'))
+      expect(verso.length).toBeGreaterThan(0)
+      expect(new Set(verso)).toEqual(new Set(['/agenda?nuovo=visita&pazienteId=1&ritorno=scheda']))
+    })
+
+    it('tornando dall\'agenda il fuoco va al nome del paziente; aprendo la scheda da altrove no', async () => {
+      const normale = await montaNelDocumento()
+      expect(document.activeElement).toBe(document.body)
+      normale.unmount()
+
+      window.history.replaceState({ forward: '/agenda?data=2026-12-28' }, '')
+      const wrapper = await montaNelDocumento()
+      expect(document.activeElement).toBe(wrapper.get('h1').element)
+      wrapper.unmount()
+    })
+
+    it('dopo il ripristino, che toglie il pulsante premuto, il fuoco va al nome', async () => {
+      vi.mocked(pazientiApi.deArchivia).mockResolvedValue(undefined)
+      const wrapper = await montaNelDocumento({ archiviato: true })
+      const premi = (dove: ParentNode) =>
+        Array.from(dove.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Ripristina paziente')!.click()
+      premi(wrapper.element.parentElement!)
+      await flushPromises()
+      premi(document.querySelector('[role="alertdialog"]')!)
+      await flushPromises()
+      expect(pazientiApi.deArchivia).toHaveBeenCalledWith('1')
+      await vi.waitFor(() => expect(document.activeElement).toBe(wrapper.get('h1').element))
+      wrapper.unmount()
+    })
+
+    it('un nome lungo va a capo da solo, senza spostare la matita', async () => {
+      const wrapper = await montaConPaziente()
+      const titolo = wrapper.get('h1')
+      expect(titolo.classes()).toEqual(expect.arrayContaining(['min-w-0', 'wrap-break-word']))
+      expect(titolo.element.parentElement!.className).not.toContain('flex-wrap')
+      expect(wrapper.get('[aria-label="Modifica dati anagrafici"]').classes()).toContain('shrink-0')
     })
   })
 })

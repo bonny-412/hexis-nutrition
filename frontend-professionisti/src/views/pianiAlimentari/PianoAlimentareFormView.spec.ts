@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import PianoAlimentareFormView from './PianoAlimentareFormView.vue'
+import PianoNoteSheet from '@/components/pianiAlimentari/PianoNoteSheet.vue'
 import * as api from '@/api/pianiAlimentari'
 import * as apiPazienti from '@/api/pazienti'
 
@@ -372,5 +373,63 @@ describe('PianoAlimentareFormView', () => {
     const fascia = wrapper.find('[data-test="fascia-piano"]')
     expect(fascia.classes()).toContain('justify-start')
     expect(fascia.classes().join(' ')).not.toContain('justify-center')
+  })
+
+  it('attivato il piano il pulsante sparisce e il fuoco passa a «Note»', async () => {
+    vi.mocked(api.attiva).mockResolvedValue(undefined as never)
+    vi.mocked(api.cerca).mockResolvedValue(paginaPiani([]))
+    await montaPiano(pianoConAlimenti)
+    vi.mocked(api.dettaglio).mockResolvedValue({ ...pianoConAlimenti, stato: 'ATTIVO' } as never)
+
+    const attiva = document.querySelector<HTMLElement>('[data-test="attiva-piano"]')!
+    attiva.focus()
+    attiva.click()
+
+    await vi.waitFor(() => expect(document.querySelector('[data-test="attiva-piano"]')).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('data-test')).toBe('apri-note'))
+  })
+
+  describe('paziente archiviato', () => {
+    const trova = (nome: string) => document.querySelector<HTMLElement>(`[data-test="${nome}"]`)
+    const archiviato = (stato: string) => ({ ...pianoConAlimenti, stato, pazienteArchiviato: true })
+
+    it('il piano attivo si legge soltanto, e porta alla scheda per ripristinarlo', async () => {
+      const wrapper = await montaPiano(archiviato('ATTIVO'))
+      expect(trova('riquadro-sola-lettura')!.textContent).toContain('Paziente archiviato: ripristinalo per modificare il piano.')
+      expect(trova('link-scheda-archiviato')!.getAttribute('href')).toBe('/pazienti/p1')
+      await apriMenuOpzioni(wrapper)
+      expect(trova('duplica-piano')).toBeNull()
+      expect(trova('elimina-piano')).toBeNull()
+    })
+
+    it('le note si leggono ma non si aggiungono né si eliminano', async () => {
+      const wrapper = await montaPiano(archiviato('ATTIVO'))
+      trova('link-note')!.click()
+      await flushPromises()
+      expect(wrapper.getComponent(PianoNoteSheet).props('modificabile')).toBe(false)
+      expect(trova('modulo-nota')).toBeNull()
+    })
+
+    it('una bozza non si attiva né si elimina, e non ha note da vedere', async () => {
+      const wrapper = await montaPiano(archiviato('BOZZA'))
+      expect(trova('attiva-piano')).toBeNull()
+      expect(trova('link-note')).toBeNull()
+      await apriMenuOpzioni(wrapper)
+      expect(trova('elimina-piano')).toBeNull()
+    })
+
+    it('un piano concluso dice di ripristinare il paziente per duplicarlo', async () => {
+      await montaPiano(archiviato('CONCLUSO'))
+      expect(trova('riquadro-sola-lettura')!.textContent).toContain('Il paziente è archiviato: ripristinalo per duplicare il piano.')
+    })
+
+    it('con il paziente non archiviato non cambia nulla', async () => {
+      const wrapper = await montaPiano({ ...pianoConAlimenti, pazienteArchiviato: false })
+      expect(trova('riquadro-sola-lettura')).toBeNull()
+      expect(trova('attiva-piano')).not.toBeNull()
+      await apriMenuOpzioni(wrapper)
+      expect(trova('duplica-piano')).not.toBeNull()
+      expect(trova('elimina-piano')).not.toBeNull()
+    })
   })
 })

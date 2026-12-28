@@ -3,7 +3,7 @@ title: 0015 - Ridisegno dell'agenda («Agenda da studio»)
 tags: [adr, ui, frontend, agenda]
 stato: stabile
 creato: 2026-12-22
-aggiornato: 2026-12-23
+aggiornato: 2026-12-28
 fonti: [../../docs/superpowers/specs/2026-12-21-agenda-ridisegno-design.md, ../../docs/superpowers/plans/2026-12-21-agenda-ridisegno.md, ../log.md]
 ---
 
@@ -36,6 +36,16 @@ Il design non le copriva; si possono cambiare.
 - Nel Mese sul telefono la festività è il numero del giorno in ambra.
 - Sotto 640 px «Filtra» è solo icona, con il numero dei tipi nascosti, così la barra resta su due righe. Sopra, se il periodo è lungo, i controlli vanno a capo tutti insieme.
 - L'etichetta dell'ora corrente nasconde quella dell'ora intera su cui cade (`oraCoperta`).
+
+## Settimana: blocco «3 visite» (28 dicembre 2026)
+
+Scelto da Andrea su bozzetto: blocco B (numero e nomi) e popup «uno alla volta».
+
+- Se con lo sfalsamento un impegno coprirebbe il nome di un altro, tutto il gruppo sovrapposto diventa un riquadro solo (`BloccoImpegni.vue`, regola in `gruppiConNomiCoperti`). Altrimenti resta lo sfalsamento.
+- Il nome di un annullato può restare coperto. Le indisponibilità restano fuori dal blocco: durano ore e nasconderebbero mezza giornata.
+- Testo secondo lo spazio: numero e nomi; solo i nomi; primi nomi e «altre N»; «2 visite alle 16:00». Ambra se c'è una visita da concludere.
+- Il clic apre il popup di sempre con in più «‹ › 1 di 3», anche con le frecce della tastiera. Parte dal primo impegno non finito; le azioni valgono per quello mostrato. I nomi non sono cliccabili uno per uno.
+- **Il popup di un impegno singolo non cambia** (richiesta di Andrea).
 
 ## Conseguenze
 

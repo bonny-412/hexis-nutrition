@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { richiediResetPassword } from '@/api/auth'
 import { Button } from '@/components/ui/button'
@@ -7,12 +7,16 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ArrowLeft, Loader2, MailCheck } from '@lucide/vue'
 import AccessoLayout from '@/components/auth/AccessoLayout.vue'
+import { portaFuoco } from '@/utils/fuoco'
 import { erroreEmail } from '@/utils/validators'
 
 const email = ref('')
 const errore = ref<string | undefined>()
 const inviato = ref(false)
 const inCorso = ref(false)
+const campoEmail = ref<{ $el: HTMLElement } | null>(null)
+const titoloInviato = ref<HTMLElement | null>(null)
+onMounted(() => portaFuoco(campoEmail.value?.$el))
 
 function onEmailInput(valore: string | number) {
   email.value = String(valore)
@@ -27,6 +31,7 @@ async function onSubmit() {
   try {
     await richiediResetPassword(email.value)
     inviato.value = true
+    void nextTick(() => portaFuoco(titoloInviato.value))
   } catch {
     toast.error('Errore di rete, riprova.')
   } finally {
@@ -43,7 +48,7 @@ async function onSubmit() {
           <MailCheck :size="24" />
         </span>
         <div>
-          <h1 class="font-heading text-3xl text-(--fg)">Controlla la posta</h1>
+          <h1 ref="titoloInviato" class="font-heading text-3xl text-(--fg)">Controlla la posta</h1>
           <p class="mt-2 text-sm text-(--fg3)">
             Se l'indirizzo esiste, riceverai un'email con le istruzioni per reimpostare la password.
           </p>
@@ -61,7 +66,7 @@ async function onSubmit() {
         <div class="space-y-1.5">
           <Label for="email" class="text-[13px] font-medium text-(--fg3)">Email</Label>
           <Input
-            id="email" :model-value="email" type="email" autocomplete="username" placeholder="nome@studio.it"
+            id="email" ref="campoEmail" :model-value="email" type="email" autocomplete="username" placeholder="nome@studio.it"
             :aria-invalid="!!errore" class="h-11 rounded-xl border-(--bd) bg-(--surf) dark:bg-(--surf) px-3.5 text-sm transition-all focus-visible:ring-2 focus-visible:ring-(--green)" @update:model-value="onEmailInput"
           />
           <p v-if="errore" class="text-xs font-medium text-(--danger)">{{ errore }}</p>

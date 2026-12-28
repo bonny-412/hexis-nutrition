@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { CalendarPlus, Check, CircleAlert } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
+import BloccoImpegni from '@/components/agenda/BloccoImpegni.vue'
 import OrarioVuoto from '@/components/agenda/OrarioVuoto.vue'
 import type { Appuntamento } from '@/api/agenda'
 import { useMomento } from '@/composables/useAdesso'
@@ -11,8 +12,11 @@ import { coperturaIntera, eventiDelGiorno } from '@/utils/blocchi'
 import { copre, fasceDellaSettimana } from '@/utils/fasceAgenda'
 import {
   giorniDellaSettimana,
+  gruppiConNomiCoperti,
   impaginaSovrapposizioni,
   lineaAdesso,
+  posizioneEvento,
+  oraDaMinuti,
   ritagliaInGriglia,
   scorrimentoIniziale,
   stileCorsia,
@@ -28,6 +32,8 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   dettaglio: [appuntamento: Appuntamento]
+  /** Clic su un blocco di impegni sovrapposti: il popup li scorre. */
+  dettaglioGruppo: [appuntamenti: Appuntamento[]]
   nuovo: [data: string, ora?: string]
   apriGiorno: [iso: string]
 }>()
@@ -71,6 +77,16 @@ const colonne = computed(() =>
     )
       .filter((a) => a.oraInizio !== null)
       .map((a) => ({ a, ...ritagliaInGriglia(a.oraInizio as string, a.durataMinuti) }))
+    // Se sfalsati si coprirebbero i nomi, gli impegni diventano un blocco solo. Le indisponibilità restano fuori:
+    // possono durare ore e il blocco nasconderebbe mezza giornata.
+    const gruppi = gruppiConNomiCoperti(inGriglia.filter((e) => e.a.tipo !== 'BLOCCO'), (e) => e.a.stato !== 'ANNULLATA')
+    const raggruppati = new Set(gruppi.flat())
+    const blocchi = gruppi.map((g) => {
+      const inizioMin = Math.min(...g.map((e) => e.inizioMin))
+      const fineMin = Math.max(...g.map((e) => e.fineMin))
+      return { a: g[0]!.a, gruppo: g.map((e) => e.a), inizioMin, fineMin, ...posizioneEvento(oraDaMinuti(inizioMin), fineMin - inizioMin) }
+    })
+    const daDisegnare = [...inGriglia.filter((e) => !raggruppati.has(e)).map((e) => ({ ...e, gruppo: null })), ...blocchi]
     const chiuso = fasce.value.some((f) => f.a.tipo === 'BLOCCO' && copre(f, i))
     return {
       iso,
@@ -80,7 +96,7 @@ const colonne = computed(() =>
       eOggi: iso === momento.value.oggi,
       passato: iso < momento.value.oggi,
       scuro: i >= 5 || chiuso,
-      eventi: impaginaSovrapposizioni(inGriglia).map((e) => ({
+      eventi: impaginaSovrapposizioni<(typeof daDisegnare)[number]>(daDisegnare).map((e) => ({
         ...e,
         ...veste(e.a, momento.value),
         // Sotto i 30 minuti di altezza c'è posto per una riga sola.
@@ -90,6 +106,12 @@ const colonne = computed(() =>
     }
   }),
 )
+
+/** Come un impegno, ma 4 px più stretto: a destra spunta il bordo del «foglio» sotto. */
+function stileBlocco(e: { topPx: number; altezzaPx: number; corsia: number; corsie: number }) {
+  const { left, width, zIndex } = stileCorsia(e.corsia, e.corsie)
+  return { top: `${e.topPx}px`, height: `${e.altezzaPx}px`, left, width: `calc(${width} - 4px)`, zIndex }
+}
 
 /** Settimana senza nessun impegno: un solo messaggio in alto invece di una scritta per colonna. */
 const settimanaVuota = computed(() => giorni.value.every((iso) => eventiDelGiorno(props.appuntamenti, iso).length === 0))
@@ -225,26 +247,38 @@ watch(() => giorni.value[0], posiziona, { flush: 'post' })
             <OrarioVuoto @scegli="(ora) => emit('nuovo', c.iso, ora)" />
 
             <!-- :style solo per top/height/left/width: valori dinamici da posizioneEvento e dalle corsie (eccezione approvata); vale anche per la linea dell'ora corrente. -->
-            <button
-              v-for="e in c.eventi"
-              :key="e.a.id"
-              type="button"
-              class="absolute flex scroll-ml-14 scroll-mt-32 flex-col overflow-hidden rounded-[6px] px-1.5 text-left text-xs ring-1 ring-(--surf) focus-visible:z-20! focus-visible:outline-2 focus-visible:outline-(--ring)"
-              :class="e.classi"
-              :style="{ top: `${e.topPx}px`, height: `${e.altezzaPx}px`, ...stileCorsia(e.corsia, e.corsie) }"
-              :title="e.etichetta"
-              :aria-label="`${giornoPerEsteso(c.iso)}, ${e.etichetta}`"
-              :data-test="`agenda-evento-${e.a.id}`"
-              @click="emit('dettaglio', e.a)"
-            >
-              <span class="flex w-full items-center gap-1 font-bold leading-4">
-                <Check v-if="e.spunta" :size="12" class="flex-none" aria-hidden="true" />
-                <CircleAlert v-if="e.sospeso" :size="12" class="flex-none text-(--warn-fg)" aria-hidden="true" data-test="segno-da-concludere" />
-                <component :is="e.icona" v-if="e.icona" :size="12" class="flex-none" aria-hidden="true" />
-                <span class="truncate">{{ e.unaRiga ? `${e.a.oraInizio} ${titolo(e.a)}` : titolo(e.a) }}</span>
-              </span>
-              <span v-if="!e.unaRiga" class="w-full truncate leading-4">{{ e.orario }}</span>
-            </button>
+            <template v-for="e in c.eventi" :key="e.a.id">
+              <BloccoImpegni
+                v-if="e.gruppo"
+                :eventi="e.gruppo"
+                :inizio-min="e.inizioMin"
+                :fine-min="e.fineMin"
+                :altezza-px="e.altezzaPx"
+                :giorno="giornoPerEsteso(c.iso)"
+                :style="stileBlocco(e)"
+                :data-test="`agenda-blocco-${e.a.id}`"
+                @click="emit('dettaglioGruppo', e.gruppo)"
+              />
+              <button
+                v-else
+                type="button"
+                class="absolute flex scroll-ml-14 scroll-mt-32 flex-col overflow-hidden rounded-[6px] px-1.5 text-left text-xs ring-1 ring-(--surf) focus-visible:z-20! focus-visible:outline-2 focus-visible:outline-(--ring)"
+                :class="e.classi"
+                :style="{ top: `${e.topPx}px`, height: `${e.altezzaPx}px`, ...stileCorsia(e.corsia, e.corsie) }"
+                :title="e.etichetta"
+                :aria-label="`${giornoPerEsteso(c.iso)}, ${e.etichetta}`"
+                :data-test="`agenda-evento-${e.a.id}`"
+                @click="emit('dettaglio', e.a)"
+              >
+                <span class="flex w-full items-center gap-1 font-bold leading-4">
+                  <Check v-if="e.spunta" :size="12" class="flex-none" aria-hidden="true" />
+                  <CircleAlert v-if="e.sospeso" :size="12" class="flex-none text-(--warn-fg)" aria-hidden="true" data-test="segno-da-concludere" />
+                  <component :is="e.icona" v-if="e.icona" :size="12" class="flex-none" aria-hidden="true" />
+                  <span class="truncate">{{ e.unaRiga ? `${e.a.oraInizio} ${titolo(e.a)}` : titolo(e.a) }}</span>
+                </span>
+                <span v-if="!e.unaRiga" class="w-full truncate leading-4">{{ e.orario }}</span>
+              </button>
+            </template>
 
             <div
               v-if="c.eOggi && adesso"

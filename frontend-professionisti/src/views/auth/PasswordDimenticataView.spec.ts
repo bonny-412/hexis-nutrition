@@ -49,4 +49,18 @@ describe('PasswordDimenticataView', () => {
     expect(wrapper.text()).not.toContain("Se l'indirizzo esiste")
     expect(toast.error).toHaveBeenCalledWith('Errore di rete, riprova.')
   })
+
+  it('il fuoco parte dall\'email e, dopo l\'invio, passa alla conferma', async () => {
+    vi.mocked(authApi.richiediResetPassword).mockResolvedValue(undefined)
+    const router = creaRouter()
+    await router.push('/password-dimenticata')
+    const wrapper = mount(PasswordDimenticataView, { attachTo: document.body, global: { plugins: [router] } })
+    expect(document.activeElement).toBe(wrapper.get('input[type="email"]').element)
+
+    await wrapper.find('input[type="email"]').setValue('a@b.it')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(document.activeElement?.textContent).toBe('Controlla la posta')
+    wrapper.unmount()
+  })
 })

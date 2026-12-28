@@ -94,7 +94,9 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   if (response.status === 401) {
     // Solo una richiesta autenticata vuol dire "sessione scaduta": il 401 del login sono credenziali sbagliate.
     if (token) {
-      onUnauthorized()
+      // Se nel frattempo il token è stato sostituito (cambio password, secondo fattore), questo 401 riguarda quello
+      // vecchio: la sessione in uso è valida.
+      if (getToken() === token) onUnauthorized()
       throw new ApiError(401, 'Sessione scaduta')
     }
     // Senza token (login e codice) il corpo dice perché: password o codice errati, sfida scaduta.

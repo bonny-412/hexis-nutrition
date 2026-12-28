@@ -173,4 +173,86 @@ describe('AgendaView — barra e riquadro', () => {
     expect(wrapper.getComponent(AgendaGiorno).props('giorno')).toBe('2026-11-25')
     wrapper.unmount()
   })
+
+  it('da un blocco apre il popup sul primo impegno ancora da fare e scorre gli altri; un clic singolo lo dimentica', async () => {
+    const annullata = { ...visita, id: 'visita-0', stato: 'ANNULLATA' as const }
+    const terza = { ...visita, id: 'visita-2' }
+    vi.mocked(agendaApi.elenco).mockResolvedValue([annullata, visita, terza])
+    const wrapper = await montaAgenda()
+    wrapper.getComponent(AgendaToolbar).vm.$emit('update:vista', 'SETTIMANA')
+    await flushPromises()
+
+    wrapper.getComponent(AgendaSettimana).vm.$emit('dettaglioGruppo', [annullata, visita, terza])
+    await flushPromises()
+    const popup = wrapper.getComponent(AppuntamentoDettaglioDialog)
+    expect(popup.props('appuntamento')?.id).toBe('visita-1')
+    expect(popup.props('gruppo')?.map((a) => a.id)).toEqual(['visita-0', 'visita-1', 'visita-2'])
+
+    popup.vm.$emit('vai', 'visita-2')
+    await flushPromises()
+    expect(popup.props('appuntamento')?.id).toBe('visita-2')
+
+    popup.vm.$emit('update:aperto', false)
+    wrapper.getComponent(AgendaSettimana).vm.$emit('dettaglio', terza)
+    await flushPromises()
+    expect(popup.props('gruppo')).toEqual([])
+    wrapper.unmount()
+  })
+
+  describe('nuovo appuntamento dalla scheda di un paziente', () => {
+    const ID = '11111111-2222-3333-4444-555555555555'
+    const SCHEDA = `/pazienti/${ID}`
+
+    async function apri(query: string, precedente: string | null) {
+      const router = creaRouter()
+      router.addRoute({ path: '/pazienti/:id', component: { template: '<div/>' } })
+      await router.push(SCHEDA)
+      await router.push(`/agenda?${query}`)
+      const wrapper = mount(AgendaView, {
+        attachTo: document.body, global: { plugins: [router, createTestingPinia()], stubs: { AppuntamentoDialog: true } },
+      })
+      await flushPromises()
+      // La cronologia in memoria dei test non scrive in window.history.
+      window.history.replaceState({ back: precedente }, '')
+      vi.spyOn(router, 'back')
+      vi.spyOn(router, 'replace')
+      const dialog = wrapper.getComponent(AppuntamentoDialog)
+      expect(dialog.props('aperto')).toBe(true)
+      vi.mocked(agendaApi.elenco).mockClear()
+      return { router, wrapper, dialog }
+    }
+    async function chiudi(dialog: Awaited<ReturnType<typeof apri>>['dialog'], salvato: boolean) {
+      if (salvato) dialog.vm.$emit('salvato', visita)
+      dialog.vm.$emit('update:aperto', false)
+      await flushPromises()
+    }
+    afterEach(() => { window.history.replaceState(null, '') })
+
+    it.each([['salvato', true], ['annullato', false]])('%s, torna indietro alla scheda senza ricaricare l\'agenda', async (_caso, salvato) => {
+      const { router, wrapper, dialog } = await apri(`nuovo=visita&pazienteId=${ID}&ritorno=scheda`, SCHEDA)
+      expect(router.currentRoute.value.query).toEqual({})
+      await chiudi(dialog, salvato)
+      expect(router.back).toHaveBeenCalledTimes(1)
+      expect(router.replace).not.toHaveBeenCalled()
+      expect(router.currentRoute.value.path).toBe(SCHEDA)
+      expect(agendaApi.elenco).not.toHaveBeenCalled()
+      wrapper.unmount()
+    })
+
+    it('se non c\'è un «indietro» verso la scheda la apre al posto dell\'agenda', async () => {
+      const { router, wrapper, dialog } = await apri(`nuovo=visita&pazienteId=${ID}&ritorno=scheda`, null)
+      await chiudi(dialog, true)
+      expect(router.back).not.toHaveBeenCalled()
+      expect(router.replace).toHaveBeenCalledWith(SCHEDA)
+      wrapper.unmount()
+    })
+
+    it('senza `ritorno` si resta in agenda, che si aggiorna', async () => {
+      const { router, wrapper, dialog } = await apri(`nuovo=visita&pazienteId=${ID}`, SCHEDA)
+      await chiudi(dialog, true)
+      expect(router.currentRoute.value.path).toBe('/agenda')
+      expect(agendaApi.elenco).toHaveBeenCalled()
+      wrapper.unmount()
+    })
+  })
 })

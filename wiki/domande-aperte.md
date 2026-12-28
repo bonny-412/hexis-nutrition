@@ -3,7 +3,7 @@ title: Domande aperte
 tags: [domande-aperte]
 stato: stabile
 creato: 2026-08-08
-aggiornato: 2026-12-26
+aggiornato: 2026-12-28
 fonti: [sorgenti/2026-11-27-collaudo-bug.md, docs/superpowers/specs/2026-11-27-blocco-su-piu-giorni-design.md, sorgenti/2026-11-27-webapp-mac-e-privacy.md, sorgenti/2026-11-27-da-fare-dominio-docker-admin.md, sorgenti/2026-11-27-da-fare-gdpr-log-email.md, sorgenti/2026-11-26-richieste-di-edoardo.md, sorgenti/2026-11-26-accordo-con-edoardo.md, sorgenti/2026-08-08-scope-e-stack-iniziali.md, sorgenti/2026-08-08-brainstorming-fondamenta-e-scope-funzionale.md, sorgenti/2026-08-09-migrazione-a-repo-unico.md, log.md#2026-08-31-handoff--bug-fix-controlli-pazientenuovoview--ux-maiuscola-errori-live, log.md#2026-09-01-handoff--pagina-nuovo-paziente-eta-componente-visita-e-data-nascita-obbligatoria]
 ---
 
@@ -27,7 +27,6 @@ fonti: [sorgenti/2026-11-27-collaudo-bug.md, docs/superpowers/specs/2026-11-27-b
 - **Messa online dell'area professionista** (2026-11-27): ora è il prossimo traguardo. Provider, dominio, GDPR e collaudo sono le domande sul deploy già elencate sopra, diventate prioritarie.
 - **Comportamenti notati nel giro di design** (2026-12-22): il Confronto visite parte dalla prima visita, meglio dalle ultime due? «Cerca ovunque» trova solo pazienti e azioni: rinominarlo o estenderlo? La BIA accetta un file che poi non viene salvato: togliere il riquadro finché non è pronta?
 - **La BIA nello Storico visite** (2026-12-26, sollevata da Andrea): con più misure e la BIA la visita aperta non sarà troppo piena? Una quinta colonna non ci sta. Proposta: una fascia sotto le altre con i pochi valori principali, il resto da aprire; sul telefono gruppi chiusi. Da decidere quando si saprà quali dati fornisce.
-- **«Cambia password»** (2026-12-26, approvata): dopo il cambio si scollegano gli altri dispositivi? Con il 2FA attivo si chiede anche il codice?
 
 ## Da fare per la messa online, da discutere (2026-11-27)
 

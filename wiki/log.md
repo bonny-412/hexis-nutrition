@@ -1595,3 +1595,32 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 
 - Andrea: sì a «Cambia password», Dashboard vuota con «Nuovo paziente» e blocco «3 visite» in Agenda; no alla ricerca alimenti con singolare e plurale. Rifiniture ancora da confermare.
 - Aggiornati [stato](stato.md), [domande aperte](domande-aperte.md) e il documento del secondo giro. Niente codice.
+
+## [2026-12-28] ingest | Dashboard senza pazienti
+
+- Bozzetto con due versioni (`.superpowers/giro-design/dashboard-vuota.html`, solo sul PC di Andrea): Andrea ha scelto prima la B (invito nella fascia), poi la A, un riquadro al posto di quelli vuoti.
+- `DashboardView.vue` e `PrimoPazienteCard.vue`: con zero pazienti attivi una richiesta in più controlla se ce ne sono di archiviati; se ce ne sono, o se la richiesta fallisce, resta la Dashboard normale.
+- Frontend 749 test; provato in Chrome da 320 a 1440 px: nessun paziente, con un promemoria, solo archiviati, un paziente, conteggio non raggiungibile. Nessun test nuovo.
+
+## [2026-12-28] ingest | «Cambia password» in Impostazioni
+
+- Tre scelte confermate da Andrea (password attuale sempre, altri dispositivi scollegati, codice con il 2FA). Specifica in `docs/superpowers/specs/2026-12-28-cambia-password-design.md`.
+- Nuovi `CambiaPasswordService`, `CambiaPasswordRequest`, `CambiaPasswordResponse` e `CambiaPasswordSezione.vue`. Corretti anche il reset (oltre 72 caratteri, scritture insieme) e il `401` in ritardo che poteva togliere il token nuovo.
+- Aggiornati [contratti API](api-contracts.md), [accesso a due fattori](moduli/accesso-due-fattori.md), [domande aperte](domande-aperte.md).
+
+## [2026-12-28] ingest | Agenda: blocco «3 visite»
+
+- Bozzetti `agenda-blocco.html` e `agenda-popup.html` (solo sul PC di Andrea): scelti il blocco con numero e nomi e il popup «uno alla volta».
+- `BloccoImpegni.vue`, `gruppiConNomiCoperti`, riga di scorrimento in `AppuntamentoDettaglioDialog.vue`. Regole in [0015](decisioni/0015-ridisegno-agenda.md). Nessun test nuovo.
+
+## [2026-12-28] ingest | Le nove rifiniture del secondo giro
+
+- Confermate tutte da Andrea; per il piano di un paziente archiviato e per il ritorno alla scheda vale la proposta di Claude.
+- Nuovo `utils/fuoco.ts`; nel backend `pazienteArchiviato` nel dettaglio del piano e `PazienteArchiviatoException` su modifica, attivazione, eliminazione, creazione e note.
+- Aggiornati [0006](decisioni/0006-piano-attivo-modificabile.md), [contratti API](api-contracts.md), [stato](stato.md) e il [documento del giro](../docs/ui-review-2026-12-26-secondo-giro.md). Nessun test nuovo.
+
+## [2026-12-28] ingest | Test per le tre novità e le nove rifiniture
+
+- Richiesti da Andrea. Backend 16 test nuovi, frontend 78; 57 guasti di controprova, tutti scoperti (uno dopo aver reso più severo il test sul ruolo).
+- Corretto un doppio evento, senza effetti visibili, sulle frecce del popup in `AppuntamentoDettaglioDialog.vue`.
+- Aggiornato [stato](stato.md).

@@ -13,6 +13,8 @@ public record PianoAlimentareResponse(
         // Separati per le iniziali dell'avatar: dal nome completo non si distingue un nome doppio da un cognome composto.
         String pazienteNome,
         String pazienteCognome,
+        /** Con il paziente archiviato il piano è in sola lettura (dal 28/12/2026). */
+        boolean pazienteArchiviato,
         String nome,
         ModalitaPiano modalita,
         StatoPianoVisualizzato stato,

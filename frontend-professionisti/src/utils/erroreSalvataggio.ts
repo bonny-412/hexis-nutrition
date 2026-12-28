@@ -1,4 +1,5 @@
 import { ApiError, ErroreRete, ErroreTimeout } from '@/api/client'
+import { messaggioDelServer } from '@/utils/messaggioDelServer'
 
 /**
  * Messaggio del toast quando un salvataggio non riesce (bug S7 della verifica 3): un problema di rete o del server
@@ -20,6 +21,8 @@ export function messaggioErroreSalvataggio(errore: unknown, messaggioDati: strin
     if (errore.status === 409 && errore.message.includes('RICHIESTA_IN_CORSO')) {
       return 'Il salvataggio precedente è ancora in corso. Attendi qualche secondo e riprova.'
     }
+    // Archiviato nel frattempo da un'altra scheda: è il server a dire cosa fare.
+    if (errore.status === 400 && errore.message.includes('paziente è archiviato')) return messaggioDelServer(errore)
     if (errore.status >= 500) return 'Errore del server. Le modifiche sono ancora qui: riprova tra poco.'
   }
   return messaggioDati

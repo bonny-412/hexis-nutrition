@@ -3,7 +3,7 @@ title: 0006 - Piano alimentare attivo modificabile
 tags: [adr, piano-alimentare]
 stato: stabile
 creato: 2026-11-10
-aggiornato: 2026-11-10
+aggiornato: 2026-12-28
 fonti: [sorgenti/2026-11-10-piano-attivo-modificabile.md]
 ---
 
@@ -17,6 +17,7 @@ fonti: [sorgenti/2026-11-10-piano-attivo-modificabile.md]
 - **`data_inizio` non è modificabile** in nessuno stato (decisione di Andrea, "per il momento"): non è nella richiesta di `PUT`.
 - Le **note di aggiornamento** (introdotte il 2026-10-20, vedi [stato](../stato.md)) restano com'erano: si aggiungono solo su piano attivo e si leggono su ogni piano non in bozza. Proposta dell'agente, **confermata da Andrea** il 2026-11-10.
 - Un piano **concluso resta in sola lettura**. Proposta dell'agente, **confermata da Andrea** il 2026-11-10: vedi Motivazione.
+- **Dal 28/12/2026 (confermato da Andrea)**: anche il piano di un **paziente archiviato** è in sola lettura, in qualunque stato, note comprese. Non si duplica, non si attiva, non si elimina e non se ne creano di nuovi; restano consultazione e stampa. Un riquadro lo dice e porta alla scheda, dove si ripristina il paziente.
 
 ## Contesto
 

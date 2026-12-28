@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { resetPassword } from '@/api/auth'
@@ -10,6 +10,8 @@ import { Label } from '@/components/ui/label'
 import { ArrowLeft, Loader2 } from '@lucide/vue'
 import AccessoLayout from '@/components/auth/AccessoLayout.vue'
 import { useAuthStore } from '@/stores/auth'
+import { portaFuoco } from '@/utils/fuoco'
+import { erroreConfermaPassword, erroreNuovaPassword } from '@/utils/validators'
 
 const route = useRoute()
 const router = useRouter()
@@ -19,19 +21,11 @@ const token = typeof route.query.token === 'string' ? route.query.token : ''
 const nuovaPassword = ref('')
 const conferma = ref('')
 const inCorso = ref(false)
+const campoPassword = ref<{ $el: HTMLElement } | null>(null)
+onMounted(() => portaFuoco(campoPassword.value?.$el))
 const errori = ref<{ nuovaPassword?: string; conferma?: string }>({})
 
-function erroreNuovaPassword(valore: string): string | undefined {
-  if (!valore) return 'La nuova password è obbligatoria.'
-  if (valore.length < 8) return 'La password deve avere almeno 8 caratteri.'
-  return undefined
-}
-
-function erroreConferma(valore: string): string | undefined {
-  if (!valore) return 'Ripeti la nuova password.'
-  if (valore !== nuovaPassword.value) return 'Le due password non coincidono.'
-  return undefined
-}
+const erroreConferma = (valore: string) => erroreConfermaPassword(valore, nuovaPassword.value)
 
 // Come negli altri form: l'errore resta finché il campo non è corretto, poi sparisce subito.
 function onNuovaPasswordInput(valore: string | number) {
@@ -87,7 +81,7 @@ async function onSubmit() {
       <div class="space-y-1.5">
         <Label for="nuova-password" class="text-[13px] font-medium text-(--fg3)">Nuova password</Label>
         <Input
-          id="nuova-password" :model-value="nuovaPassword" type="password" autocomplete="new-password"
+          id="nuova-password" ref="campoPassword" :model-value="nuovaPassword" type="password" autocomplete="new-password"
           :aria-invalid="!!errori.nuovaPassword" class="h-11 rounded-xl border-(--bd) bg-(--surf) dark:bg-(--surf) px-3.5 text-sm transition-all focus-visible:ring-2 focus-visible:ring-(--green)" @update:model-value="onNuovaPasswordInput"
         />
         <p v-if="errori.nuovaPassword" class="text-xs font-medium text-(--danger)">{{ errori.nuovaPassword }}</p>

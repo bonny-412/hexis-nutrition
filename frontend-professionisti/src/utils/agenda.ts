@@ -148,6 +148,26 @@ export function impaginaSovrapposizioni<T extends { inizioMin: number; fineMin: 
   })
 }
 
+/** Minuti di griglia occupati dalla riga del nome (16 px su 64 px l'ora). */
+const MINUTI_NOME = 15
+
+/**
+ * Gruppi di sovrapposti in cui, con lo sfalsamento, un impegno coprirebbe il nome di un altro.
+ * Un nome coperto conta solo se `daLeggere`: quello di un annullato può restare sotto.
+ */
+export function gruppiConNomiCoperti<T extends { inizioMin: number; fineMin: number }>(
+  eventi: T[],
+  daLeggere: (evento: T) => boolean,
+): T[][] {
+  return raggruppaSovrapposti(eventi).filter((gruppo) => {
+    const corsie = impaginaSovrapposizioni(gruppo)
+    return corsie.some((sotto) =>
+      daLeggere(sotto)
+      && corsie.some((sopra) => sopra.corsia > sotto.corsia && sopra.inizioMin < sotto.inizioMin + MINUTI_NOME && sopra.fineMin > sotto.inizioMin),
+    )
+  })
+}
+
 /** Rientro di ogni corsia successiva, in % della colonna, e larghezza minima di un evento. */
 const RIENTRO_CORSIA_PCT = 22
 const LARGHEZZA_MIN_PCT = 56

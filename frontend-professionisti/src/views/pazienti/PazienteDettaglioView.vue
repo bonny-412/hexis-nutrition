@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useErroreConnessione } from '@/composables/useErroreConnessione'
-import { ref, computed, onMounted } from 'vue'
+import { portaFuoco } from '@/utils/fuoco'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -79,6 +80,11 @@ const ultimaVisita = computed(() => (visite.value.length > 0 ? visite.value[visi
 
 const segnalaErroreConnessione = useErroreConnessione()
 
+const titolo = ref<HTMLElement | null>(null)
+
+/** `ritorno=scheda`: salvato o annullato l'appuntamento, l'agenda riporta qui. */
+const linkNuovoAppuntamento = computed(() => `/agenda?nuovo=visita&pazienteId=${paziente.value?.id}&ritorno=scheda`)
+
 async function carica() {
   caricamento.value = true
   try {
@@ -130,6 +136,8 @@ async function onDeArchivia() {
     await deArchivia(paziente.value.id)
     paziente.value.archiviato = false
     toast.success('Paziente ripristinato.')
+    // Il pulsante «Ripristina paziente» non c'è più.
+    void nextTick(() => portaFuoco(titolo.value))
   } catch {
     toast.error('Non è stato possibile completare l\'operazione.')
   } finally {
@@ -139,7 +147,12 @@ async function onDeArchivia() {
 }
 
 onMounted(() => {
-  carica()
+  void carica().then(async () => {
+    // Tornando dall'agenda il pulsante di partenza è stato ricreato: si riparte dal nome del paziente.
+    if (!String(window.history.state?.forward ?? '').startsWith('/agenda')) return
+    await nextTick()
+    portaFuoco(titolo.value)
+  })
   caricaAndamento()
 })
 
@@ -205,14 +218,15 @@ const dettagliTestata = computed(() => {
           >
             {{ inizialiPaziente(paziente.nome, paziente.cognome) }}
           </span>
-          <div>
-            <div class="flex flex-wrap items-center gap-2.5">
-              <h1 class="font-heading text-xl text-(--on-hero) sm:text-2xl">{{ paziente.nome }} {{ paziente.cognome }}</h1>
+          <div class="min-w-0">
+            <!-- Senza flex-wrap: con un nome lungo la matita resta accanto, invece di andare a capo da sola. -->
+            <div class="flex items-center gap-2.5">
+              <h1 ref="titolo" class="min-w-0 wrap-break-word font-heading text-xl text-(--on-hero) sm:text-2xl">{{ paziente.nome }} {{ paziente.cognome }}</h1>
               <Button
                 v-if="!paziente.archiviato"
                 variant="ghost"
                 size="icon"
-                class="text-(--on-hero) hover:bg-white/15 hover:text-(--on-hero)"
+                class="shrink-0 text-(--on-hero) hover:bg-white/15 hover:text-(--on-hero)"
                 title="Modifica dati anagrafici"
                 aria-label="Modifica dati anagrafici"
                 @click="mostraModificaAnagrafica = true"
@@ -247,7 +261,7 @@ const dettagliTestata = computed(() => {
               </router-link>
               <router-link
                 v-else
-                :to="`/agenda?nuovo=visita&pazienteId=${paziente.id}`"
+                :to="linkNuovoAppuntamento"
                 data-test="pillola-nessuna-visita"
                 class="group inline-flex items-center gap-1.5 rounded-full bg-(--warn-bg) px-2.5 py-1 text-xs font-bold text-(--warn-fg) transition-[filter] hover:brightness-95"
                 title="Nuovo appuntamento"
@@ -279,7 +293,7 @@ const dettagliTestata = computed(() => {
               </router-link>
               <router-link
                 v-else
-                :to="`/agenda?nuovo=visita&pazienteId=${paziente.id}`"
+                :to="linkNuovoAppuntamento"
                 data-test="pillola-nessuna-visita"
                 title="Nuovo appuntamento"
                 class="inline-flex items-center gap-1.5 rounded-full bg-(--warn-bg) px-2.5 py-1 text-xs font-bold text-(--warn-fg)"
@@ -301,7 +315,7 @@ const dettagliTestata = computed(() => {
             </router-link>
           </Button>
           <Button as-child variant="hero" class="hidden sm:inline-flex">
-            <router-link :to="`/agenda?nuovo=visita&pazienteId=${paziente.id}`">
+            <router-link :to="linkNuovoAppuntamento">
               <CalendarPlus :size="16" />
               <span>Nuovo appuntamento</span>
             </router-link>
@@ -323,7 +337,7 @@ const dettagliTestata = computed(() => {
                 <router-link :to="`/piani-alimentari/nuovo?pazienteId=${paziente.id}`"><Utensils :size="16" /> Nuovo piano</router-link>
               </DropdownMenuItem>
               <DropdownMenuItem as-child class="cursor-pointer gap-2 px-2.5 py-1.5">
-                <router-link :to="`/agenda?nuovo=visita&pazienteId=${paziente.id}`"><CalendarPlus :size="16" /> Nuovo appuntamento</router-link>
+                <router-link :to="linkNuovoAppuntamento"><CalendarPlus :size="16" /> Nuovo appuntamento</router-link>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

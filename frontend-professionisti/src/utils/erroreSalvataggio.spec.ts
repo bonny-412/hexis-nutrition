@@ -38,4 +38,9 @@ describe('messaggioErroreSalvataggio', () => {
     expect(messaggioErroreSalvataggio(new ApiError(409, 'PIANO_GIA_ATTIVO'), DATI)).toBe(DATI)
     expect(messaggioErroreSalvataggio(new Error('altro'), DATI)).toBe(DATI)
   })
+
+  it('per un paziente archiviato nel frattempo riporta il messaggio del server', () => {
+    const messaggio = 'Il paziente è archiviato: ripristinalo dalla sua scheda e riprova.'
+    expect(messaggioErroreSalvataggio(new ApiError(400, JSON.stringify({ message: messaggio })), DATI)).toBe(messaggio)
+  })
 })

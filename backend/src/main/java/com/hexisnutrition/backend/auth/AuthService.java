@@ -340,6 +340,12 @@ public class AuthService {
 
     @Transactional
     public void resetPassword(String token, String nuovaPassword) {
+        // Prima il lock sul professionista, poi il token: stesso ordine del cambio password, così i due non vanno in
+        // deadlock e il reset non riscrive la riga partendo da dati vecchi.
+        tokenAzioneRepository.findByTokenHash(TokenAzione.hash(token))
+                .map(TokenAzione::getProfessionistaId)
+                .ifPresent(professionistaRepository::perVerifica);
+
         // Consumo atomico: due richieste con lo stesso token non possono riuscire entrambe (spec §13).
         var proprietario = tokenAzioneRepository.consumaReset(TokenAzione.hash(token))
                 .orElseThrow(TokenNonValidoException::new);

@@ -121,4 +121,17 @@ describe('PercorsoCurva', () => {
     expect(w.find('[data-test="percorso-piani"]').exists()).toBe(false)
     expect(w.text()).not.toContain('Sotto la curva')
   })
+
+  it('quando i valori o le date non ci stanno tutti, il massimo passa davanti a una visita più recente', () => {
+    // A 140 px i due punti in mezzo distano 28 px: c'è posto per uno solo.
+    larghezza.value = 140
+    const w = monta({ oggi: '2026-12-10' }, [
+      { data: '2026-09-01', valore: 72 }, { data: '2026-10-11', valore: 75 },
+      { data: '2026-10-31', valore: 73 }, { data: '2026-12-10', valore: 74 },
+    ])
+    expect(valori(w)).toEqual(['72,00', '75,00', '74,00'])
+    expect(w.text()).toContain('11 ott')
+    // La data resta nel testo per i lettori di schermo, ma non sotto la curva.
+    expect(w.findAll('[aria-hidden] span, span[aria-hidden]').map((s) => s.text())).not.toContain('31 ott')
+  })
 })

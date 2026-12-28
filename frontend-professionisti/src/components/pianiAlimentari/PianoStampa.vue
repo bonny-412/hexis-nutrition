@@ -435,7 +435,10 @@ function valoreMacro(testo: string, unita: string) {
   font-weight: 700;
 }
 
+/* Mai da solo su un foglio in più: se non ci sta, passa al foglio dopo insieme all'ultimo pasto. */
 .sp-piede {
+  break-before: avoid;
+  break-inside: avoid;
   margin-top: 20pt;
   padding-top: 6pt;
   border-top: 0.75pt solid var(--sp-filetto);

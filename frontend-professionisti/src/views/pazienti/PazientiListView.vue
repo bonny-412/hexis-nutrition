@@ -24,7 +24,7 @@ import { Switch } from '@/components/ui/switch'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, FilterX, SearchX, UserPlus, Users } from '@lucide/vue'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, FilterX, SearchX, UserPlus, Users, X } from '@lucide/vue'
 import StatoVuoto from '@/components/StatoVuoto.vue'
 import ErroreLista from '@/components/liste/ErroreLista.vue'
 import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
@@ -108,6 +108,7 @@ function pianoInScadenza(paziente: Paziente): boolean {
 }
 
 const ricercaInput = ref('')
+const campoRicerca = ref<{ $el: HTMLElement } | null>(null)
 const ricercaEffettiva = ref('')
 const statoAccount = ref<'TUTTI' | Paziente['statoAccount']>('TUTTI')
 const obiettivo = ref<'TUTTI' | NonNullable<Paziente['obiettivoUltimaVisita']>>('TUTTI')
@@ -271,6 +272,15 @@ function iconaOrdinamento(campo: CampoOrdinamento) {
   return direzione.value === 'asc' ? ArrowUp : ArrowDown
 }
 
+/** Solo testo cercato, nessun filtro: lo stato vuoto parla della ricerca e non di filtri. */
+const soloRicerca = computed(() => ricercaEffettiva.value.trim() !== '' && statoAccount.value === 'TUTTI' && filtriAvanzatiAttivi.value === 0)
+
+/** Dallo stato vuoto: il pulsante premuto sparisce, quindi il cursore torna nella ricerca. */
+function ripartiDallaRicerca() {
+  pulisciFiltri()
+  campoRicerca.value?.$el?.focus()
+}
+
 function pulisciFiltri() {
   clearTimeout(debounceHandle)
   ricercaInput.value = ''
@@ -356,6 +366,7 @@ const conteggioTesto = computed(() => {
     <section class="mb-3.5">
       <div class="flex flex-wrap items-center gap-2.5">
         <Input
+          ref="campoRicerca"
           v-model="ricercaInput"
           type="search"
           aria-label="Cerca per nome, email o codice fiscale"
@@ -624,8 +635,11 @@ const conteggioTesto = computed(() => {
       <StatoVuoto v-else-if="!filtriAttivi" :icona="Users" titolo="Nessun paziente presente" :testo="AREA_PAZIENTE_ATTIVA ? 'Inizia aggiungendo il primo paziente per consultare la sua scheda o invitarlo.' : 'Inizia aggiungendo il primo paziente per consultare la sua scheda.'" livello="h2">
         <Button as-child class="active:not-aria-[haspopup]:translate-y-0.5"><router-link to="/pazienti/nuovo"><UserPlus /> Nuovo paziente</router-link></Button>
       </StatoVuoto>
-      <StatoVuoto v-else :icona="SearchX" titolo="Nessun risultato trovato" testo="Prova a modificare o resettare i filtri applicati." livello="h2">
-        <Button type="button" variant="neutral" @click="pulisciFiltri"><FilterX /> Pulisci filtri</Button>
+      <StatoVuoto v-else-if="soloRicerca" :icona="SearchX" class="wrap-anywhere" :titolo="`Nessun paziente per «${ricercaEffettiva.trim()}»`" testo="Controlla come è scritto o prova con meno lettere." livello="h2">
+        <Button type="button" variant="neutral" @click="ripartiDallaRicerca"><X /> Cancella ricerca</Button>
+      </StatoVuoto>
+      <StatoVuoto v-else :icona="SearchX" titolo="Nessun risultato trovato" testo="Prova a modificare o a togliere i filtri." livello="h2">
+        <Button type="button" variant="neutral" @click="ripartiDallaRicerca"><FilterX /> Pulisci filtri</Button>
       </StatoVuoto>
 
       <div

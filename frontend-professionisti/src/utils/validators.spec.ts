@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  bloccaTastoNonIntero, erroreDataFinePiano, erroreDataInizioPiano, erroreGrammiPorzione, erroreKcal, erroreObiettivoKcal,
+  bloccaTastoNonIntero, erroreConfermaPassword, erroreNuovaPassword, erroreDataFinePiano, erroreDataInizioPiano, erroreGrammiPorzione, erroreKcal, erroreObiettivoKcal,
   filtraKcal, kcalPerCampo,
 } from './validators'
 
@@ -62,5 +62,21 @@ describe('kcal intere', () => {
     }
     expect([premi(','), premi('.'), premi('a')]).toEqual([true, true, true])
     expect([premi('5'), premi('Backspace'), premi('v', { ctrlKey: true })]).toEqual([false, false, false])
+  })
+})
+
+describe('nuova password', () => {
+  it('va da 8 a 72 caratteri e non può essere di soli spazi', () => {
+    expect(erroreNuovaPassword('')).toBe('La nuova password è obbligatoria.')
+    expect(erroreNuovaPassword(' '.repeat(10))).toBe('La nuova password è obbligatoria.')
+    expect(erroreNuovaPassword('a'.repeat(7))).toBe('La password deve avere almeno 8 caratteri.')
+    expect(erroreNuovaPassword('a'.repeat(73))).toBe('La password può avere al massimo 72 caratteri.')
+    expect([erroreNuovaPassword('a'.repeat(8)), erroreNuovaPassword('a'.repeat(72))]).toEqual([undefined, undefined])
+  })
+
+  it('la conferma è obbligatoria e deve essere uguale', () => {
+    expect(erroreConfermaPassword('', 'nuova1234')).toBe('Ripeti la nuova password.')
+    expect(erroreConfermaPassword('nuova123', 'nuova1234')).toBe('Le due password non coincidono.')
+    expect(erroreConfermaPassword('nuova1234', 'nuova1234')).toBeUndefined()
   })
 })

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { useRouter } from 'vue-router'
 import { KeyRound, Loader2, MonitorOff, RefreshCw, ShieldCheck, ShieldOff, Smartphone, TriangleAlert } from '@lucide/vue'
 import { disattiva, dimenticaDispositivi, rigeneraCodiciRecupero } from '@/api/dueFattori'
 import { useAuthStore } from '@/stores/auth'
 import { messaggioErroreDueFattori } from '@/utils/erroriDueFattori'
+import { portaFuoco } from '@/utils/fuoco'
 import { useConfermaUscita } from '@/composables/useConfermaUscita'
 import AttivazioneDueFattori from '@/components/impostazioni/AttivazioneDueFattori.vue'
 import CodiciRecuperoSalvataggio from '@/components/impostazioni/CodiciRecuperoSalvataggio.vue'
@@ -44,7 +45,24 @@ const testoRimasti = computed(() => {
   return rimasti.value === 1 ? 'Ti resta 1 codice di recupero.' : `Ti restano ${rimasti.value} codici di recupero.`
 })
 
+const titolo = ref<HTMLElement | null>(null)
+const pulsanteAttiva = ref<{ $el: HTMLElement } | null>(null)
 const attivando = ref(false)
+
+/** I passaggi dell'attivazione spariscono: il fuoco va al titolo o, se si è annullato, al pulsante di partenza. */
+async function chiudiAttivazione(attivata: boolean) {
+  attivando.value = false
+  await nextTick()
+  portaFuoco(attivata ? titolo.value : pulsanteAttiva.value?.$el)
+}
+
+/** Dopo la disattivazione il pulsante che ha aperto la finestra non c'è più. */
+function fuocoDopoDisattiva(evento: Event) {
+  if (attivo.value) return
+  evento.preventDefault()
+  portaFuoco(titolo.value)
+}
+
 // Solo nello stato iniziale il pulsante sta a destra del testo (da 640 px).
 const azioneADestra = computed(() => !attivando.value && !attivo.value)
 // Finché i codici di recupero appena generati non sono salvati, lasciare la pagina chiede conferma.
@@ -194,7 +212,7 @@ async function disattivaDueFattori() {
         </span>
         <div class="min-w-0">
           <CardTitle class="font-heading font-semibold text-xl text-(--fg)">
-            <h2>Accesso a due fattori</h2>
+            <h2 ref="titolo">Accesso a due fattori</h2>
           </CardTitle>
           <CardDescription class="mt-1 max-w-xl text-(--fg3)">
             Oltre alla password, all'accesso serve un codice generato da un'app di autenticazione sul tuo telefono.
@@ -208,13 +226,13 @@ async function disattivaDueFattori() {
       <AttivazioneDueFattori
         v-if="attivando"
         :obbligatoria="obbligatorio"
-        @attivato="attivando = false"
-        @annulla="attivando = false"
+        @attivato="chiudiAttivazione(true)"
+        @annulla="chiudiAttivazione(false)"
         @codici-da-salvare="codiciDaSalvare = $event"
       />
 
       <div v-else-if="!attivo" class="flex flex-col items-start gap-2 sm:items-end">
-        <Button type="button" data-test="due-fattori-attiva" @click="attivando = true"><ShieldCheck /> Attiva</Button>
+        <Button ref="pulsanteAttiva" type="button" data-test="due-fattori-attiva" @click="attivando = true"><ShieldCheck /> Attiva</Button>
         <p v-if="obbligatorio" class="text-xs text-(--fg3)">Il tuo account richiede l'accesso a due fattori.</p>
       </div>
 
@@ -272,7 +290,8 @@ async function disattivaDueFattori() {
             <p v-if="erroreCampo.codice || errore" data-test="due-fattori-errore" role="alert" class="text-xs font-medium text-(--danger)">{{ erroreCampo.codice ?? errore }}</p>
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel type="button" variant="neutral" :disabled="inCorso">Indietro</AlertDialogCancel>
+            <!-- Button e non AlertDialogCancel, che prenderebbe il fuoco all'apertura: qui si parte dal primo campo. -->
+            <Button type="button" variant="neutral" :disabled="inCorso" @click="chiudi">Indietro</Button>
             <Button type="submit" :disabled="inCorso" data-test="rig-conferma">
               <Loader2 v-if="inCorso" class="animate-spin motion-reduce:animate-none" /><RefreshCw v-else /> Rigenera
             </Button>
@@ -299,7 +318,7 @@ async function disattivaDueFattori() {
     </AlertDialog>
 
     <AlertDialog :open="dialogo === 'disattiva'" @update:open="aggiorna">
-      <AlertDialogContent data-test="due-fattori-dialogo-disattiva">
+      <AlertDialogContent data-test="due-fattori-dialogo-disattiva" @close-auto-focus="fuocoDopoDisattiva">
         <form class="space-y-4" novalidate @submit.prevent="disattivaDueFattori">
           <AlertDialogHeader>
             <AlertDialogTitle>{{ obbligatorio ? 'Riconfigurare l\'accesso a due fattori?' : 'Disattivare l\'accesso a due fattori?' }}</AlertDialogTitle>
@@ -333,7 +352,8 @@ async function disattivaDueFattori() {
           </div>
           <p v-if="errore" data-test="due-fattori-errore" role="alert" class="text-xs font-medium text-(--danger)">{{ errore }}</p>
           <AlertDialogFooter>
-            <AlertDialogCancel type="button" variant="neutral" :disabled="inCorso">Indietro</AlertDialogCancel>
+            <!-- Button e non AlertDialogCancel, che prenderebbe il fuoco all'apertura: qui si parte dal primo campo. -->
+            <Button type="button" variant="neutral" :disabled="inCorso" @click="chiudi">Indietro</Button>
             <Button type="submit" :variant="obbligatorio ? 'default' : 'destructive'" :disabled="inCorso" data-test="dis-conferma">
               <Loader2 v-if="inCorso" class="animate-spin motion-reduce:animate-none" /><KeyRound v-else /> {{ obbligatorio ? 'Riconfigura' : 'Disattiva' }}
             </Button>

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import AttivazioneDueFattori from './AttivazioneDueFattori.vue'
 import DueFattoriSezione from './DueFattoriSezione.vue'
 import { useAuthStore } from '@/stores/auth'
 import { ApiError } from '@/api/client'
@@ -292,6 +293,52 @@ describe('DueFattoriSezione', () => {
       await invia('due-fattori-dialogo-disattiva')
       expect(errore()).toBe(atteso)
       expect(dentro('due-fattori-dialogo-disattiva')).not.toBeNull()
+    })
+  })
+
+  describe('fuoco', () => {
+    const conFuoco = () => document.activeElement?.getAttribute('data-test') ?? document.activeElement?.textContent
+
+    it('annullata l\'attivazione torna al pulsante di partenza', async () => {
+      const { wrapper } = await monta({ ...base, dueFattoriAttivo: false })
+      await wrapper.get('[data-test="due-fattori-attiva"]').trigger('click')
+      await flushPromises()
+      expect(conFuoco()).toBe('att-password')
+      el('att-annulla').click()
+      await flushPromises()
+      expect(conFuoco()).toBe('due-fattori-attiva')
+    })
+
+    it('completata l\'attivazione va al titolo della sezione', async () => {
+      const { wrapper } = await monta({ ...base, dueFattoriAttivo: false })
+      await wrapper.get('[data-test="due-fattori-attiva"]').trigger('click')
+      wrapper.getComponent(AttivazioneDueFattori).vm.$emit('attivato')
+      await flushPromises()
+      expect(conFuoco()).toBe('Accesso a due fattori')
+    })
+
+    it('la disattivazione parte dalla password e finisce sul titolo, perché il suo pulsante non c\'è più', async () => {
+      const { wrapper } = await monta(base)
+      vi.mocked(api.disattiva).mockResolvedValue(undefined)
+      vi.mocked(authApi.me).mockResolvedValue({ id: '1', nome: 'A', cognome: 'B', email: 'a@b.it', ruolo: 'PROFESSIONISTA', ...base, dueFattoriAttivo: false })
+      const pulsante = wrapper.get<HTMLElement>('[data-test="due-fattori-disattiva"]').element
+      pulsante.focus()
+      pulsante.click()
+      await vi.waitFor(() => expect(conFuoco()).toBe('dis-password'))
+      await scrivi('dis-password', 'segreta')
+      await scrivi('dis-codice', '123456')
+      await invia('due-fattori-dialogo-disattiva')
+      await vi.waitFor(() => expect(conFuoco()).toBe('Accesso a due fattori'))
+    })
+
+    it('«Indietro» chiude la finestra senza chiamare il server', async () => {
+      const { wrapper } = await monta(base)
+      await wrapper.get('[data-test="due-fattori-disattiva"]').trigger('click')
+      await flushPromises()
+      Array.from(dentro('due-fattori-dialogo-disattiva')!.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Indietro')!.click()
+      await flushPromises()
+      expect(dentro('due-fattori-dialogo-disattiva')).toBeNull()
+      expect(api.disattiva).not.toHaveBeenCalled()
     })
   })
 

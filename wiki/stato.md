@@ -3,7 +3,7 @@ title: Stato del progetto
 tags: [stato]
 stato: stabile
 creato: 2026-08-08
-aggiornato: 2026-12-26
+aggiornato: 2026-12-28
 fonti: [sorgenti/2026-11-27-collaudo-bug.md, docs/superpowers/specs/2026-11-27-blocco-su-piu-giorni-design.md, sorgenti/2026-11-27-webapp-mac-e-privacy.md, sorgenti/2026-11-27-da-fare-dominio-docker-admin.md, sorgenti/2026-11-27-da-fare-gdpr-log-email.md, sorgenti/2026-11-26-richieste-di-edoardo.md, sorgenti/2026-11-26-accordo-con-edoardo.md, sorgenti/2026-11-19-alimenti-bda-json/, sorgenti/2026-08-08-scope-e-stack-iniziali.md, sorgenti/2026-08-08-brainstorming-fondamenta-e-scope-funzionale.md, sorgenti/2026-08-09-migrazione-a-repo-unico.md, sorgenti/2026-08-09-test-su-postgres-locale.md, sorgenti/2026-08-09-docker-solo-in-produzione.md, sorgenti/2026-08-30-hash-pulizia-invalidazione-token.md, ../docs/superpowers/specs/2026-08-31-nuovo-paziente-con-visita-design.md, ../docs/superpowers/specs/2026-09-01-plicometria-circonferenze-design.md, ../docs/superpowers/plans/2026-09-01-plicometria-circonferenze.md, log.md#2026-08-31-handoff--bug-fix-controlli-pazientenuovoview--ux-maiuscola-errori-live, log.md#2026-09-01-handoff--pagina-nuovo-paziente-eta-componente-visita-e-data-nascita-obbligatoria, log.md#2026-09-01-handoff--modulo-plicometria-e-redesign-circonferenze, log.md#2026-09-02-handoff--rifiniture-plicometria-fix-typescript-sulle-select-riorganizzazione-views, ../docs/superpowers/specs/2026-09-02-lista-pazienti-paginata-design.md, ../docs/superpowers/plans/2026-09-02-lista-pazienti-paginata.md, log.md#2026-09-02-handoff--lista-pazienti-paginata-redesign-ui-ricercafiltri-lato-server-archiviazione-paziente, log.md#2026-09-02-handoff--toast-di-notifica-globale-bug-fix-invito-rifiniture-lista-pazienti, ../docs/superpowers/specs/2026-09-02-dettaglio-paziente-andamento-design.md, ../docs/superpowers/plans/2026-09-02-dettaglio-paziente-andamento.md, log.md#2026-09-02-handoff--sezione-andamento-e-redesign-completo-della-pagina-di-dettaglio-paziente, log.md#2026-09-04-handoff--rifiniture-dettagliolista-paziente-elimina-visita-filtri-lato-server-ridisegnati, ../docs/superpowers/specs/2026-09-08-command-palette-design.md, ../docs/superpowers/plans/2026-09-08-command-palette.md, log.md#2026-09-08-handoff--categorie-bmi-oms-command-palette-globale-%E2%8C%98k-gestione-ui-pazienti-archiviati, ../docs/superpowers/specs/2026-09-12-piano-alimentare-design.md, ../docs/superpowers/plans/2026-09-12-piano-alimentare.md]
 ---
 
@@ -834,6 +834,33 @@ Sessione senza codice. Andrea riporta la conversazione del 26 novembre con Edoar
 **Non verificato in browser**: colori con obiettivi direzionali su dati reali (tutti i pazienti con più visite hanno "Mantenimento"; Dimagrimento e Aumento peso provati simulando la risposta solo nel browser, nessun dato cambiato); piano in sola lettura senza barra azioni (solo per codice, `v-if`).
 
 ## Prossimo passo consigliato
+
+**Aggiornato il 28 dicembre 2026, ultima parte — scritti i test per le tre novità e le nove rifiniture** (sì di Andrea; sostituisce «Verifiche» della voce sotto).
+
+- **Test nuovi**: backend 16 (`CambiaPasswordTest`, `PianoPazienteArchiviatoTest`), frontend 78 (nuovi `CambiaPasswordSezione`, `BloccoImpegni`, `fuoco` e `movimentoRidotto`; gli altri aggiunti ai file esistenti).
+- **Controprova**: 57 guasti messi apposta nel codice, in una copia, tutti scoperti. Uno all'inizio no (ruolo su `/auth/cambia-password`): il test è stato reso più severo.
+- **Corretto**: nel popup «N visite» ogni freccia della tastiera partiva due volte, senza effetti visibili (`AppuntamentoDettaglioDialog.vue`).
+- **Verifiche**: frontend 827/827, backend 589/589, vue-tsc pulito. «Stampato il…» che segue l'ultimo pasto non ha un test: è solo stile di stampa, provato a mano sul PDF.
+- **Git**: tutto in staging, da committare. **Riavviare il backend.**
+
+**Aggiornato il 28 dicembre 2026, più tardi — fatte anche le nove rifiniture del secondo giro** (sostituisce «Da confermare» e «Verifiche» della voce sotto).
+
+- **Aspetto e testi**: la matita resta accanto a un nome lunghissimo; la curva scrive prima ultimo, primo, massimo e minimo; «Stampato il…» passa al foglio dopo solo insieme all'ultimo pasto; puntino e scheletri fermi con movimento ridotto; «Nessun impegno questa settimana» se non ce n'è stato nessuno; una ricerca a vuoto dice «Nessun paziente per «zzzz»» con «Cancella ricerca».
+- **Tastiera**: il fuoco non si perde più dopo ripristino del paziente, attivazione del piano e passaggi del 2FA (`utils/fuoco.ts`); password dimenticata e nuova password partono dal campo.
+- **Piano di un paziente archiviato in sola lettura**, anche per il server (`400`): vedi [0006](decisioni/0006-piano-attivo-modificabile.md) e [contratti API](api-contracts.md).
+- **«Nuovo appuntamento» dalla scheda** (`&ritorno=scheda`): salvato o annullato, si torna alla scheda. Dagli altri punti si resta in Agenda, come prima.
+- **Verifiche**: frontend 749/749, backend 573/573, vue-tsc pulito; Chrome con backend vero su `hexis_test`, da 320 a 1440 px, con tastiera, movimento ridotto, PDF e tema scuro.
+- **Git**: tutto in staging, da committare. **Riavviare il backend.**
+
+**Aggiornato il 28 dicembre 2026 — le tre novità approvate sono fatte** (sostituisce «Novità decise da Andrea» e «Git» della voce sotto).
+
+- **Dashboard senza pazienti**: chi non ha ancora pazienti trova il riquadro «Inizia dal primo paziente» con «Nuovo paziente», sotto la settimana (sul telefono subito sotto la fascia); «Apri l'agenda» non è più in lime e spariscono contatori, «Da fare» e «Pazienti da richiamare», e «Prossimi impegni» compare solo se in settimana c'è qualcosa. Con tutti i pazienti archiviati resta la Dashboard normale. Bozzetto approvato da Andrea (versione A). Regola in [0011](decisioni/0011-gerarchia-dei-riquadri.md). `DashboardView.vue` e il nuovo `PrimoPazienteCard.vue`.
+- **«Cambia password» in Impostazioni**: password attuale sempre richiesta, altri dispositivi scollegati, quello in uso resta collegato, codice a chi ha il 2FA. Nuovo `POST /auth/cambia-password`, nessuna migrazione. Dettagli in [accesso a due fattori](moduli/accesso-due-fattori.md). Corretto anche il reset: con più di 72 caratteri diceva «link non più valido».
+- **Agenda, settimana: blocco «3 visite»**: riquadro con numero e nomi quando le sovrapposizioni li coprirebbero; il clic apre il popup che scorre gli impegni. Il popup del singolo è quello di prima. Regole in [0015](decisioni/0015-ridisegno-agenda.md).
+- **Da confermare con Andrea**: le nove rifiniture del [secondo giro](../docs/ui-review-2026-12-26-secondo-giro.md); non iniziarle senza un sì.
+- **Verifiche**: frontend 749/749, backend 573/573, vue-tsc pulito. Chrome da 320 a 1440 px e tema scuro per Dashboard e password (con due sessioni, 2FA e codice di recupero, su `hexis_test`); per l'agenda 1440, 1024 e 375 px con risposte finte. Non provati: gestori di password veri e popup dell'agenda in tema scuro.
+- **Git**: committato fino a `f415bfd`; tutto il resto è in staging, da committare. **Riavviare il backend** (nuovo endpoint; V45 se non è già applicata).
+- **Attenzione**: il 28 dicembre il disco USB `E:` si è scollegato durante il lavoro. Repo e file controllati dopo: integri.
 
 **Aggiornato il 26 dicembre 2026, a fine giornata — handoff: secondo giro con gli agenti chiuso, difetti e proposte** (sostituisce «Da dove ripartire» e «Git» della voce sotto).
 

@@ -168,4 +168,20 @@ describe('apiRequest', () => {
       expect(errore.codice).toBeUndefined()
     })
   })
+
+  // Cambio password: una richiesta partita prima riceve 401 col token vecchio, ma la sessione nuova è valida.
+  it('un 401 del token vecchio non fa scadere la sessione se nel frattempo il token è cambiato', async () => {
+    let token = 'vecchio'
+    const onUnauthorized = vi.fn()
+    configureApiClient({ getToken: () => token, onUnauthorized })
+    let rispondi!: (r: Response) => void
+    vi.mocked(fetch).mockReturnValue(new Promise((r) => { rispondi = r }))
+
+    const richiesta = apiRequest('/pazienti').catch((e: unknown) => e as ApiError)
+    token = 'nuovo'
+    rispondi(new Response(null, { status: 401 }))
+
+    expect(await richiesta).toMatchObject({ status: 401 })
+    expect(onUnauthorized).not.toHaveBeenCalled()
+  })
 })

@@ -57,6 +57,9 @@
   --ev-video-passato-fg: color-mix(in srgb, var(--ev-video-fg) 85%, var(--surf));
   --ev-promemoria-passato: color-mix(in srgb, var(--ev-promemoria) 50%, var(--surf));
   --ev-promemoria-passato-fg: color-mix(in srgb, var(--ev-promemoria-fg) 85%, var(--surf));
+  /* Più impegni in un solo riquadro (settimana): fondo tenue, i colori dei tipi stanno nei nomi. Vale per i due temi. */
+  --ev-gruppo: color-mix(in srgb, var(--ev-studio) 30%, var(--surf));
+  --ev-gruppo-bd: color-mix(in srgb, var(--ev-studio-fg) 40%, var(--surf));
   --fg: #183C3A;
   --fg2: #4A6663;
   --fg3: #506B68;

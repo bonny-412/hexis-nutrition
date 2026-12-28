@@ -36,13 +36,15 @@ import {
   type AppuntamentoRichiesta,
   type TipoAppuntamento,
 } from '@/api/agenda'
+import { useMomento } from '@/composables/useAdesso'
 import { useNotificheStore } from '@/stores/notifiche'
-import { nomePaziente, percorsoAvviaVisita, titolo } from '@/utils/agendaStile'
+import { nomePaziente, percorsoAvviaVisita, primoDaAprire, titolo } from '@/utils/agendaStile'
 import { giornoPerEsteso } from '@/utils/data'
 import { aggiungiGiorni, intervalloVisibile, oggiIso, type VistaAgenda } from '@/utils/agenda'
 import { filtraPerTipo, TIPI_VISIBILI, type TipoVisibile } from '@/utils/filtroAgenda'
 
 const router = useRouter()
+const momento = useMomento()
 const route = useRoute()
 
 // Da mobile la settimana mostra due giorni e mezzo da scorrere di lato: si parte dal giorno.
@@ -120,8 +122,19 @@ const dettaglioAperto = computed({
   get: () => dettaglioAppuntamento.value !== null,
   set: (v: boolean) => { if (!v) dettaglioId.value = null },
 })
+/** Impegni da scorrere nel popup, se è stato aperto da un blocco della settimana. */
+const gruppoIds = ref<string[]>([])
+const dettaglioGruppo = computed(() =>
+  gruppoIds.value.map((id) => appuntamenti.value.find((a) => a.id === id)).filter((a): a is Appuntamento => a !== undefined),
+)
+
+function apriGruppo(eventi: Appuntamento[]) {
+  gruppoIds.value = eventi.map((a) => a.id)
+  dettaglioId.value = primoDaAprire(eventi, momento.value)?.id ?? null
+}
 
 function apriDettaglio(a: Appuntamento) {
+  gruppoIds.value = []
   dettaglioId.value = a.id
 }
 
@@ -130,6 +143,8 @@ const dialogAperto = ref(false)
 const dialogTipo = ref<TipoAppuntamento>('VISITA_STUDIO')
 const dialogAppuntamento = ref<Appuntamento | null>(null)
 const dialogPazienteId = ref<string | null>(null)
+/** Paziente alla cui scheda tornare chiudendo il dialog: solo se è stato aperto da lì (`ritorno=scheda`). */
+const schedaDiRitorno = ref<string | null>(null)
 
 /** Data e ora proposte dalle viste (orario vuoto, stati vuoti); altrimenti il dialog usa il giorno di riferimento, senza ora. */
 const dataNuovo = ref<string | null>(null)
@@ -138,6 +153,7 @@ const oraNuovo = ref<string | null>(null)
 function apriCreazione(tipo: TipoAppuntamento, pazienteId: string | null = null) {
   dataNuovo.value = null
   oraNuovo.value = null
+  schedaDiRitorno.value = null
   dialogTipo.value = tipo
   dialogAppuntamento.value = null
   dialogPazienteId.value = pazienteId
@@ -154,8 +170,20 @@ function apriModifica(a: Appuntamento) {
   dialogTipo.value = a.tipo
   dialogAppuntamento.value = appuntamenti.value.find((x) => x.id === a.id) ?? a
   dialogPazienteId.value = null
+  schedaDiRitorno.value = null
   dialogAperto.value = true
 }
+
+watch(dialogAperto, (aperto) => {
+  const id = schedaDiRitorno.value
+  if (aperto || !id) return
+  schedaDiRitorno.value = null
+  const scheda = `/pazienti/${id}`
+  // Di norma si torna indietro, così l'agenda non resta in mezzo nella cronologia; con il link aperto in un'altra
+  // scheda del browser non c'è un «indietro».
+  if (window.history.state?.back === scheda) router.back()
+  else void router.replace(scheda)
+})
 
 const REGEX_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const TIPI_DA_QUERY: Record<string, TipoAppuntamento> = {
@@ -164,7 +192,7 @@ const TIPI_DA_QUERY: Record<string, TipoAppuntamento> = {
   blocco: 'BLOCCO',
 }
 
-// `?nuovo=visita|promemoria|blocco[&pazienteId=<uuid>]`: apre il dialog e poi rimuove la query.
+// `?nuovo=visita|promemoria|blocco[&pazienteId=<uuid>[&ritorno=scheda]]`: apre il dialog e poi rimuove la query.
 watch(
   () => route.query.nuovo,
   (nuovo) => {
@@ -172,7 +200,8 @@ watch(
     if (!tipo) return
     const id = typeof route.query.pazienteId === 'string' && REGEX_UUID.test(route.query.pazienteId) ? route.query.pazienteId : null
     apriCreazione(tipo, id)
-    router.replace({ query: { ...route.query, nuovo: undefined, pazienteId: undefined } })
+    if (route.query.ritorno === 'scheda') schedaDiRitorno.value = id
+    router.replace({ query: { ...route.query, nuovo: undefined, pazienteId: undefined, ritorno: undefined } })
   },
   { immediate: true },
 )
@@ -226,6 +255,8 @@ function apriEventoInAttesa() {
 watch(appuntamenti, apriEventoInAttesa)
 
 async function onSalvato() {
+  // Si sta per tornare alla scheda del paziente.
+  if (schedaDiRitorno.value) return
   await carica()
 }
 
@@ -405,6 +436,7 @@ function titoloEliminazione(a: Appuntamento | null): string {
         :appuntamenti="appuntamentiFiltrati"
         :filtro-attivo="filtroAttivo"
         @dettaglio="apriDettaglio"
+        @dettaglio-gruppo="apriGruppo"
         @nuovo="nuovoDallaVista"
         @apri-giorno="apriGiorno"
       />
@@ -417,7 +449,7 @@ function titoloEliminazione(a: Appuntamento | null): string {
       />
     </section>
 
-    <AppuntamentoDettaglioDialog v-model:aperto="dettaglioAperto" :appuntamento="dettaglioAppuntamento" @azione="onAzione" />
+    <AppuntamentoDettaglioDialog v-model:aperto="dettaglioAperto" :appuntamento="dettaglioAppuntamento" :gruppo="dettaglioGruppo" @vai="dettaglioId = $event" @azione="onAzione" />
 
     <AppuntamentoDialog
       v-model:aperto="dialogAperto"

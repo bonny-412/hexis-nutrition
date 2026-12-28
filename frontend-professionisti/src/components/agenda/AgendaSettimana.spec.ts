@@ -159,4 +159,41 @@ describe('AgendaSettimana', () => {
     expect(w.get('[data-test="settimana-ora-adesso"]').text()).toBe('10:30')
     expect(monta([], '2026-12-28').find('[data-test="settimana-ora-adesso"]').exists()).toBe(false)
   })
+
+  describe('impegni sovrapposti', () => {
+    const tre = ['a', 'b', 'c'].map((id) => impegno({ id }))
+
+    it('se si coprirebbero i nomi diventano un blocco solo, che apre il gruppo', async () => {
+      const w = monta(tre)
+      expect(w.findAll('[data-test^="agenda-evento-"]')).toHaveLength(0)
+      const blocco = w.get('[data-test="agenda-blocco-a"]')
+      expect(blocco.text()).toContain('3 visite')
+      await blocco.trigger('click')
+      expect(w.emitted('dettaglioGruppo')).toEqual([[tre]])
+      expect(w.emitted('dettaglio')).toBeUndefined()
+      expect(w.emitted('nuovo')).toBeUndefined()
+    })
+
+    it('il blocco va dal primo inizio all\'ultima fine', () => {
+      const w = monta([impegno({ id: 'a' }), impegno({ id: 'b', oraInizio: '09:10', durataMinuti: 80 })])
+      const stile = (w.get('[data-test="agenda-blocco-a"]').element as HTMLElement).style
+      // 09:00–10:30, a 64 px l'ora dalle 07:00.
+      expect([stile.top, stile.height]).toEqual(['128px', '96px'])
+    })
+
+    it('sfalsati di mezz\'ora i nomi si leggono: restano separati', () => {
+      const w = monta([impegno({ id: 'a' }), impegno({ id: 'b', oraInizio: '09:30' })])
+      expect(w.find('[data-test^="agenda-blocco-"]').exists()).toBe(false)
+      expect(w.findAll('[data-test^="agenda-evento-"]')).toHaveLength(2)
+    })
+
+    it('un\'indisponibilità non entra nel blocco', () => {
+      const w = monta([...tre, impegno({
+        id: 'dentista', tipo: 'BLOCCO', stato: null, durataMinuti: null, dataFine: '2026-12-22', oraFine: '12:00',
+        pazienteId: null, pazienteNome: null, pazienteCognome: null, testo: 'Dentista',
+      })])
+      expect(w.get('[data-test="agenda-blocco-a"]').text()).toContain('3 visite')
+      expect(w.find('[data-test="agenda-evento-dentista"]').exists()).toBe(true)
+    })
+  })
 })

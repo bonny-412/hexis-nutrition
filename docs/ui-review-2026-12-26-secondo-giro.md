@@ -1,6 +1,6 @@
 # Secondo giro con due agenti, 26 dicembre 2026
 
-Due agenti con la skill `frontend-design` hanno riprovato le correzioni del [primo giro](ui-review-2026-12-22-giro-agenti.md), usato i flussi mai provati e giudicato ogni pagina: è chiara? è accattivante e moderna? Claude ha riprodotto i difetti segnati «verificato». **Corretti tutti i difetti, D1-D12 (26 dicembre 2026); fatte anche tutte le proposte, P1-P8. Le rifiniture aspettano una conferma di Andrea.**
+Due agenti con la skill `frontend-design` hanno riprovato le correzioni del [primo giro](ui-review-2026-12-22-giro-agenti.md), usato i flussi mai provati e giudicato ogni pagina: è chiara? è accattivante e moderna? Claude ha riprodotto i difetti segnati «verificato». **Corretti tutti i difetti, D1-D12 (26 dicembre 2026); fatte anche tutte le proposte, P1-P8. Fatte anche le nove rifiniture (28 dicembre 2026).**
 
 Provato in Chrome su `hexis_test`, con un account pieno (77 pazienti, giornata affollata) e uno vuoto. Relazioni complete e foto in `.superpowers/giro-agenti-2026-12-26/` (`a-` chiarezza e flussi, `b-` aspetto e volumi), solo sul PC di Andrea. Percorsi relativi a `frontend-professionisti/src/`, salvo dove è scritto `backend`.
 
@@ -28,7 +28,7 @@ Provato in Chrome su `hexis_test`, con un account pieno (77 pazienti, giornata a
 | D11 | Fastidio, corretto | Nome di piano lungo tagliato anche a 1440 px, pure in sola lettura | `PianoAlimentareFormView.vue`, `Input` del nome | Verificato |
 | D12 | Fastidio, corretto | Senza pazienti, «Nuovo piano» e «Nuova visita» dicono solo «Nessun paziente trovato», senza «Nuovo paziente» | `components/pazienti/SelezionaPazienteCombobox.vue:237` | Verificato |
 
-**Rifiniture**: matita da sola a capo con un nome lunghissimo; valore di picco non scritto nella curva a 375; stampa degli Esempi con una seconda pagina quasi vuota; il puntino delle notifiche pulsa anche con movimento ridotto (`AppHeader.vue:59`); fuoco perso dopo ripristino del paziente, attivazione del piano e passaggi del 2FA; il piano di un paziente archiviato resta modificabile senza dirlo; «Nuovo appuntamento» dalla scheda lascia in Agenda; «Nessun altro impegno» quando non ce n'è nessuno; «resettare i filtri» quando si è solo cercato.
+**Rifiniture, tutte fatte** (28 dicembre 2026): matita da sola a capo con un nome lunghissimo; valore di picco non scritto nella curva a 375; stampa degli Esempi con una seconda pagina quasi vuota; il puntino delle notifiche pulsa anche con movimento ridotto (`AppHeader.vue:59`); fuoco perso dopo ripristino del paziente, attivazione del piano e passaggi del 2FA; il piano di un paziente archiviato resta modificabile senza dirlo; «Nuovo appuntamento» dalla scheda lascia in Agenda; «Nessun altro impegno» quando non ce n'è nessuno; «resettare i filtri» quando si è solo cercato.
 
 **D7, D9-D12, corretti**:
 - D7: piano, piano da duplicare e visita che non si caricano mostrano «Riprova» e il link per tornare indietro. Se non esistono, solo il link.
@@ -87,7 +87,7 @@ Tutte rifiutabili. Palette, caratteri, header e barra laterale non cambiano.
 7. **P7. Parole più chiare.** **Fatta il 26 dicembre 2026.** «kcal per 100 g» e «BDA» spiegato in Alimenti, «Prima» e «Dopo» nel Confronto, stesso ordine dei macro nell'editor, BIA «in arrivo» già nel titolo, «11 di oggi da concludere».
 8. **P8. Barra «Salvato / Chiudi» sul telefono.** **Fatta il 26 dicembre 2026.** Occupa circa 110 px: metterla su una riga sola. L'agente A proponeva di toglierla, ma «Chiudi» senza modifiche è una scelta di Andrea del 28 novembre 2026.
 
-**Novità, decise da Andrea il 26 dicembre 2026**: sì a «Cambia password», Dashboard vuota e blocco «3 visite»; no alla ricerca con singolare e plurale. Nessuna è iniziata. L'elenco proposto: ricerca alimenti che capisce singolare e plurale («mela» oggi propone Melagrane); «Cambia password» in Impostazioni; in Agenda settimana un blocco «3 visite» quando le sovrapposizioni tagliano i nomi; Dashboard vuota che propone «Nuovo paziente».
+**Novità, decise da Andrea il 26 dicembre 2026**: sì a «Cambia password», Dashboard vuota e blocco «3 visite»; no alla ricerca con singolare e plurale. Fatte tutte e tre il 28 dicembre 2026. L'elenco proposto: ricerca alimenti che capisce singolare e plurale («mela» oggi propone Melagrane); «Cambia password» in Impostazioni; in Agenda settimana un blocco «3 visite» quando le sovrapposizioni tagliano i nomi; Dashboard vuota che propone «Nuovo paziente».
 
 ## Ordine consigliato
 
@@ -95,7 +95,7 @@ Tutte rifiutabili. Palette, caratteri, header e barra laterale non cambiano.
 2. ~~Campo data (D2, D3, D8, chiude C5) e D6~~, fatto.
 3. ~~D4, D5, D7, D9-D12~~, fatti. Fatta anche P3.
 4. ~~P1 e P2, il telefono~~, fatti.
-5. ~~P4-P8~~, fatte. Restano tre novità approvate e le rifiniture.
+5. ~~P4-P8~~, fatte. Fatte anche le tre novità approvate e le nove rifiniture.
 
 ## Non provato
 

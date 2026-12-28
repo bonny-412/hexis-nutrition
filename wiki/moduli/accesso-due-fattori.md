@@ -3,8 +3,8 @@ title: Accesso a due fattori
 tags: [modulo, auth, due-fattori, totp, sicurezza]
 stato: stabile
 creato: 2026-12-14
-aggiornato: 2026-12-14
-fonti: [../../docs/superpowers/specs/2026-12-12-accesso-due-fattori-design.md, ../sorgenti/2026-11-28-accesso-due-fattori.md, ../decisioni/0014-accesso-due-fattori.md]
+aggiornato: 2026-12-28
+fonti: [../../docs/superpowers/specs/2026-12-28-cambia-password-design.md, ../../docs/superpowers/specs/2026-12-12-accesso-due-fattori-design.md, ../sorgenti/2026-11-28-accesso-due-fattori.md, ../decisioni/0014-accesso-due-fattori.md]
 ---
 
 # Modulo — Accesso a due fattori
@@ -70,6 +70,17 @@ Dieci codici monouso da 16 caratteri dell'alfabeto Base32 di Crockford (80 bit),
 ### Dispositivo ricordato
 
 Token casuale di 32 byte, nel `localStorage` (chiave `hexis-dispositivi`, mappa email → token), nel database solo l'impronta; scade **30 giorni dopo la creazione** (scadenza fissa, non si rinnova). Vale solo per il professionista che l'ha creato e si manda anche dalla finestra "Sessione scaduta". Si crea solo con un TOTP e `ricordaDispositivo=true`. Lo invalidano: "Dimentica tutti i dispositivi" (`DELETE /auth/due-fattori/dispositivi`), disattivazione, attivazione, reset della password, recupero manuale e rotazione della chiave. **Il logout no.** Non dipende dalla chiave di cifratura.
+
+### Cambio della password (Impostazioni → Password)
+
+Dal 2026-12-28, `POST /auth/cambia-password` (`CambiaPasswordService`), [specifica](../../docs/superpowers/specs/2026-12-28-cambia-password-design.md). Scelte di Andrea: password attuale sempre richiesta; gli altri dispositivi si scollegano e quello in uso resta collegato; con il secondo fattore attivo serve anche un codice (dell'app o di recupero).
+
+- Stessi contatori del login: gli errori si sommano e portano allo stesso blocco.
+- Incrementa `versione_sessione`, cancella dispositivi ricordati, sfide aperte e link di reset; la risposta porta il JWT nuovo.
+- Google Calendar non si sospende: succede solo con reset o revoca.
+- `resetPassword` blocca prima la riga del professionista, come il cambio: due operazioni insieme non riscrivono dati vecchi.
+- Nel frontend un `401` arrivato in ritardo con il token vecchio non scollega la sessione nuova.
+- Limiti: BCrypt usa i primi 72 byte, che con lettere accentate sono meno di 72 caratteri; i dispositivi scollegati restano iscritti alle notifiche push, che hanno un testo generico.
 
 ### Attivazione (Impostazioni → Accesso a due fattori)
 

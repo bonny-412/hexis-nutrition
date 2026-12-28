@@ -16,6 +16,7 @@ import DaFareCard, { type GruppoDaFare } from '@/components/dashboard/DaFareCard
 import ProteggiAccessoAvviso from '@/components/dashboard/ProteggiAccessoAvviso.vue'
 import GiornataTimeline from '@/components/dashboard/GiornataTimeline.vue'
 import ProssimiInFascia from '@/components/dashboard/ProssimiInFascia.vue'
+import PrimoPazienteCard from '@/components/dashboard/PrimoPazienteCard.vue'
 import SettimanaStrip from '@/components/dashboard/SettimanaStrip.vue'
 import PazientiDaRichiamareCard from '@/components/dashboard/PazientiDaRichiamareCard.vue'
 import { ETICHETTE_OBIETTIVO } from '@/utils/visita'
@@ -42,6 +43,8 @@ const auth = useAuthStore()
 const telefono = useMediaQuery('(max-width: 639.98px)')
 const adesso = useAdesso()
 const pazientiAttivi = ref<number | null>(null)
+/** Nessun paziente, nemmeno archiviato: un riquadro invita a creare il primo e quelli senza dati non si mostrano. */
+const senzaPazienti = ref(false)
 const erroreCaricamento = ref(false)
 const erroreAgenda = ref(false)
 const momento = useMomento()
@@ -136,6 +139,9 @@ const gruppiAgenda = computed(() => {
   return gruppi
 })
 
+/** Con la lista vuota: «altro» si dice solo se in settimana qualcosa c'è già stato. */
+const settimanaConImpegni = computed(() => !!agendaSettimana.value?.some((a) => eVisitaAttiva(a) || a.tipo === 'PROMEMORIA'))
+
 /** La prima visita di oggi ancora da fare: solo la sua «Avvia visita» è piena, le altre hanno il bordo. */
 const primaDaAvviare = computed(() => prossimeVisite.value?.find((v) => v.data === oggi.value && v.pazienteId)?.id)
 
@@ -202,6 +208,8 @@ const dataOggi = computed(() => formatoData.format(adesso.value).replace(/^./, (
 
 const riepilogo = computed(() => (agendaOggi.value ? riepilogoOggi(agendaOggi.value, adesso.value) : null))
 
+const mostraImpegni = computed(() => !senzaPazienti.value || erroreAgenda.value || !!gruppiAgenda.value?.length)
+
 /** Pagina della ricerca → gruppo di "Da fare"; una risposta mancante o senza contenuto vale come errore del gruppo. */
 function gruppo<T>(esito: PromiseSettledResult<{ contenuto: T[]; totaleElementi: number } | undefined>): GruppoDaFare<T> {
   if (esito.status !== 'fulfilled' || !esito.value?.contenuto) return { voci: null, totale: 0 }
@@ -215,12 +223,24 @@ let richiestaConteggio = 0
 let richiestaAgenda = 0
 let richiestaDaFare = 0
 
+/** Con tutti i pazienti archiviati non è un primo accesso. Se non si riesce a saperlo, resta la Dashboard normale. */
+async function haArchiviati(): Promise<boolean> {
+  try {
+    return (await cercaPazienti({ archiviato: true, dimensione: 1 })).totaleElementi > 0
+  } catch {
+    return true
+  }
+}
+
 async function caricaConteggio() {
   const richiesta = ++richiestaConteggio
   erroreCaricamento.value = false
   try {
     const conteggio = await conteggioAttivi()
-    if (richiesta === richiestaConteggio) pazientiAttivi.value = conteggio
+    const nessuno = conteggio === 0 && !(await haArchiviati())
+    if (richiesta !== richiestaConteggio) return
+    pazientiAttivi.value = conteggio
+    senzaPazienti.value = nessuno
   } catch (causa) {
     if (richiesta !== richiestaConteggio) return
     erroreCaricamento.value = true
@@ -295,7 +315,8 @@ watch(oggi, caricaTutto)
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <Button as-child variant="accent">
+          <!-- Senza pazienti niente lime: l'azione principale è «Nuovo paziente», nel riquadro sotto. -->
+          <Button as-child :variant="senzaPazienti ? 'hero' : 'accent'">
             <router-link to="/agenda" data-test="dashboard-apri-agenda">
               <CalendarDays :size="16" />
               Apri l'agenda
@@ -348,7 +369,8 @@ watch(oggi, caricaTutto)
 
     <ProteggiAccessoAvviso v-if="!telefono" class="mt-4" />
 
-    <template v-if="telefono">
+    <PrimoPazienteCard v-if="telefono && senzaPazienti" class="mt-4" />
+    <template v-else-if="telefono">
       <CaricamentoLista v-if="daFareInCaricamento" class="mt-4 rounded-2xl border border-(--bd) bg-(--surf)" etichetta="Caricamento delle attività da fare" :righe="3" data-test="dashboard-da-fare-skeleton" />
       <DaFareCard v-else class="mt-4" v-bind="daFare" @invitato="onInvitato" />
     </template>
@@ -356,10 +378,12 @@ watch(oggi, caricaTutto)
     <!-- La settimana a colpo d'occhio, subito sotto il saluto: ogni giorno apre l'agenda su quella data. -->
     <SettimanaStrip class="mt-4" :oggi="oggi" :appuntamenti="agendaSettimana" :errore="erroreAgenda" />
 
-    <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
+    <PrimoPazienteCard v-if="!telefono && senzaPazienti" class="mt-4" />
+
+    <div v-if="mostraImpegni" class="mt-4 grid grid-cols-1 gap-4 xl:items-start" :class="{ 'xl:grid-cols-[minmax(0,1fr)_340px]': !senzaPazienti }">
       <div class="min-w-0 space-y-4">
-        <!-- Protagonista della pagina: l'unico riquadro con elevazione. -->
-        <section class="overflow-clip rounded-2xl border border-(--bd) bg-(--surf) shadow-(--elev)" data-test="dashboard-prossime-visite">
+        <!-- Protagonista della pagina: l'unico riquadro con elevazione (senza pazienti lo è l'invito). -->
+        <section class="overflow-clip rounded-2xl border border-(--bd) bg-(--surf)" :class="{ 'shadow-(--elev)': !senzaPazienti }" data-test="dashboard-prossime-visite">
           <header class="flex items-baseline justify-between gap-3 px-5 pt-4 pb-3">
             <h2 class="font-heading text-lg text-(--fg)">Prossimi impegni</h2>
             <Button as-child variant="ghost-primary" size="sm" class="group font-semibold">
@@ -375,7 +399,7 @@ watch(oggi, caricaTutto)
             v-else-if="gruppiAgenda.length === 0"
             compatto
             :icona="CalendarX2"
-            titolo="Nessun altro impegno questa settimana"
+            :titolo="settimanaConImpegni ? 'Nessun altro impegno questa settimana' : 'Nessun impegno questa settimana'"
             testo="Le visite e i promemoria da fare in agenda compaiono qui."
           >
             <Button as-child size="sm">
@@ -432,10 +456,10 @@ watch(oggi, caricaTutto)
           </div>
         </section>
 
-        <PazientiDaRichiamareCard :oggi="oggi" />
+        <PazientiDaRichiamareCard v-if="!senzaPazienti" :oggi="oggi" />
       </div>
 
-      <div class="space-y-4">
+      <div v-if="!senzaPazienti" class="space-y-4">
         <!-- Contatori di contesto: appoggiati allo sfondo, senza riquadro, per non competere con gli impegni. -->
         <div class="grid grid-cols-2 divide-x divide-(--bd) px-1">
           <div class="pr-4">

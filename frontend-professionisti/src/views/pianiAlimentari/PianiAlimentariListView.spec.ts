@@ -133,4 +133,36 @@ describe('PianiAlimentariListView', () => {
     expect(wrapper.get('[data-test="paginazione"]').classes()).toEqual(expect.arrayContaining(['border', 'rounded-2xl']))
     wrapper.unmount()
   })
+
+  describe('stato vuoto', () => {
+    const VUOTA = { contenuto: [], paginaCorrente: 0, dimensionePagina: 20, totaleElementi: 0, totalePagine: 0 }
+
+    async function cercaSenzaRisultati(percorso?: string) {
+      vi.mocked(api.cerca).mockResolvedValue(VUOTA)
+      const router = await creaRouter(percorso)
+      const wrapper = mount(PianiAlimentariListView, { attachTo: document.body, global: { plugins: [router, createTestingPinia()] } })
+      const campo = wrapper.get<HTMLInputElement>('input[type="search"]')
+      await campo.setValue('xyz')
+      const pulsante = (testo: string) => wrapper.findAll('button').find((b) => b.text() === testo)
+      return { wrapper, campo, pulsante }
+    }
+
+    it('con la sola ricerca ripete il testo cercato, e «Cancella ricerca» riporta il cursore nel campo', async () => {
+      const { wrapper, campo, pulsante } = await cercaSenzaRisultati()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Nessun piano per «xyz»'))
+      await pulsante('Cancella ricerca')!.trigger('click')
+      expect(campo.element.value).toBe('')
+      expect(document.activeElement).toBe(campo.element)
+      wrapper.unmount()
+    })
+
+    it('con un filtro attivo parla dei filtri', async () => {
+      const { wrapper, pulsante } = await cercaSenzaRisultati('/piani-alimentari?stato=ATTIVO')
+      await vi.waitFor(() => expect(api.cerca).toHaveBeenLastCalledWith(expect.objectContaining({ stato: 'ATTIVO', ricerca: 'xyz' })))
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Nessun risultato trovato'))
+      expect(pulsante('Pulisci filtri')).toBeDefined()
+      expect(pulsante('Cancella ricerca')).toBeUndefined()
+      wrapper.unmount()
+    })
+  })
 })

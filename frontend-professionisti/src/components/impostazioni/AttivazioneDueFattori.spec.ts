@@ -159,4 +159,28 @@ describe('AttivazioneDueFattori', () => {
     wrapper = monta(true)
     expect(trova('att-annulla').exists()).toBe(false)
   })
+
+  it('dopo un errore del server il fuoco torna al campo da correggere', async () => {
+    wrapper = monta()
+    vi.mocked(api.avviaAttivazione).mockRejectedValueOnce(new ApiError(422, '{"message":"x"}'))
+    await trova('att-password').setValue('no')
+    ;(trova('att-password-invia').element as HTMLElement).focus()
+    await trova('att-form-password').trigger('submit')
+    await flushPromises()
+    expect(document.activeElement).toBe(trova('att-password').element)
+
+    await passaAlQr()
+    vi.mocked(api.confermaAttivazione).mockRejectedValueOnce(new ApiError(422, '{"message":"x"}'))
+    await trova('att-codice').setValue('000000')
+    ;(document.activeElement as HTMLElement).blur()
+    await trova('att-form-codice').trigger('submit')
+    await flushPromises()
+    expect(document.activeElement).toBe(trova('att-codice').element)
+  })
+
+  it('arrivati ai codici di recupero il fuoco è sulla spiegazione', async () => {
+    wrapper = monta()
+    await passaAiCodici()
+    expect(document.activeElement).toBe(trova('att-codici-passo').get('p').element)
+  })
 })

@@ -60,9 +60,11 @@ export const useAuthStore = defineStore('auth', () => {
   function segnalaSessioneScaduta() {
     if (sessioneScaduta.value) return
     ricordamiSessioneScaduta = localStorage.getItem(STORAGE_KEY) !== null
+    // Si toglie solo il proprio token: un'altra scheda può averne già salvato uno nuovo (cambio password).
+    for (const storage of [localStorage, sessionStorage]) {
+      if (storage.getItem(STORAGE_KEY) === token.value) storage.removeItem(STORAGE_KEY)
+    }
     token.value = null
-    localStorage.removeItem(STORAGE_KEY)
-    sessionStorage.removeItem(STORAGE_KEY)
     sessioneScaduta.value = true
   }
 
@@ -85,7 +87,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** JWT nuovo dell'attivazione del secondo fattore: resta nello stesso storage del precedente. */
   function sostituisciToken(nuovoToken: string) {
-    const persistente = localStorage.getItem(STORAGE_KEY) !== null
+    // Con un 401 arrivato prima, lo storage è già vuoto: vale la scelta "Ricordami" annotata allora.
+    const persistente = sessioneScaduta.value ? ricordamiSessioneScaduta : localStorage.getItem(STORAGE_KEY) !== null
     salvaToken(nuovoToken, persistente)
     if (!persistente) localStorage.removeItem(STORAGE_KEY)
     dueFattoriDaConfigurare.value = false

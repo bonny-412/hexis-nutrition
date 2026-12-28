@@ -85,6 +85,7 @@ async function inviaPassword() {
     focalizza(campoCodice)
   } catch (e) {
     erroreServer.value = messaggioErroreDueFattori(e, 'Password non corretta.')
+    focalizza(campoPassword)
   } finally {
     inCorso.value = false
   }
@@ -119,7 +120,10 @@ async function inviaCodice() {
   } catch (e) {
     // 410: attivazione scaduta o 5 codici sbagliati, si riparte dalla password.
     if (e instanceof ApiError && e.status === 410) ricominciaDallaPassword(MSG_SFIDA_SCADUTA)
-    else erroreServer.value = messaggioErroreDueFattori(e, 'Il codice non è corretto.')
+    else {
+      erroreServer.value = messaggioErroreDueFattori(e, 'Il codice non è corretto.')
+      focalizza(campoCodice)
+    }
   } finally {
     inCorso.value = false
   }

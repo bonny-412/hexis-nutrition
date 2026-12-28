@@ -57,6 +57,8 @@ export interface PianoAlimentare {
   pazienteNomeCompleto: string
   pazienteNome: string
   pazienteCognome: string
+  /** Con il paziente archiviato il piano è in sola lettura: il server rifiuta le modifiche (400). */
+  pazienteArchiviato: boolean
   nome: string
   modalita: ModalitaPiano
   stato: StatoPiano

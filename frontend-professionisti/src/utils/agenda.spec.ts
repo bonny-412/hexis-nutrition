@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lineaAdesso, minutoDaPosizione, oraCoperta, oraDaMinuti, posizioneEvento, raggruppaSovrapposti, ritagliaInGriglia, scorrimentoIniziale, stileAffiancato, stileCorsia } from './agenda'
+import { gruppiConNomiCoperti, lineaAdesso, minutoDaPosizione, oraCoperta, oraDaMinuti, posizioneEvento, raggruppaSovrapposti, ritagliaInGriglia, scorrimentoIniziale, stileAffiancato, stileCorsia } from './agenda'
 
 describe('oraDaMinuti', () => {
   it('scrive ore e minuti su due cifre', () => {
@@ -77,5 +77,26 @@ describe('stileAffiancato', () => {
 
   it('da quattro corsie usa la cascata', () => {
     expect(stileAffiancato(3, 4)).toEqual(stileCorsia(3, 4))
+  })
+})
+
+describe('gruppiConNomiCoperti', () => {
+  const e = (inizioMin: number, fineMin: number, annullato = false) => ({ inizioMin, fineMin, annullato })
+  const gruppi = (...eventi: ReturnType<typeof e>[]) => gruppiConNomiCoperti(eventi, (x) => !x.annullato)
+
+  it('raggruppa chi inizia prima che finisca la riga del nome dell\'altro (15 minuti)', () => {
+    expect(gruppi(e(540, 600), e(554, 600))).toHaveLength(1)
+    expect(gruppi(e(540, 600), e(555, 600))).toEqual([])
+    expect(gruppi(e(540, 600), e(600, 660))).toEqual([])
+  })
+
+  it('il nome di un annullato può restare coperto', () => {
+    expect(gruppi(e(540, 600, true), e(540, 600))).toEqual([])
+    expect(gruppi(e(540, 600), e(540, 600, true))).toHaveLength(1)
+  })
+
+  it('basta un nome coperto perché tutto il gruppo diventi un blocco; gli altri gruppi no', () => {
+    const [a, b, c, d] = [e(540, 600), e(540, 600), e(580, 640), e(700, 760)]
+    expect(gruppi(a, b, c, d)).toEqual([[a, b, c]])
   })
 })

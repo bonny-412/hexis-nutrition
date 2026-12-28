@@ -1,6 +1,7 @@
 package com.hexisnutrition.backend.pianialimentari;
 
 import com.hexisnutrition.backend.pazienti.Paziente;
+import com.hexisnutrition.backend.pazienti.PazienteArchiviatoException;
 import com.hexisnutrition.backend.pazienti.PazienteNonTrovatoException;
 import com.hexisnutrition.backend.pazienti.PazienteRepository;
 import com.hexisnutrition.backend.pazienti.Plicometria;
@@ -75,6 +76,9 @@ public class PianoAlimentareService {
     @Transactional
     public PianoAlimentareResponse creaBozza(UUID professionistaId, CreaPianoAlimentareRequest request) {
         Paziente paziente = pazienteDiProprieta(professionistaId, request.pazienteId());
+        if (paziente.isArchiviato()) {
+            throw new PazienteArchiviatoException();
+        }
 
         Optional<Visita> visitaOpt = ultimaVisita(paziente.getId());
         PianoAlimentare piano = new PianoAlimentare(paziente.getId(), professionistaId,
@@ -139,6 +143,15 @@ public class PianoAlimentareService {
         return piano;
     }
 
+    /** Come pianoDiProprieta, ma per modificarlo: con il paziente archiviato il piano si può solo leggere. */
+    private PianoAlimentare pianoDaModificare(UUID professionistaId, UUID pianoId) {
+        PianoAlimentare piano = pianoDiProprieta(professionistaId, pianoId);
+        if (pazienteDiProprieta(professionistaId, piano.getPazienteId()).isArchiviato()) {
+            throw new PazienteArchiviatoException();
+        }
+        return piano;
+    }
+
     public PianoAlimentareResponse dettaglio(UUID professionistaId, UUID pianoId) {
         PianoAlimentare piano = pianoDiProprieta(professionistaId, pianoId);
         Paziente paziente = pazienteRepository.findById(piano.getPazienteId())
@@ -183,6 +196,7 @@ public class PianoAlimentareService {
 
         return new PianoAlimentareResponse(piano.getId(), piano.getPazienteId(),
                 paziente.getNome() + " " + paziente.getCognome(), paziente.getNome(), paziente.getCognome(),
+                paziente.isArchiviato(),
                 piano.getNome(), piano.getModalita(),
                 piano.statoEffettivo(), piano.getDataInizio(), piano.getDataFine(), piano.getObiettivoKcal(),
                 piano.getObiettivoKcalSuggerito(), piano.getBmrCalcolato(), piano.getTdeeCalcolato(),
@@ -192,7 +206,7 @@ public class PianoAlimentareService {
 
     @Transactional
     public PianoAlimentareResponse aggiorna(UUID professionistaId, UUID pianoId, AggiornaPianoAlimentareRequest request) {
-        PianoAlimentare piano = pianoDiProprieta(professionistaId, pianoId);
+        PianoAlimentare piano = pianoDaModificare(professionistaId, pianoId);
         if (piano.statoEffettivo() == StatoPianoVisualizzato.CONCLUSO) {
             throw new PianoAlimentareNonModificabileException();
         }
@@ -273,7 +287,7 @@ public class PianoAlimentareService {
 
     @Transactional
     public void attiva(UUID professionistaId, UUID pianoId) {
-        PianoAlimentare piano = pianoDiProprieta(professionistaId, pianoId);
+        PianoAlimentare piano = pianoDaModificare(professionistaId, pianoId);
         if (piano.getStato() != StatoPiano.BOZZA) {
             throw new PianoNonAttivabileException("Si possono attivare solo i piani in bozza.");
         }
@@ -311,7 +325,7 @@ public class PianoAlimentareService {
 
     @Transactional
     public void elimina(UUID professionistaId, UUID pianoId) {
-        PianoAlimentare piano = pianoDiProprieta(professionistaId, pianoId);
+        PianoAlimentare piano = pianoDaModificare(professionistaId, pianoId);
         if (piano.getStato() != StatoPiano.BOZZA) {
             throw new PianoAlimentareNonEliminabileException();
         }

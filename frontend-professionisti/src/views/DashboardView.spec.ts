@@ -295,4 +295,61 @@ describe('DashboardView', () => {
     expect(striscia.text()).not.toContain('non disponibile')
     wrapper.unmount()
   })
+
+  describe('senza pazienti', () => {
+    async function monta({ attivi = 0, archiviati = 0 as number | Error, agenda = [] as unknown[] } = {}) {
+      vi.mocked(pazientiApi.conteggioAttivi).mockReset().mockResolvedValue(attivi)
+      vi.mocked(pazientiApi.cerca).mockReset().mockImplementation(async (filtri) => {
+        if (filtri?.archiviato && archiviati instanceof Error) throw archiviati
+        return { contenuto: [], totaleElementi: filtri?.archiviato ? archiviati : 0 } as never
+      })
+      vi.mocked(pianiApi.cerca).mockReset().mockResolvedValue({ contenuto: [], totaleElementi: 0 } as never)
+      vi.mocked(agendaApi.elenco).mockReset().mockResolvedValue(agenda as never)
+      const router = creaRouter()
+      router.addRoute({ path: '/pazienti/nuovo', component: { template: '<div/>' } })
+      await router.push('/')
+      const wrapper = mount(DashboardView, { global: { plugins: [router, createTestingPinia()] } })
+      await flushPromises()
+      return wrapper
+    }
+    const PRIMO = '[data-test="dashboard-primo-paziente"]'
+    const IMPEGNI = '[data-test="dashboard-prossime-visite"]'
+    const promemoria = {
+      id: 'p', tipo: 'PROMEMORIA', stato: null, data: oggiIso(), oraInizio: null, durataMinuti: null,
+      pazienteId: null, pazienteNome: null, pazienteCognome: null, testo: 'Chiamare il laboratorio', linkVideo: null,
+      fatto: false, visitaId: null, notifica: false, anticipoNotificaMinuti: 45, dataFine: null, oraFine: null, giornataIntera: false,
+    }
+
+    it('invita a creare il primo e toglie i riquadri senza dati', async () => {
+      const wrapper = await monta()
+      expect(wrapper.findAll(PRIMO)).toHaveLength(1)
+      expect(wrapper.get(`${PRIMO} a`).attributes('href')).toBe('/pazienti/nuovo')
+      expect(wrapper.find(IMPEGNI).exists()).toBe(false)
+      expect(wrapper.findComponent(DaFareCard).exists()).toBe(false)
+    })
+
+    it('gli impegni già in agenda restano visibili sotto l\'invito', async () => {
+      const wrapper = await monta({ agenda: [promemoria] })
+      expect(wrapper.find(PRIMO).exists()).toBe(true)
+      expect(wrapper.get(IMPEGNI).text()).toContain('Chiamare il laboratorio')
+    })
+
+    it.each<[string, Parameters<typeof monta>[0]]>([
+      ['c\'è almeno un paziente', { attivi: 1 }],
+      ['i pazienti sono tutti archiviati', { archiviati: 2 }],
+      ['non si riesce a sapere se ce ne sono di archiviati', { archiviati: new Error('rete') }],
+    ])('la Dashboard resta quella normale se %s', async (_caso, dati) => {
+      const wrapper = await monta(dati)
+      expect(wrapper.find(PRIMO).exists()).toBe(false)
+      expect(wrapper.find(IMPEGNI).exists()).toBe(true)
+      expect(wrapper.findComponent(DaFareCard).exists()).toBe(true)
+    })
+
+    // Rifinitura 6: «altro» si dice solo se in settimana c'è già stato qualcosa.
+    it('con la settimana vuota dice «Nessun impegno», con un impegno già passato «Nessun altro impegno»', async () => {
+      expect((await monta({ attivi: 1 })).get(IMPEGNI).text()).toContain('Nessun impegno questa settimana')
+      const fatto = { ...promemoria, fatto: true }
+      expect((await monta({ attivi: 1, agenda: [fatto] })).get(IMPEGNI).text()).toContain('Nessun altro impegno questa settimana')
+    })
+  })
 })

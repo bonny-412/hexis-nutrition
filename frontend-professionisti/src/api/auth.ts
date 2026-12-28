@@ -58,3 +58,16 @@ export function richiediResetPassword(email: string): Promise<void> {
 export function resetPassword(token: string, nuovaPassword: string): Promise<void> {
   return apiRequest<void>('/auth/reset-password', { method: 'POST', body: { token, nuovaPassword } })
 }
+
+export interface CambiaPasswordRequest {
+  passwordAttuale: string
+  nuovaPassword: string
+  /** Solo con il secondo fattore attivo: uno dei due. */
+  codice?: string
+  codiceRecupero?: string
+}
+
+/** La risposta porta il JWT nuovo della sessione in uso: le altre sono chiuse. */
+export function cambiaPassword(request: CambiaPasswordRequest): Promise<{ token: string }> {
+  return apiRequest<{ token: string }>('/auth/cambia-password', { method: 'POST', body: request })
+}

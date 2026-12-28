@@ -65,6 +65,13 @@ function percento(t: number): number {
   return ((t - asse.value.da) * 100) / (asse.value.a - asse.value.da)
 }
 
+/** Gli estremi della curva: il massimo e il minimo più recenti. */
+const estremi = computed(() => {
+  const dallUltima = [...visite.value].reverse()
+  const valori = dallUltima.map((v) => v.valore)
+  return [dallUltima[valori.indexOf(Math.max(...valori))].t, dallUltima[valori.indexOf(Math.min(...valori))].t]
+})
+
 const punti = computed(() => {
   const valori = visite.value.map((v) => v.valore)
   const min = Math.min(...valori)
@@ -77,12 +84,10 @@ const punti = computed(() => {
     testo: formattaNumero(v.valore, props.decimali),
     conValore: false,
   }))
-  // Dall'ultima visita all'indietro: se due punti sono vicini resta il valore più recente.
-  let precedente = Infinity
-  for (const p of [...lista].reverse()) {
-    if (((precedente - p.x) * larghezza.value) / 100 < DISTANZA_VALORI_PX) continue
-    p.conValore = true
-    precedente = p.x
+  // In ordine di importanza: ultimo, primo, massimo, minimo, poi gli altri dal più recente, solo dove c'è posto.
+  const alti = estremi.value.map((t) => lista.find((p) => p.t === t)!)
+  for (const p of [lista[lista.length - 1], lista[0], ...alti, ...[...lista].reverse()]) {
+    p.conValore ||= lista.every((q) => !q.conValore || (Math.abs(q.x - p.x) * larghezza.value) / 100 >= DISTANZA_VALORI_PX)
   }
   return lista
 })
@@ -122,7 +127,7 @@ const nastri = computed(() =>
 const date = computed(() => {
   const v = visite.value.map((p) => p.t)
   const attivo = periodi.value.find((p) => p.piano.stato === 'ATTIVO')
-  const candidate = [v[v.length - 1], v[0], prossima.value?.t, attivo?.a, ...v.slice(1, -1).reverse()].filter(
+  const candidate = [v[v.length - 1], v[0], prossima.value?.t, attivo?.a, ...estremi.value, ...v.slice(1, -1).reverse()].filter(
     (t): t is number => t !== undefined && t >= asse.value.da && t <= asse.value.a,
   )
   // Anche un'ultima visita di anni fa va datata per intero: «1 mar» si leggerebbe come quest'anno.

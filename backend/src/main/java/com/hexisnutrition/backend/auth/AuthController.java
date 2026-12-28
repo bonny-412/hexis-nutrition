@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,9 +24,11 @@ import java.util.UUID;
 public class AuthController {
 
     private final AuthService authService;
+    private final CambiaPasswordService cambiaPasswordService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, CambiaPasswordService cambiaPasswordService) {
         this.authService = authService;
+        this.cambiaPasswordService = cambiaPasswordService;
     }
 
     @PostMapping("/login")
@@ -49,6 +52,12 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
         authService.resetPassword(request.token(), request.nuovaPassword());
+    }
+
+    @PostMapping("/cambia-password")
+    public CambiaPasswordResponse cambiaPassword(@AuthenticationPrincipal UUID id,
+                                                 @Valid @RequestBody CambiaPasswordRequest request) {
+        return cambiaPasswordService.cambia(id, request);
     }
 
     @GetMapping("/me")

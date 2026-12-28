@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import AppShell from '@/components/AppShell.vue'
 import DueFattoriSezione from '@/components/impostazioni/DueFattoriSezione.vue'
 import GoogleCalendarSezione from '@/components/impostazioni/GoogleCalendarSezione.vue'
+import CambiaPasswordSezione from '@/components/impostazioni/CambiaPasswordSezione.vue'
 import AspettoSezione from '@/components/impostazioni/AspettoSezione.vue'
 
 // La sezione Google Calendar compare solo se il server ha le credenziali; `null` = ancora in lettura.
@@ -18,6 +19,7 @@ const googleDisponibile = ref<boolean | null>(null)
       </div>
 
       <div class="flex flex-col gap-4">
+        <CambiaPasswordSezione />
         <DueFattoriSezione />
         <GoogleCalendarSezione v-show="googleDisponibile !== false" @disponibile="googleDisponibile = $event" />
         <AspettoSezione />

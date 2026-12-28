@@ -56,7 +56,7 @@ onUnmounted(() => notifiche.fermaPolling())
             <span
               v-if="notifiche.nonLette > 0"
               class="absolute right-1.5 top-1.5 size-2 rounded-full border border-(--green-d) bg-(--lime)"
-              :class="{ 'animate-pulse': notifiche.pulsa }"
+              :class="{ 'motion-safe:animate-pulse': notifiche.pulsa }"
               data-test="notifiche-puntino"
             ></span>
           </Button>

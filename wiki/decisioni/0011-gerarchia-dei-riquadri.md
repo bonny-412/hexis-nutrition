@@ -3,7 +3,7 @@ title: 0011 - Gerarchia dei riquadri (protagonista, strumenti, contesto)
 tags: [adr, ui, frontend, layout]
 stato: in-discussione
 creato: 2026-11-26
-aggiornato: 2026-12-26
+aggiornato: 2026-12-28
 fonti: [../log.md]
 ---
 
@@ -42,6 +42,7 @@ La testata petrolio (Dashboard e paziente) è l'identità della pagina, non un r
 
 ## Misure comuni (2026-12-21)
 
+- **Dashboard senza pazienti** (2026-12-28, `components/dashboard/PrimoPazienteCard.vue`): finché non c'è nessun paziente, nemmeno archiviato, il protagonista è il riquadro che invita a creare il primo, l'unico con ombra. «Apri l'agenda» perde il lime e i riquadri senza dati non si mostrano.
 - **Linea della giornata** (2026-12-22, `components/dashboard/GiornataTimeline.vue`): nella fascia della Dashboard, dalle 7 alle 20 (si allarga se un impegno sta fuori), con l'ora corrente in lime. Visite da fare chiare, fatte o passate scure, promemoria ambra, indisponibilità sullo sfondo; le annullate non ci sono. Ogni impegno apre il dettaglio in agenda. Nome, iniziali o solo il riquadro secondo la larghezza. Non compare se oggi non c'è nulla con un orario. In «Prossimi impegni» solo la prima «Avvia visita» è piena. **Sotto 640 px** (2026-12-26) la sostituisce `ProssimiInFascia.vue`: i prossimi tre impegni con ora e nome.
 - **Percorso del paziente** (2026-12-22, `components/pazienti/PercorsoPaziente.vue` e `PercorsoCurva.vue`): indicatori nella fascia e, solo in Panoramica, la curva delle ultime 5 visite con i piani alimentari sullo stesso asse del tempo. **Sotto 640 px** (2026-12-26, prop `unoAllaVolta`) esce dalla fascia e diventa un riquadro bianco in Panoramica: un indicatore in grande con la sua curva, gli altri in righe da toccare.
   - *Indicatori*: tutti con la cornice. Quelli che cambiano la curva hanno contorno più chiaro, icona del grafico e cursore a mano; quello scelto è pieno. Con una sola misurazione, o visite tutte dello stesso giorno, l'indicatore non è cliccabile (cornice tenue, cursore a freccia; richieste di Andrea). Le variazioni verdi e rosse stanno in una targhetta, perché sul petrolio non si leggono.

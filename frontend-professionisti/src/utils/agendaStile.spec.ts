@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Lock, StickyNote, Video } from '@lucide/vue'
 import type { Appuntamento } from '@/api/agenda'
 import { eventiDelGiorno } from './blocchi'
-import { aspettoEvento, classiAspetto, conSpunta, daConcludere, etichettaEvento, iconaTipo, veste, type Momento } from './agendaStile'
+import { aspettoEvento, classiAspetto, conSpunta, contaImpegni, daConcludere, etichettaEvento, iconaTipo, primoDaAprire, veste, type Momento } from './agendaStile'
 
 const OGGI = '2026-12-21'
 const DOMANI = '2026-12-22'
@@ -137,5 +137,32 @@ describe('etichettaEvento', () => {
   it('per un\'indisponibilità proiettata su un giorno, l\'orario di quel giorno', () => {
     const [primoGiorno] = eventiDelGiorno([blocco({ dataFine: '2026-12-23' })], OGGI)
     expect(etichettaEvento(primoGiorno, adesso)).toBe('Indisponibilità, Dentista, 09:00–20:00')
+  })
+})
+
+describe('contaImpegni', () => {
+  const annullata = impegno({ stato: 'ANNULLATA' })
+  it.each<[string, Appuntamento[]]>([
+    ['2 visite', [prima, impegno({ tipo: 'VIDEOCONSULTO' })]],
+    ['2 impegni', [prima, promemoria()]],
+    ['1 visita', [prima, annullata]],
+    ['1 impegno', [promemoria(), annullata]],
+    ['2 visite', [annullata, annullata]],
+  ])('%s', (atteso, eventi) => {
+    expect(contaImpegni(eventi)).toBe(atteso)
+  })
+})
+
+describe('primoDaAprire', () => {
+  const annullata = impegno({ id: 'annullata', stato: 'ANNULLATA' })
+  const conclusa = impegno({ id: 'conclusa', stato: 'CONCLUSA' })
+  const daChiudere = impegno({ id: 'da-chiudere' })
+  const futura = impegno({ id: 'futura', oraInizio: '15:00' })
+  it.each<[string, Appuntamento[]]>([
+    ['futura', [annullata, daChiudere, futura]],
+    ['da-chiudere', [annullata, conclusa, daChiudere]],
+    ['annullata', [annullata, conclusa]],
+  ])('%s', (atteso, eventi) => {
+    expect(primoDaAprire(eventi, adesso)?.id).toBe(atteso)
   })
 })

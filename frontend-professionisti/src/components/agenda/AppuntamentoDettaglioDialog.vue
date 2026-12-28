@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CalendarPlus, CalendarX2, Check, ChevronDown, FolderOpen, Pencil, Play, RotateCcw, Trash2, Video } from '@lucide/vue'
+import { CalendarPlus, CalendarX2, Check, ChevronDown, ChevronLeft, ChevronRight, FolderOpen, Pencil, Play, RotateCcw, Trash2, Video } from '@lucide/vue'
 import type { Appuntamento } from '@/api/agenda'
 import type { AzioneAppuntamento } from '@/components/agenda/AppuntamentoMenu.vue'
 import { Button } from '@/components/ui/button'
@@ -16,9 +16,16 @@ import { useMomento } from '@/composables/useAdesso'
 import { daConcludere, etichettaTipo, nomePaziente, oraFine, titolo } from '@/utils/agendaStile'
 import { formattaDataBreve } from '@/utils/data'
 
-const props = defineProps<{ aperto: boolean; appuntamento: Appuntamento | null }>()
+const props = defineProps<{
+  aperto: boolean
+  appuntamento: Appuntamento | null
+  /** Impegni sovrapposti da scorrere uno alla volta; con uno solo (o nessuno) il popup è quello di sempre. */
+  gruppo?: Appuntamento[]
+}>()
 const emit = defineEmits<{
   'update:aperto': [valore: boolean]
+  /** Passa a un altro impegno del gruppo. */
+  vai: [id: string]
   azione: [appuntamento: Appuntamento, azione: AzioneAppuntamento]
 }>()
 
@@ -29,6 +36,26 @@ const eVisita = computed(() => a.value?.tipo === 'VISITA_STUDIO' || a.value?.tip
 const eProgrammata = computed(() => eVisita.value && a.value?.stato === 'PROGRAMMATA')
 const ePromemoria = computed(() => a.value?.tipo === 'PROMEMORIA')
 const eBlocco = computed(() => a.value?.tipo === 'BLOCCO')
+
+const indice = computed(() => props.gruppo?.findIndex((x) => x.id === a.value?.id) ?? -1)
+const scorribile = computed(() => indice.value !== -1 && props.gruppo!.length > 1)
+const precedente = computed(() => (scorribile.value ? props.gruppo![indice.value - 1] : undefined))
+const successivo = computed(() => (scorribile.value ? props.gruppo![indice.value + 1] : undefined))
+/** Dall'inizio del primo alla fine dell'ultimo, come il blocco nella settimana. */
+const orarioGruppo = computed(() => {
+  const fini = (props.gruppo ?? []).map((x) => oraFine(x) ?? x.oraInizio ?? '').sort()
+  return `${props.gruppo?.[0]?.oraInizio}–${fini[fini.length - 1]}`
+})
+
+function vai(a: Appuntamento | undefined) {
+  if (a) emit('vai', a.id)
+}
+
+/** Un gestore solo: con `@keydown.left` e `@keydown.right` separati il popup li inoltrerebbe due volte. */
+function scorriConFrecce(evento: KeyboardEvent) {
+  if (evento.key === 'ArrowLeft') vai(precedente.value)
+  else if (evento.key === 'ArrowRight') vai(successivo.value)
+}
 
 // Componenti locali: mai new Date('YYYY-MM-DD') (UTC).
 const dataEstesa = computed(() => {
@@ -96,8 +123,21 @@ function esegui(azione: AzioneAppuntamento) {
 
 <template>
   <Dialog :open="aperto" @update:open="emit('update:aperto', $event)">
-    <DialogContent class="sm:max-w-lg" data-test="appuntamento-dettaglio-dialog">
+    <!-- Con le frecce il popup sta fermo in alto: centrato si sposterebbe a ogni impegno, e le frecce con lui. -->
+    <DialogContent
+      class="sm:max-w-lg"
+      :class="scorribile ? 'sm:top-24 sm:max-h-[calc(100%-7rem)] sm:translate-y-0' : ''"
+      data-test="appuntamento-dettaglio-dialog"
+      @keydown="scorriConFrecce"
+    >
       <template v-if="a">
+        <!-- aria-disabled e non disabled: a fine elenco il pulsante tiene il fuoco e le frecce continuano a funzionare. -->
+        <div v-if="scorribile" class="flex shrink-0 items-center gap-2 border-b border-(--div) pr-8 pb-3" data-test="dettaglio-scorri">
+          <Button type="button" variant="neutral" size="icon" class="aria-disabled:cursor-default aria-disabled:opacity-50" aria-label="Impegno precedente" :aria-disabled="!precedente" data-test="dettaglio-precedente" @click="vai(precedente)"><ChevronLeft /></Button>
+          <Button type="button" variant="neutral" size="icon" class="aria-disabled:cursor-default aria-disabled:opacity-50" aria-label="Impegno successivo" :aria-disabled="!successivo" data-test="dettaglio-successivo" @click="vai(successivo)"><ChevronRight /></Button>
+          <p class="text-sm" role="status"><span class="font-semibold tabular-nums text-(--fg)">{{ indice + 1 }} di {{ gruppo!.length }}</span><span class="sr-only">, {{ titolo(a) }}</span></p>
+          <p class="text-sm tabular-nums text-(--fg3)">{{ orarioGruppo }}</p>
+        </div>
         <DialogHeader class="shrink-0">
           <!-- Promemoria e indisponibilità hanno un titolo fisso: il loro testo compare solo nel corpo, non due volte. -->
           <p v-if="eVisita" class="text-xs font-semibold text-(--fg3)" data-test="dettaglio-tipo">{{ etichettaTipo(a) }}<template v-if="sospeso"> · da concludere</template></p>
@@ -105,7 +145,8 @@ function esegui(azione: AzioneAppuntamento) {
           <DialogDescription class="sr-only">Dettaglio dell'impegno selezionato in agenda.</DialogDescription>
         </DialogHeader>
 
-        <dl class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-1 py-1 text-sm">
+        <!-- Sul telefono il popup cresce dal basso: un'altezza minima tiene ferme le frecce. -->
+        <dl :key="a.id" class="flex-1 space-y-3 overflow-y-auto overscroll-contain px-1 py-1 text-sm" :class="scorribile ? 'min-h-36 sm:min-h-0' : 'min-h-0'">
           <div>
             <dt class="text-[13px] font-medium text-(--fg2)">Data e ora</dt>
             <dd class="mt-0.5 text-(--fg)" data-test="dettaglio-data">{{ rigaDataOra }}</dd>

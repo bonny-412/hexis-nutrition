@@ -229,3 +229,17 @@ export function erroreGrammiPorzione(valore: string, negativo = false): string |
     if (numeroItaliano(valore) <= 0) return 'La quantità deve essere maggiore di 0 g.'
     return undefined
 }
+
+/** Stesse regole del backend (reset e cambio password): da 8 a 72 caratteri, non solo spazi. */
+export function erroreNuovaPassword(valore: string): string | undefined {
+    if (!valore.trim()) return 'La nuova password è obbligatoria.'
+    if (valore.length < 8) return 'La password deve avere almeno 8 caratteri.'
+    if (valore.length > 72) return 'La password può avere al massimo 72 caratteri.'
+    return undefined
+}
+
+export function erroreConfermaPassword(valore: string, nuovaPassword: string): string | undefined {
+    if (!valore) return 'Ripeti la nuova password.'
+    if (valore !== nuovaPassword) return 'Le due password non coincidono.'
+    return undefined
+}

@@ -15,7 +15,7 @@ import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, FilterX, Plus, SearchX, Utensils } from '@lucide/vue'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, FilterX, Plus, SearchX, Utensils, X } from '@lucide/vue'
 import StatoVuoto from '@/components/StatoVuoto.vue'
 import ErroreLista from '@/components/liste/ErroreLista.vue'
 import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
@@ -65,6 +65,7 @@ const router = useRouter()
 const route = useRoute()
 
 const ricercaInput = ref('')
+const campoRicerca = ref<{ $el: HTMLElement } | null>(null)
 const ricercaEffettiva = ref('')
 const statoFiltro = ref<StatoPiano | 'TUTTI'>('TUTTI')
 const dataInizioDa = ref('')
@@ -200,6 +201,15 @@ function iconaOrdinamento(campo: CampoOrdinamento) {
   return direzione.value === 'asc' ? ArrowUp : ArrowDown
 }
 
+/** Solo testo cercato, nessun filtro: lo stato vuoto parla della ricerca e non di filtri. */
+const soloRicerca = computed(() => ricercaEffettiva.value.trim() !== '' && statoFiltro.value === 'TUTTI' && filtriAvanzatiAttivi.value === 0)
+
+/** Dallo stato vuoto: il pulsante premuto sparisce, quindi il cursore torna nella ricerca. */
+function ripartiDallaRicerca() {
+  pulisciFiltri()
+  campoRicerca.value?.$el?.focus()
+}
+
 function pulisciFiltri() {
   clearTimeout(debounceHandle)
   ricercaInput.value = ''
@@ -274,7 +284,7 @@ const conteggioTesto = computed(() => {
 
     <section class="mb-3.5">
       <div class="flex flex-wrap items-center gap-2.5">
-        <Input v-model="ricercaInput" type="search" autocomplete="off" aria-label="Cerca paziente o piano" placeholder="Cerca paziente o piano…" class="min-w-40 flex-1 sm:min-w-70 bg-(--surf) dark:bg-(--surf)" />
+        <Input ref="campoRicerca" v-model="ricercaInput" type="search" autocomplete="off" aria-label="Cerca paziente o piano" placeholder="Cerca paziente o piano…" class="min-w-40 flex-1 sm:min-w-70 bg-(--surf) dark:bg-(--surf)" />
         <PulsanteFiltri v-model:aperto="filtriAvanzatiAperti" :attivi="filtriAvanzatiAttivi" />
         <div class="flex flex-wrap gap-1.5">
           <Button
@@ -452,8 +462,11 @@ const conteggioTesto = computed(() => {
       <StatoVuoto v-else-if="!filtriAttivi" :icona="Utensils" titolo="Nessun piano presente" testo="Inizia creando il primo piano alimentare per un tuo paziente." livello="h2">
         <Button as-child class="active:not-aria-[haspopup]:translate-y-0.5"><router-link to="/piani-alimentari/nuovo"><Plus /> Nuovo piano</router-link></Button>
       </StatoVuoto>
-      <StatoVuoto v-else :icona="SearchX" titolo="Nessun risultato trovato" testo="Prova a modificare o resettare i filtri applicati." livello="h2">
-        <Button type="button" variant="neutral" @click="pulisciFiltri"><FilterX /> Pulisci filtri</Button>
+      <StatoVuoto v-else-if="soloRicerca" :icona="SearchX" class="wrap-anywhere" :titolo="`Nessun piano per «${ricercaEffettiva.trim()}»`" testo="Controlla come è scritto o prova con meno lettere." livello="h2">
+        <Button type="button" variant="neutral" @click="ripartiDallaRicerca"><X /> Cancella ricerca</Button>
+      </StatoVuoto>
+      <StatoVuoto v-else :icona="SearchX" titolo="Nessun risultato trovato" testo="Prova a modificare o a togliere i filtri." livello="h2">
+        <Button type="button" variant="neutral" @click="ripartiDallaRicerca"><FilterX /> Pulisci filtri</Button>
       </StatoVuoto>
 
       <div

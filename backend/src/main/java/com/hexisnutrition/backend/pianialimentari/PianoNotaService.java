@@ -1,5 +1,8 @@
 package com.hexisnutrition.backend.pianialimentari;
 
+import com.hexisnutrition.backend.pazienti.Paziente;
+import com.hexisnutrition.backend.pazienti.PazienteArchiviatoException;
+import com.hexisnutrition.backend.pazienti.PazienteRepository;
 import com.hexisnutrition.backend.professionisti.Professionista;
 import com.hexisnutrition.backend.professionisti.ProfessionistaRepository;
 import org.springframework.stereotype.Service;
@@ -16,12 +19,15 @@ public class PianoNotaService {
     private final PianoAlimentareRepository pianoAlimentareRepository;
     private final PianoNotaRepository pianoNotaRepository;
     private final ProfessionistaRepository professionistaRepository;
+    private final PazienteRepository pazienteRepository;
 
     public PianoNotaService(PianoAlimentareRepository pianoAlimentareRepository,
-            PianoNotaRepository pianoNotaRepository, ProfessionistaRepository professionistaRepository) {
+            PianoNotaRepository pianoNotaRepository, ProfessionistaRepository professionistaRepository,
+            PazienteRepository pazienteRepository) {
         this.pianoAlimentareRepository = pianoAlimentareRepository;
         this.pianoNotaRepository = pianoNotaRepository;
         this.professionistaRepository = professionistaRepository;
+        this.pazienteRepository = pazienteRepository;
     }
 
     /** Note del piano, dalla data più recente; sempre consultabili (per una bozza l'elenco è vuoto). */
@@ -61,11 +67,14 @@ public class PianoNotaService {
         return piano;
     }
 
-    /** Solo un piano attivo accetta modifiche alle note: la scadenza (data di fine passata) lo rende solo consultabile. */
+    /** Solo un piano attivo accetta modifiche alle note: la scadenza (data di fine passata) o il paziente archiviato lo rendono solo consultabile. */
     private void pianoModificabileConNote(UUID professionistaId, UUID pianoId) {
         PianoAlimentare piano = pianoDiProprieta(professionistaId, pianoId);
         if (piano.statoEffettivo() != StatoPianoVisualizzato.ATTIVO) {
             throw new PianoNoteNonModificabiliException();
+        }
+        if (pazienteRepository.findById(piano.getPazienteId()).filter(Paziente::isArchiviato).isPresent()) {
+            throw new PazienteArchiviatoException();
         }
     }
 }

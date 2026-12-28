@@ -68,4 +68,53 @@ describe('AppuntamentoDettaglioDialog', () => {
     expect(cerca('elimina')).not.toBeNull()
     wrapper.unmount()
   })
+
+  describe('con più impegni sovrapposti', () => {
+    const gruppo = ['v1', 'v2', 'v3'].map((id, i) => ({ ...visita, id, pazienteCognome: `Cognome${i + 1}`, durataMinuti: 45 + i * 15 }))
+
+    async function montaGruppo(indice: number, impegni = gruppo) {
+      const wrapper = mount(AppuntamentoDettaglioDialog, {
+        attachTo: document.body, props: { aperto: true, appuntamento: impegni[indice]!, gruppo: impegni },
+      })
+      await flushPromises()
+      return wrapper
+    }
+    const premi = (tasto: string) =>
+      cerca('scorri')!.dispatchEvent(new KeyboardEvent('keydown', { key: tasto, bubbles: true }))
+
+    it('dice a che punto si è e l\'orario di tutto il gruppo, e scorre con i pulsanti', async () => {
+      const wrapper = await montaGruppo(1)
+      expect(cerca('scorri')!.textContent).toContain('2 di 3')
+      expect(cerca('scorri')!.textContent).toContain('10:00–11:15')
+      cerca('precedente')!.click()
+      cerca('successivo')!.click()
+      expect(wrapper.emitted('vai')).toEqual([['v1'], ['v3']])
+      wrapper.unmount()
+    })
+
+    it('scorre anche con le frecce della tastiera', async () => {
+      const wrapper = await montaGruppo(1)
+      premi('ArrowLeft')
+      premi('ArrowRight')
+      expect(wrapper.emitted('vai')).toEqual([['v1'], ['v3']])
+      wrapper.unmount()
+    })
+
+    it('agli estremi si ferma, senza togliere il fuoco al pulsante', async () => {
+      const wrapper = await montaGruppo(2)
+      expect(cerca('successivo')!.getAttribute('aria-disabled')).toBe('true')
+      expect(cerca('successivo')!.hasAttribute('disabled')).toBe(false)
+      expect(cerca('precedente')!.getAttribute('aria-disabled')).toBe('false')
+      cerca('successivo')!.click()
+      premi('ArrowRight')
+      expect(wrapper.emitted('vai')).toBeUndefined()
+      wrapper.unmount()
+    })
+
+    it('con un impegno solo resta il popup di sempre', async () => {
+      const wrapper = await montaGruppo(0, gruppo.slice(0, 1))
+      expect(cerca('scorri')).toBeNull()
+      wrapper.unmount()
+    })
+  })
 })

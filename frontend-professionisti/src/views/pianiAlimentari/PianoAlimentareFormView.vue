@@ -3,7 +3,7 @@ import { LIMITI_CAMPI } from '@/config/limitiCampi'
 import ContatoreCaratteri from '@/components/form/ContatoreCaratteri.vue'
 import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
 import { scorriAlPrimoErrore } from '@/utils/form'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useIntersectionObserver } from '@vueuse/core'
 import { toast } from 'vue-sonner'
@@ -50,6 +50,7 @@ import PianoNoteSheet from '@/components/pianiAlimentari/PianoNoteSheet.vue'
 import PianoStampa from '@/components/pianiAlimentari/PianoStampa.vue'
 import { useAuthStore } from '@/stores/auth'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { portaFuoco } from '@/utils/fuoco'
 import { nomeAlimentoLeggibile } from '@/utils/testo'
 import { applicaSostituzione, stessoAlimento } from '@/utils/sostituzioneAlimento'
 import type { DatiAlimentoRiga, ValoreMantenuto } from '@/utils/sostituzioneAlimento'
@@ -202,8 +203,9 @@ const pronto = computed(() => piano.value !== null || pazienteSelezionato.value 
 // Un piano nuovo, in bozza o attivo è modificabile (la modalità compresa); il backend risponde 409
 // altrimenti. Per un piano concluso modalitaScelta resta quella caricata dal server (vedi applicaPiano).
 const modalitaAttiva = computed(() => modalitaScelta.value)
-const modalitaModificabile = computed(() => !piano.value || piano.value.stato !== 'CONCLUSO')
-// Un piano concluso (scaduto o terminato) è solo consultabile: nessun campo modificabile, niente "Salva".
+const pazienteArchiviato = computed(() => piano.value?.pazienteArchiviato === true)
+const modalitaModificabile = computed(() => !piano.value || (piano.value.stato !== 'CONCLUSO' && !pazienteArchiviato.value))
+// Un piano concluso (scaduto o terminato), o di un paziente archiviato, è solo consultabile: nessun campo modificabile, niente "Salva".
 const solaLettura = computed(() => !modalitaModificabile.value)
 /** Un piano concluso si apre per leggerlo: i campi disabilitati restano a contrasto pieno, senza i suggerimenti di compilazione. */
 const classiSolaLettura = computed(() =>
@@ -222,8 +224,10 @@ const BADGE_STATO: Record<StatoPagina, { etichetta: string; classi: string }> = 
 }
 
 const testoRiquadroSolaLettura = computed(() => {
-  const fine = piano.value?.dataFine
-  return `Piano concluso${fine ? ` il ${formattaDataItalianaConMese(fine)}` : ''}: contenuti e note sono consultabili in sola lettura. Per proseguire, duplicalo come nuovo piano.`
+  if (piano.value?.stato !== 'CONCLUSO') return 'Paziente archiviato: ripristinalo per modificare il piano.'
+  const fine = piano.value.dataFine
+  const seguito = pazienteArchiviato.value ? 'Il paziente è archiviato: ripristinalo per duplicare il piano.' : 'Per proseguire, duplicalo come nuovo piano.'
+  return `Piano concluso${fine ? ` il ${formattaDataItalianaConMese(fine)}` : ''}: contenuti e note sono consultabili in sola lettura. ${seguito}`
 })
 
 // Note di aggiornamento: si consultano su ogni piano non in bozza e si inseriscono solo con piano attivo.
@@ -1269,6 +1273,13 @@ const CONTENUTO_MANCANTE: Record<ModalitaPiano, string> = {
 const pianoAttivoDaConcludere = ref<{ nome: string; dataInizio: string; dataFine: string | null } | null>(null)
 const confermaAttivazioneAperta = ref(false)
 
+/** «Attiva piano» sparisce quando il piano è attivo: il fuoco passa a «Note», che ne prende il posto. */
+function fuocoAttivazione(evento?: Event) {
+  evento?.preventDefault()
+  const pulsante = (nome: string) => document.querySelector<HTMLElement>(`[data-test="${nome}"]`)
+  portaFuoco(pulsante('attiva-piano') ?? pulsante('apri-note'))
+}
+
 async function richiediAttivazione() {
   if (!piano.value || attivazioneInCorso.value) return
   // Prima i controlli del form (data di fine obbligatoria compresa): la conferma arriva solo se si può salvare.
@@ -1331,6 +1342,10 @@ async function attivaPiano() {
       : messaggioErroreSalvataggio(errore, 'Non è stato possibile attivare il piano.'))
   } finally {
     attivazioneInCorso.value = false
+    // Senza attivazione si interviene solo se il pulsante, disattivato nell'attesa, ha perso il fuoco.
+    void nextTick(() => {
+      if (piano.value?.stato === 'ATTIVO' || document.activeElement === document.body) fuocoAttivazione()
+    })
   }
 }
 
@@ -1462,7 +1477,7 @@ function stampaPdf() {
             </Button>
             <!-- Con inizio futuro il pulsante resta, disattivato, e dice da quando si può attivare. -->
             <Button
-              v-if="piano && statoPagina === 'BOZZA'"
+              v-if="piano && statoPagina === 'BOZZA' && !pazienteArchiviato"
               type="button" variant="secondary" data-test="attiva-piano"
               :disabled="attivazioneInCorso || inizioFuturo"
               @click="richiediAttivazione"
@@ -1477,7 +1492,7 @@ function stampaPdf() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" class="w-56">
-                <DropdownMenuItem data-test="duplica-piano" class="cursor-pointer" @click="duplicaPiano">
+                <DropdownMenuItem v-if="!pazienteArchiviato" data-test="duplica-piano" class="cursor-pointer" @click="duplicaPiano">
                   <Copy />
                   Duplica piano
                 </DropdownMenuItem>
@@ -1485,9 +1500,9 @@ function stampaPdf() {
                   <Printer />
                   Stampa PDF
                 </DropdownMenuItem>
-                <DropdownMenuSeparator v-if="statoPagina === 'BOZZA'" />
+                <DropdownMenuSeparator v-if="statoPagina === 'BOZZA' && !pazienteArchiviato" />
                 <DropdownMenuItem
-                  v-if="statoPagina === 'BOZZA'" data-test="elimina-piano"
+                  v-if="statoPagina === 'BOZZA' && !pazienteArchiviato" data-test="elimina-piano"
                   variant="destructive" class="cursor-pointer text-(--danger) focus:text-(--danger)"
                   @click="confermaEliminaAperta = true"
                 >
@@ -1504,9 +1519,14 @@ function stampaPdf() {
           class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-(--bd) bg-(--surf) px-4 py-3 text-sm text-(--fg2) print:hidden"
         >
           <span>{{ testoRiquadroSolaLettura }}</span>
-          <Button type="button" variant="link" data-test="link-note" class="h-auto px-0 font-semibold" @click="noteAperte = true">
-            Vedi note
-          </Button>
+          <span class="flex flex-wrap gap-x-4 gap-y-1">
+            <Button v-if="statoPagina !== 'BOZZA'" type="button" variant="link" data-test="link-note" class="h-auto px-0 font-semibold" @click="noteAperte = true">
+              Vedi note
+            </Button>
+            <Button v-if="pazienteArchiviato && piano" as-child variant="link" class="h-auto px-0 font-semibold">
+              <router-link :to="`/pazienti/${piano.pazienteId}`" data-test="link-scheda-archiviato">Apri la scheda</router-link>
+            </Button>
+          </span>
         </div>
 
         <!-- Su mobile le tre voci si dividono la riga e vanno a capo al loro interno: nessuna resta fuori schermo. -->
@@ -2114,7 +2134,7 @@ function stampaPdf() {
       :piano-id="piano.id"
       :nome-piano="piano.nome"
       :note="note"
-      :modificabile="statoPagina === 'ATTIVO'"
+      :modificabile="statoPagina === 'ATTIVO' && !pazienteArchiviato"
       @aggiunta="onNotaAggiunta"
       @eliminata="onNotaEliminata"
     />
@@ -2152,7 +2172,7 @@ function stampaPdf() {
     </AlertDialog>
 
     <AlertDialog v-model:open="confermaAttivazioneAperta">
-      <AlertDialogContent data-test="conferma-attivazione">
+      <AlertDialogContent data-test="conferma-attivazione" @close-auto-focus="fuocoAttivazione">
         <AlertDialogHeader>
           <AlertDialogTitle>Attivare questo piano?</AlertDialogTitle>
           <AlertDialogDescription as="div" class="space-y-2">
