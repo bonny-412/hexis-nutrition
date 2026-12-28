@@ -7,8 +7,8 @@ import {
 // Regressioni del collaudo del 27/11/2026, gruppo 5.
 describe('validatori del piano', () => {
   it('bug 10: un obiettivo di 0 kcal non è valido', () => {
-    expect(erroreObiettivoKcal('0')).toBe("L'obiettivo deve essere maggiore di 0 kcal.")
-    expect(erroreObiettivoKcal('0,0')).toBe("L'obiettivo deve essere maggiore di 0 kcal.")
+    expect(erroreObiettivoKcal('0')).toBe('Le kcal al giorno devono essere più di 0.')
+    expect(erroreObiettivoKcal('0,0')).toBe('Le kcal al giorno devono essere più di 0.')
     expect(erroreObiettivoKcal('')).toBe('Il valore è obbligatorio.')
     expect(erroreObiettivoKcal('2331')).toBeUndefined()
   })

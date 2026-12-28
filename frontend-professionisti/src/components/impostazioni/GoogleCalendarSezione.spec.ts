@@ -220,20 +220,42 @@ describe('dettagli su Google', () => {
   })
 })
 
+describe('anteprima di come si vede su Google', () => {
+  const anteprima = () => wrapper!.get('[data-test="anteprima-google"]').findAll('li').map((v) => v.text().replace(/^\d\d:\d\d\s*/, ''))
+  const GENERICI = ['Visita', 'Videoconsulto', 'Promemoria']
+
+  it('mostra i nomi solo con i dettagli completi, e cambia con l\'interruttore', async () => {
+    vi.mocked(api.impostaDettagliGoogle).mockResolvedValue(undefined)
+    await monta()
+    expect(anteprima()).toEqual(GENERICI)
+
+    vi.mocked(api.statoGoogleCalendar).mockResolvedValue(stato({ dettagli: 'COMPLETI' }))
+    document.querySelector<HTMLElement>('[data-slot="switch"]')!.click()
+    await flushPromises()
+    expect(anteprima()).toEqual(['Visita – Luca Bianchi', 'Videoconsulto – Sara Conti', 'Chiamare il commercialista'])
+  })
+
+  it('prima di collegare mostra i titoli senza nomi', async () => {
+    vi.mocked(api.statoGoogleCalendar).mockResolvedValue(stato({ collegato: false, email: null, stato: null, dettagli: null }))
+    await monta()
+    expect(anteprima()).toEqual(GENERICI)
+  })
+})
+
 describe('disposizione', () => {
   const scheda = () => wrapper!.get('[data-test="google-calendar-sezione"]').classes()
 
   it('da non collegato mette il pulsante a destra e la nota sotto il testo', async () => {
     vi.mocked(api.statoGoogleCalendar).mockResolvedValue(stato({ collegato: false, email: null, stato: null }))
     await monta()
-    expect(scheda()).toContain('sm:grid')
-    expect(wrapper!.get('[data-test="google-collega"]').classes()).toContain('sm:col-start-2')
+    expect(scheda()).toContain('sm:grid-cols-[minmax(0,1fr)_auto]')
+    expect(wrapper!.find('[data-test="google-collega"]').exists()).toBe(true)
     const nota = wrapper!.findAll('p').find((p) => p.text().startsWith('Ti porteremo su Google'))!
-    expect(nota.classes()).toEqual(expect.arrayContaining(['sm:col-start-1', 'sm:row-start-2']))
+    expect(nota.element.parentElement!.textContent).toContain('compaiono nel tuo Google Calendar')
   })
 
   it('da collegato resta com\'è', async () => {
     await monta()
-    expect(scheda()).not.toContain('sm:grid')
+    expect(scheda()).not.toContain('sm:grid-cols-[minmax(0,1fr)_auto]')
   })
 })

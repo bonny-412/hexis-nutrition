@@ -29,7 +29,19 @@ Un agente ha provato i flussi in cerca di bug, l'altro l'aspetto (chiara, accatt
 - Uscendo dall'Agenda e rientrando dal menu si riparte dalla vista predefinita.
 - Avviso in console «Missing Description» in alcune finestre, solo in sviluppo.
 
-## Proposte, da decidere con Andrea
+## Proposte: fatte tutte e nove il 28 dicembre 2026
+
+«Si parti dalle 9 proposte» (Andrea). Le scelte di dettaglio sono di Claude, da correggere se serve:
+
+- **1**: l'avviso dice quali giorni sono vuoti (fino a tre, poi il numero) e si può attivare lo stesso. Negli Esempi non ci sono giorni.
+- **3**: la pagina intera di errore resta solo all'avvio, quando non c'è ancora un profilo.
+- **4**: a parità di pertinenza vengono prima gli alimenti già usati nei piani, poi quelli comuni; condensato, in polvere, di bufala, di anatra e simili dopo. «Aggiungi alimento» parte dai dieci usati di recente.
+- **5**: visita negli ultimi 60 giorni, nessun piano attivo né in bozza. In Pazienti c'è il filtro «Piano alimentare».
+- **6**: «obiettivo» resta solo accanto alla linea del grafico della settimana.
+- **9**: «Sostituisci» propone anche le altre righe uguali di tutti gli esempi.
+
+L'elenco originale:
+
 
 1. «Attiva piano» anche nella barra in basso dopo il salvataggio, e avviso se ci sono giorni vuoti.
 2. Sola lettura che si riconosce: kcal e date come testo; «Duplica piano» nel riquadro del piano concluso.
@@ -37,7 +49,7 @@ Un agente ha provato i flussi in cerca di bug, l'altro l'aspetto (chiara, accatt
 4. Alimenti comuni o usati di recente per primi: «latte di vacca» propone il condensato zuccherato.
 5. «Da fare»: pazienti visitati senza un piano.
 6. «kcal al giorno» nei piani, lasciando «Obiettivo» alla finalità.
-7. Impostazioni a righe invece di tre riquadri uguali.
+7. Impostazioni a righe invece di tre riquadri uguali. Poi rifatte a gruppi con una card ciascuno (bozzetto D, scelto da Andrea il 28/12/2026).
 8. Scheda paziente tra 640 e 1023 px: schede al posto del menu a tendina.
 9. «Sostituisci» anche negli Esempi.
 
@@ -53,4 +65,4 @@ Telefono vero, Safari, Firefox, Google Calendar, stampa su carta, trascinamenti,
 
 ## Verifica
 
-Backend 589/589, frontend 827/827, vue-tsc pulito. Le correzioni principali sono state riprovate dal vivo a 1440 e 375 px, tema chiaro. Nessun test nuovo; aggiornato quello sullo spazio di «Avvia» nell'Agenda.
+Backend 597/597, frontend 851/851, vue-tsc pulito (28/12/2026, con i test nuovi per le proposte e le Impostazioni). Le correzioni principali sono state riprovate dal vivo a 1440 e 375 px, tema chiaro. Durante la revisione nessun test nuovo; aggiornato quello sullo spazio di «Avvia» nell'Agenda.

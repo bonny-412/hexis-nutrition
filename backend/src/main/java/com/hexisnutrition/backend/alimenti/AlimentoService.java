@@ -8,10 +8,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class AlimentoService {
+
+    /** Quanti alimenti già usati salgono in cima ai risultati, a parità di pertinenza. */
+    private static final int MASSIMO_USATI = 200;
 
     private final AlimentoRepository alimentoRepository;
 
@@ -35,7 +42,8 @@ public class AlimentoService {
         }
         if (criteri.perPertinenza()) {
             specifiche.add(criteri.ricerca() != null && !criteri.ricerca().isBlank()
-                    ? AlimentoSpecifications.ordinataPerPertinenza(criteri.ricerca())
+                    ? AlimentoSpecifications.ordinataPerPertinenza(criteri.ricerca(),
+                            alimentoRepository.usatiDiRecente(professionistaId, MASSIMO_USATI))
                     : AlimentoSpecifications.ordinataPerNome());
         }
         if (criteri.fonte() == FonteAlimento.BDA) {
@@ -44,6 +52,14 @@ public class AlimentoService {
             specifiche.add(AlimentoSpecifications.soloPersonalizzati());
         }
         return alimentoRepository.findAll(Specification.allOf(specifiche), pageable);
+    }
+
+    /** Gli ultimi alimenti messi nei piani, dal più recente: si propongono prima ancora di cercare. */
+    public List<Alimento> recenti(UUID professionistaId, int massimo) {
+        List<UUID> ids = alimentoRepository.usatiDiRecente(professionistaId, massimo);
+        Map<UUID, Alimento> perId = alimentoRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(Alimento::getId, Function.identity()));
+        return ids.stream().map(perId::get).filter(Objects::nonNull).toList();
     }
 
     @Transactional

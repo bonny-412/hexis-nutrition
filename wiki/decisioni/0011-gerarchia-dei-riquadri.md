@@ -58,3 +58,4 @@ La testata petrolio (Dashboard e paziente) è l'identità della pagina, non un r
 - **Spazio interno delle card**: 14 px (`p-3.5`) per i pannelli di strumenti, 20 px (`p-5`) per i contenuti.
 - **Selezione** in tab e selettori: menta con testo petrolio (`--mint`, `--green-d`); il verde pieno è solo dell'azione principale.
 - **Link «Torna a…»**: allineato al bordo del titolo, con 8 px di stacco.
+- **Impostazioni a gruppi** (2026-12-28, bozzetto D scelto da Andrea; sostituisce la versione a righe senza card dello stesso giorno): tre gruppi (Accesso, Collegamenti, Aspetto), con il titolo a sinistra come indice e una sola card a destra (`components/impostazioni/GruppoImpostazioni.vue`). Dentro la card le voci sono righe divise da una linea (`RigaImpostazione.vue`), con il comando a destra. Sotto i 1024 px il titolo va sopra la card.

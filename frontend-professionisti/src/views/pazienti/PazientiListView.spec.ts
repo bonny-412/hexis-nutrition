@@ -79,6 +79,29 @@ describe('PazientiListView', () => {
     wrapper.unmount()
   })
 
+  it('da «Senza piano» della Dashboard arriva già filtrata, con i filtri in vista, e pulisce l\'indirizzo', async () => {
+    vi.mocked(pazientiApi.cerca).mockClear()
+    vi.mocked(pazientiApi.cerca).mockResolvedValue(paginaCon([pazienteEsempio]))
+    const wrapper = await montaView(false, '/pazienti?piano=nessuno&ultimaVisitaDa=2026-10-29')
+
+    expect(pazientiApi.cerca).toHaveBeenCalledTimes(1)
+    expect(pazientiApi.cerca).toHaveBeenCalledWith(expect.objectContaining({
+      senzaPiano: true, dataUltimaVisitaDa: '2026-10-29', ordinaPer: 'dataUltimaVisita', direzione: 'desc',
+    }))
+    expect(wrapper.get('#filtro-piano').text()).toBe('Senza attivo o bozza')
+    expect(wrapper.vm.$route.query).toEqual({})
+    wrapper.unmount()
+  })
+
+  it('ignora una data non valida nell\'indirizzo', async () => {
+    vi.mocked(pazientiApi.cerca).mockClear()
+    vi.mocked(pazientiApi.cerca).mockResolvedValue(paginaCon([pazienteEsempio]))
+    const wrapper = await montaView(false, '/pazienti?piano=nessuno&ultimaVisitaDa=ieri')
+
+    expect(pazientiApi.cerca).toHaveBeenCalledWith(expect.objectContaining({ senzaPiano: true, dataUltimaVisitaDa: undefined }))
+    wrapper.unmount()
+  })
+
   it('mostra i pazienti caricati dal backend con le colonne reali', async () => {
     vi.mocked(pazientiApi.cerca).mockResolvedValue(paginaCon([pazienteEsempio]))
     const wrapper = await montaView()

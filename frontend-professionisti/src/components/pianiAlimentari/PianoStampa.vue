@@ -133,7 +133,7 @@ function valoreMacro(testo: string, unita: string) {
       <dl class="sp-dati">
         <div><dt>Per</dt><dd>{{ paziente }}</dd></div>
         <div><dt>Periodo</dt><dd>{{ periodo }}</dd></div>
-        <div v-if="obiettivoKcal"><dt>Obiettivo</dt><dd>{{ obiettivoKcal }} kcal al giorno</dd></div>
+        <div v-if="obiettivoKcal"><dt>Kcal al giorno</dt><dd>{{ obiettivoKcal }}</dd></div>
       </dl>
 
       <p v-if="vuoto" class="sp-vuoto">Il piano non contiene ancora alimenti.</p>

@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { onMounted, provide, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Toaster } from '@/components/ui/sonner'
-import { segnalaErroreConnessione } from '@/composables/useErroreConnessione'
 import CorniceAvvio from '@/components/CorniceAvvio.vue'
 import ErroreConnessioneView from '@/views/ErroreConnessioneView.vue'
 import SessioneScadutaDialog from '@/components/auth/SessioneScadutaDialog.vue'
@@ -14,9 +13,8 @@ const route = useRoute()
 const router = useRouter()
 const avvio = ref(!!props.ripristinaSessione)
 const riprovaInCorso = ref(false)
+/** Solo all'avvio, senza ancora un profilo: dopo, ogni pagina mostra il suo errore e menu e header restano. */
 const erroreConnessione = ref(false)
-
-provide(segnalaErroreConnessione, () => { erroreConnessione.value = true })
 
 watch(() => route.fullPath, () => { erroreConnessione.value = false })
 
@@ -46,7 +44,7 @@ onMounted(() => {
   <AvvisoCodiceRecuperoDialog />
   <DueFattoriObbligatorioDialog />
   <Teleport to="body">
-    <!-- Al centro e sotto l'header: in alto a destra coprivano ricerca, notifiche e profilo, in basso la barra Annulla/Salva. -->
-    <Toaster rich-colors close-button close-button-position="top-right" position="top-center" :offset="{ top: '72px' }" :mobile-offset="{ top: '72px' }" :duration="5000" />
+    <!-- In alto a destra ma sotto l'header, per non coprire ricerca, notifiche e profilo; in basso coprirebbero la barra Annulla/Salva. -->
+    <Toaster rich-colors close-button close-button-position="top-right" position="top-right" :offset="{ top: '72px', right: '26px' }" :mobile-offset="{ top: '72px' }" :duration="5000" />
   </Teleport>
 </template>

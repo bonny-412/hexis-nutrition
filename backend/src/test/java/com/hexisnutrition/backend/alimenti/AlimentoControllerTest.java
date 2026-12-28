@@ -1,5 +1,21 @@
 package com.hexisnutrition.backend.alimenti;
 
+import java.time.LocalDate;
+import org.springframework.jdbc.core.JdbcTemplate;
+import com.hexisnutrition.backend.pianialimentari.TipoPasto;
+import com.hexisnutrition.backend.pianialimentari.PianoEsempioRepository;
+import com.hexisnutrition.backend.pianialimentari.PianoEsempio;
+import com.hexisnutrition.backend.pianialimentari.PianoAlimentoRigaRepository;
+import com.hexisnutrition.backend.pianialimentari.PianoAlimentoRiga;
+import com.hexisnutrition.backend.pianialimentari.PianoAlimentareRepository;
+import com.hexisnutrition.backend.pianialimentari.PianoAlimentare;
+import com.hexisnutrition.backend.pianialimentari.PastoRepository;
+import com.hexisnutrition.backend.pianialimentari.Pasto;
+import com.hexisnutrition.backend.pianialimentari.ModalitaPiano;
+import com.hexisnutrition.backend.pianialimentari.GiornoSettimana;
+import com.hexisnutrition.backend.pazienti.Sesso;
+import com.hexisnutrition.backend.pazienti.PazienteRepository;
+import com.hexisnutrition.backend.pazienti.Paziente;
 import com.hexisnutrition.backend.auth.JwtService;
 import com.hexisnutrition.backend.auth.Ruolo;
 import com.hexisnutrition.backend.professionisti.Professionista;
@@ -35,6 +51,24 @@ class AlimentoControllerTest extends AbstractIntegrationTest {
     @Autowired
     private JwtService jwtService;
 
+    @Autowired
+    private PazienteRepository pazienteRepository;
+
+    @Autowired
+    private PianoAlimentareRepository pianoRepository;
+
+    @Autowired
+    private PastoRepository pastoRepository;
+
+    @Autowired
+    private PianoEsempioRepository esempioRepository;
+
+    @Autowired
+    private PianoAlimentoRigaRepository rigaRepository;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
     // Righe BDA-shaped (professionista_id nullo) create da un test: pulite in @AfterEach
     // anche se un'asserzione del test fallisce, per non lasciare righe fasulle permanenti
     // nel database di test condiviso (alimenti è escluso dal TRUNCATE globale).
@@ -47,6 +81,8 @@ class AlimentoControllerTest extends AbstractIntegrationTest {
                 .forEach(alimentoRepository::delete);
         bdaCreatiInQuestoTest.forEach(id -> alimentoRepository.findById(id).ifPresent(alimentoRepository::delete));
         bdaCreatiInQuestoTest.clear();
+        pianoRepository.deleteAll();
+        pazienteRepository.deleteAll();
         professionistaRepository.deleteAll();
     }
 
@@ -475,5 +511,113 @@ class AlimentoControllerTest extends AbstractIntegrationTest {
         assertThat(alimentoRepository.findAll().stream()
                 .filter(a -> professionista.getId().equals(a.getProfessionistaId()))
                 .map(Alimento::getNome)).containsExactly("Olio al limite");
+    }
+
+    // ---- Usati di recente e ordine per pertinenza (proposta 4 del terzo giro) ----
+
+    /** Un piano con le righe date, modificato l'ultima volta tot giorni fa. */
+    private void creaPianoCon(Professionista professionista, ModalitaPiano modalita, int giorniFa, Alimento... alimenti) {
+        Paziente paziente = pazienteRepository.save(new Paziente(professionista.getId(), "Paziente", "Di prova", UUID.randomUUID().toString().substring(0, 16),
+                "paz-" + UUID.randomUUID() + "@example.com", null, LocalDate.of(1990, 1, 1), Sesso.M, null, null, null));
+        PianoAlimentare piano = pianoRepository.save(
+                new PianoAlimentare(paziente.getId(), professionista.getId(), null, "Piano", modalita));
+        UUID contenitore = modalita == ModalitaPiano.ESEMPI
+                ? esempioRepository.save(new PianoEsempio(piano.getId(), TipoPasto.COLAZIONE, "Esempio", 0, null)).getId()
+                : pastoRepository.save(new Pasto(piano.getId(), GiornoSettimana.LUNEDI, "Colazione", TipoPasto.COLAZIONE, null, 0)).getId();
+        BigDecimal dieci = BigDecimal.TEN;
+        for (int i = 0; i < alimenti.length; i++) {
+            rigaRepository.save(modalita == ModalitaPiano.ESEMPI
+                    ? PianoAlimentoRiga.perEsempio(contenitore, alimenti[i].getId(), alimenti[i].getNome(), dieci, dieci, dieci, dieci,
+                            null, null, null, null, null, dieci, i)
+                    : PianoAlimentoRiga.perPasto(contenitore, alimenti[i].getId(), alimenti[i].getNome(), dieci, dieci, dieci, dieci,
+                            null, null, null, null, null, dieci, i));
+        }
+        jdbc.update("update piani_alimentari set aggiornato_il = now() - make_interval(days => ?) where id = ?", giorniFa, piano.getId());
+    }
+
+    @Test
+    void recentiSenzaAutenticazioneRestituisce401() throws Exception {
+        mockMvc.perform(get("/alimenti/recenti")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void recentiSenzaPianiRestituisceUnElencoVuoto() throws Exception {
+        Professionista professionista = professionistaRepository.save(
+                new Professionista("prof-recenti0@example.com", "hash", "A", "A"));
+        creaAlimento(professionista.getId(), "Mai usato", "Varie");
+
+        mockMvc.perform(get("/alimenti/recenti").header("Authorization", "Bearer " + tokenPer(professionista)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void recentiVaDalPianoModificatoPerUltimoEAParitaMettePrimaIPiuRipetutiSenzaDoppioni() throws Exception {
+        Professionista professionista = professionistaRepository.save(
+                new Professionista("prof-recenti1@example.com", "hash", "A", "A"));
+        Alimento vecchio = creaAlimento(professionista.getId(), "Vecchio", "Varie");
+        Alimento unaVolta = creaAlimento(professionista.getId(), "Una volta", "Varie");
+        Alimento dueVolte = creaAlimento(professionista.getId(), "Due volte", "Varie");
+        creaPianoCon(professionista, ModalitaPiano.PASTI, 9, vecchio, vecchio, vecchio);
+        creaPianoCon(professionista, ModalitaPiano.PASTI, 1, unaVolta, dueVolte, dueVolte);
+
+        mockMvc.perform(get("/alimenti/recenti").header("Authorization", "Bearer " + tokenPer(professionista)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].nome", org.hamcrest.Matchers.contains("Due volte", "Una volta", "Vecchio")));
+    }
+
+    @Test
+    void recentiComprendeGliEsempiENonIPianiDiUnAltroProfessionista() throws Exception {
+        Professionista mio = professionistaRepository.save(new Professionista("prof-recenti2a@example.com", "hash", "A", "A"));
+        Professionista altro = professionistaRepository.save(new Professionista("prof-recenti2b@example.com", "hash", "B", "B"));
+        Alimento bdaMio = creaAlimento(null, "BDA usato da me recenti2", "Varie");
+        Alimento bdaAltrui = creaAlimento(null, "BDA usato da altri recenti2", "Varie");
+        creaPianoCon(mio, ModalitaPiano.ESEMPI, 1, bdaMio);
+        creaPianoCon(altro, ModalitaPiano.PASTI, 0, bdaAltrui);
+
+        mockMvc.perform(get("/alimenti/recenti").header("Authorization", "Bearer " + tokenPer(mio)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].nome", org.hamcrest.Matchers.contains("BDA usato da me recenti2")));
+    }
+
+    @Test
+    void recentiSiFermaADieciEIgnoraGliAlimentiEliminati() throws Exception {
+        Professionista professionista = professionistaRepository.save(
+                new Professionista("prof-recenti3@example.com", "hash", "A", "A"));
+        Alimento eliminato = creaAlimento(professionista.getId(), "Eliminato", "Varie");
+        Alimento[] dodici = new Alimento[12];
+        for (int i = 0; i < dodici.length; i++) {
+            dodici[i] = creaAlimento(professionista.getId(), "Alimento " + i, "Varie");
+        }
+        creaPianoCon(professionista, ModalitaPiano.PASTI, 1, dodici);
+        creaPianoCon(professionista, ModalitaPiano.PASTI, 0, eliminato);
+        alimentoRepository.delete(eliminato);
+
+        mockMvc.perform(get("/alimenti/recenti").header("Authorization", "Bearer " + tokenPer(professionista)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(10))
+                .andExpect(jsonPath("$[*].nome", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("Eliminato"))));
+    }
+
+    @Test
+    void aParitaDiPertinenzaVengonoPrimaIGiaUsatiPoiIComuniPoiGliInsoliti() throws Exception {
+        Professionista professionista = professionistaRepository.save(
+                new Professionista("prof-recenti4@example.com", "hash", "A", "A"));
+        // Tutti iniziano col testo cercato. In ordine alfabetico: condensato, di bufala, intero, scremato.
+        creaAlimento(professionista.getId(), "Zxlatte condensato", "Varie");
+        creaAlimento(professionista.getId(), "Zxlatte di bufala", "Varie");
+        creaAlimento(professionista.getId(), "Zxlatte intero", "Varie");
+        Alimento usato = creaAlimento(professionista.getId(), "Zxlatte scremato", "Varie");
+        // Già usato, ma il testo sta solo dentro il nome: la pertinenza conta di più.
+        Alimento usatoMenoPertinente = creaAlimento(professionista.getId(), "Budino, zxlatte", "Varie");
+        creaPianoCon(professionista, ModalitaPiano.PASTI, 1, usato, usatoMenoPertinente);
+
+        mockMvc.perform(get("/alimenti/ricerca")
+                        .param("ricerca", "zxlatte")
+                        .param("ordinaPer", "pertinenza")
+                        .header("Authorization", "Bearer " + tokenPer(professionista)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenuto[*].nome", org.hamcrest.Matchers.contains(
+                        "Zxlatte scremato", "Zxlatte intero", "Zxlatte condensato", "Zxlatte di bufala", "Budino, zxlatte")));
     }
 }

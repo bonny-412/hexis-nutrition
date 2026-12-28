@@ -253,6 +253,9 @@ public class PazienteService {
         if (criteri.senzaProssimaVisita()) {
             specifiche.add(PazienteSpecifications.senzaProssimaVisita());
         }
+        if (criteri.senzaPiano()) {
+            specifiche.add(PazienteSpecifications.senzaPianoInCorso());
+        }
         Specification<Paziente> specifica = Specification.allOf(specifiche);
 
         Sort.Order ordinePrincipale = pageable.getSort().stream().findFirst().orElse(null);

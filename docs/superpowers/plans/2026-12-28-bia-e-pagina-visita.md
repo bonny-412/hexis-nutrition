@@ -12,6 +12,12 @@
 
 ## Prima di iniziare
 
+- [x] Capire quale referto usa Edoardo: «Composizione corporea riassuntiva». Si legge dalla forma delle lettere ([fonte](../../../wiki/sorgenti/2026-12-28-referto-usato-da-edoardo.md)).
+- [x] Andrea ha scaricato CSV e PDF dalla webapp ([fonte](../../../wiki/sorgenti/2026-12-28-csv-e-pdf-dalla-webapp.md)): il CSV si legge bene, «Salva come PDF» ha testo vero.
+- [ ] **Andrea decide tra CSV e PDF.** Con il CSV vanno riscritti i task 1, 2 e 4 prima di iniziare.
+- [x] Esami di donne: non ce ne sono (Andrea). Non blocca: il sesso si prende dalla scheda del paziente in Hexis, mai dal CSV, e per le donne il grafico mostra i punti senza curve finché non arriva un referto.
+- [x] Curve: quelle del referto (Andrea). Task 1, 2 e 4 riscritti per il referto riassuntivo.
+- [ ] Far confermare ad Andrea campi e controlli nuovi, scelti da Claude.
 - [ ] Chiedere ad Andrea le **piccolezze da cambiare nel bozzetto** (`.superpowers/giro-design/visita-bia.html`) e riportarle nei task 3-6.
 - [ ] Chiedere se scrivere i **test**. I blocchi «Test» valgono solo con il suo sì (allora si scrivono prima del codice). Senza, la verifica è quella indicata in ogni task.
 
@@ -59,13 +65,14 @@
 | `angoloFase` | `NUMERIC(4,1)` | > 0, max 30 |
 | `idratazionePerc` | `NUMERIC(4,1)` | > 0, max 100 |
 | `massaGrassaKg`, `massaMagraKg`, `massaCellulareKg` | `NUMERIC(5,1)` | > 0, max 500 |
-| `acquaTotaleL`, `acquaExtracellulareL` | `NUMERIC(5,1)` | > 0, max 300 |
-| `bcmi` | `NUMERIC(4,1)` | > 0, max 50 |
-| `metabolismoBasaleKcal`, `metabolismoAttivitaKcal` | `INTEGER` | > 0, max 15000 |
-| `rifMassaGrassa`, `rifMassaMagra`, `rifMassaCellulare`, `rifAcquaTotale`, `rifAcquaExtracellulare`, `rifAngoloFase`, `rifBcmi`, ognuno con `Min` e `Max` | `NUMERIC(5,1)` | 0-100 |
+| `acquaTotaleL`, `acquaExtracellulareL`, `acquaIntracellulareL` | `NUMERIC(5,1)` | > 0, max 300 |
+| `indiceNutrizionale` | `NUMERIC(6,1)` | > 0, max 10000 |
+| `metabolismoBasaleKcal` | `NUMERIC(6,1)` | > 0, max 15000 |
+| `rifMassaCellulareMin`, `rifMassaCellulareMax` | `NUMERIC(5,1)` | 0-100 |
+| `diffAcquaTotale`, `diffAcquaExtracellulare`, `diffAcquaIntracellulare`, `diffMassaMagra`, `diffMassaGrassa` | `NUMERIC(5,1)` | da -100 a 100 |
 
 - [ ] **1.** Scrivere la migrazione: `id UUID PRIMARY KEY`, `visita_id UUID NOT NULL UNIQUE REFERENCES visite(id)`, le colonne sopra in snake_case, `creato_il` come in `V11__create_plicometrie.sql`.
-- [ ] **2.** Entità, repository, request e response. Nella request, controllo tra campi con `@AssertTrue`: acqua extracellulare ≤ totale, ogni minimo ≤ massimo quando ci sono entrambi.
+- [ ] **2.** Entità, repository, request e response. Nella request, controllo tra campi con `@AssertTrue`: acqua extracellulare e intracellulare ≤ totale, minimo ≤ massimo quando ci sono entrambi.
 - [ ] **3.** Collegare la BIA in `PazienteService`: creare con la visita (anche in «Nuovo paziente»); in modifica cancellare, `flush()` e ricreare, come la plicometria; cancellarla prima della visita. In elenco e storico una sola lettura con `findByVisitaIdIn`.
 - [ ] **4.** Aggiornare i tipi nel frontend; nei dati finti dei test esistenti aggiungere `bia: null` dove il controllo dei tipi lo chiede.
 
@@ -96,15 +103,17 @@ export async function testiDelPdf(file: File): Promise<TestoPosizionato[]>
 ```
 
 - [ ] **1.** Installare `pdfjs-dist` a versione stabile. Import dinamico in `testiDelPdf`; worker con `pdfjs-dist/build/pdf.worker.min.mjs?url`. `yCentro` misurato dall'alto della pagina. Liberare il documento alla fine.
-- [ ] **2.** **Prima di scrivere il riconoscimento**, guardare in locale come `pdfjs-dist` divide i testi del referto di Andrea: la prova già fatta usava `pdftotext`, che può spezzarli in modo diverso. Non salvare il risultato.
-- [ ] **3.** Riconoscimento: stessa pagina e distanza tra i centri < 4 punti = stessa riga; ordinare per `x`; unire i pezzi; cercare le etichette del progetto. `PhA` compare due volte: valore e riferimento dalla tabella, testata come riserva. `>50,0 %` dà solo il minimo. Dal `BMR` prendere le kcal, non i kJ. Le percentuali della tabella non si salvano.
-- [ ] **4.** `letto` richiede almeno RZ e XC. `distretti` se il titolo del referto è quello per distretti: il testo esatto non è noto, quindi per ora riconoscere «Composizione Corporea» assente e più di una coppia RZ/XC, e correggerlo quando arriva un esempio.
-- [ ] **5.** `incoerenze`: massa grassa + magra = peso dell'esame ±0,3 kg; angolo di fase = arcotangente(XC/RZ) in gradi ±0,15; acqua totale / massa magra ×100 = idratazione ±0,5. Un controllo si salta se manca un dato.
+- [ ] **2.** **Prima di scrivere il riconoscimento**, aprire in locale con `pdfjs-dist` il file scaricato dalla webapp e scegliere la strada. Non salvare il risultato.
+  - **Testo vero**: si usa così com'è.
+  - **Lettere come disegni**, come nei due PDF del 28/12/2026: tabella forma → lettera, e per la testata i tracciati delle cifre (ognuna ripetuta tre volte). Verificare subito che `pdfjs-dist` dia accesso a quelle forme: la prova fatta leggeva il PDF direttamente. Una forma sconosciuta rende il valore mancante, mai indovinato.
+- [ ] **3.** Riconoscimento: stessa pagina e distanza tra i centri < 4 punti = stessa riga; ordinare per `x`; unire i pezzi; cercare le etichette del progetto. Attenzione a `FM`, che è contenuto in `FFM`: confrontare la sigla intera con le parentesi. Nel referto i decimali hanno il punto. Percentuale e differenza hanno entrambe `%`: si distinguono dalla colonna. Le percentuali della tabella non si salvano.
+- [ ] **4.** `letto` richiede almeno RZ e XC. Il titolo «Composizione corporea riassuntiva» deve esserci. `distretti` se manca e c'è più di una coppia RZ/XC: il titolo esatto non è noto, da correggere quando arriva un esempio.
+- [ ] **5.** `incoerenze`: massa grassa + magra = peso dell'esame ±0,3 kg; angolo di fase = arcotangente(XC/RZ) in gradi ±0,15; acqua extracellulare + intracellulare = totale ±0,2. Niente controllo sull'idratazione. Un controllo si salta se manca un dato.
 - [ ] **6.** `stessaPersona`: ignora maiuscole, accenti e ordine dei nomi. Dato assente nel referto = non è una differenza.
 
 **Test:** referto inventato completo → tutti i valori; testi in ordine mescolato → stesso risultato; riga BCM tolta → `mancanti` contiene «Massa cellulare» e gli altri valori non cambiano; PDF senza etichette → `sconosciuto`; «ROSSI Mario» = «Mario Rossi»; data di nascita diversa → `false`; ognuna delle tre incoerenze.
 
-**Verifica:** con il referto di Andrea, letto dalla sua cartella Download, i 15 valori coincidono con quelli già annotati a mano; il worker risulta caricato solo dopo la scelta del file (build di produzione compresa).
+**Verifica:** con il file della webapp e, se servono ancora, con i due PDF, tutti i valori coincidono con quelli che si leggono a video; il worker risulta caricato solo dopo la scelta del file (build di produzione compresa).
 
 ---
 
@@ -141,22 +150,22 @@ export async function testiDelPdf(file: File): Promise<TestoPosizionato[]>
 export interface PuntoRxc { visitaId: string; data: string; rh: number; xh: number }
 export function puntiRxc(visite: Visita[]): PuntoRxc[]                    // in ordine, senza limite
 export function puntiDaMostrare(punti: PuntoRxc[], visitaId?: string): PuntoRxc[]  // ultimi 8 fino alla visita aperta compresa
-export function curveRxc(sesso: Paziente['sesso'], eta: number | null): Array<{ perc: 50 | 75 | 95; punti: Array<[number, number]> }>
+export function curveRxc(sesso: Paziente['sesso']): Array<{ perc: 50 | 75 | 95; punti: Array<[number, number]> }>
 export interface ValoreBia { chiave: string; etichetta: string; sigla: string; valore: string; perc: string | null
   riferimento: { testo: string; esito: 'Dentro' | 'Sopra' | 'Sotto'; min: number; max: number | null; valore: number } | null }
 export function valoriBia(visita: Visita): ValoreBia[]                    // solo quelli presenti
 export function altriValoriBia(visita: Visita): Array<{ etichetta: string; valore: string }>
 export function massaGrassaPrincipale(visita: Visita): { perc: number; origine: 'plicometria' | 'BIA' } | null
 ```
-Props di `BiaGrafico`: `visite: Visita[]`, `sesso`, `dataNascita`, `visitaId?`.
+Props di `BiaGrafico`: `visite: Visita[]`, `sesso`, `visitaId?`.
 
-- [ ] **1.** `rh = RZ / altezza in metri`, `xh = XC / altezza in metri`; altezza e peso dell'esame, altrimenti della visita. Percentuali: grassa, magra e acqua totale sul peso; cellulare sulla magra; extracellulare sulla totale. Se manca il divisore, niente percentuale né riferimento.
-- [ ] **2.** `curveRxc`: formula e valori **degli uomini** dal progetto. Restituisce `[]` per le donne finché i valori non sono verificati, per «Altro», età ignota o fuori da 15-85. L'età è quella alla data dell'esame mostrato.
-- [ ] **3.** Grafico SVG come nel bozzetto: scala che contiene curve e punti, date solo su prima, ultima e aperta, senza sovrapposizioni. Un solo punto è valido. Sotto: «Curve di riferimento: Piccoli e altri, 1995.» oppure «Curve di riferimento non disponibili per questo paziente.» Alternativa testuale con data, RZ/altezza e XC/altezza di ogni esame.
+- [ ] **1.** `rh = RZ / altezza in metri`, `xh = XC / altezza in metri`; altezza e peso dell'esame, altrimenti della visita. Percentuali: grassa, magra e acqua totale sul peso; cellulare sulla magra; extracellulare e intracellulare sulla totale. Se manca il divisore, niente percentuale né riferimento.
+- [ ] **2.** `curveRxc`: formula e valori **degli uomini** dal progetto (curve del referto). Restituisce `[]` per le donne finché non sono misurate e per «Altro».
+- [ ] **3.** Grafico SVG come nel bozzetto: scala che contiene curve e punti, date solo su prima, ultima e aperta, senza sovrapposizioni. Un solo punto è valido. Sotto: «Curve di riferimento per sportivi, le stesse del referto BodyGram.» oppure «Curve di riferimento non disponibili per questo paziente.» Alternativa testuale con data, RZ/altezza e XC/altezza di ogni esame.
 
-**Test:** RZ 452, XC 55, altezza 178 cm → 253,9 e 30,9; curva uomini 50 %: il punto più a destra ha `rh` = 298,6 + 43,2 × 1,177 (±0,1); donna, 14 e 86 anni → `[]`; 10 punti → 8 con la visita aperta compresa; 20,4 % con riferimento 13,1-18,7 → «Sopra»; valore uguale al limite → «Dentro».
+**Test:** RZ 452, XC 55, altezza 178 cm → 253,9 e 30,9; curva uomini 50 %: il punto più a destra ha `rh` = 253,1 + 30,2 × 1,177 (±0,1); donna e «Altro» → `[]`; 10 punti → 8 con la visita aperta compresa; massa cellulare 64,0 % con riferimento 55,0-61,0 → «Sopra»; valore uguale al limite → «Dentro».
 
-**Verifica:** sovrapporre le curve alle ellissi del referto di Andrea; foto a 1440 e 375, chiaro e scuro.
+**Verifica:** sovrapporre le curve alle ellissi del referto riassuntivo; foto a 1440 e 375, chiaro e scuro.
 
 ---
 
@@ -198,4 +207,4 @@ Props di `BiaGrafico`: `visite: Visita[]`, `sesso`, `dataNascita`, `visitaId?`.
 - [ ] **1.** Suite complete, build di produzione, prova del flusso intero: referto → visita → pagina → Storico → Panoramica → Confronto → eliminazione.
 - [ ] **2.** Revisione dell'intero cambiamento sul modello più capace; correggere ciò che trova.
 - [ ] **3.** Wiki: modello dati, contratto API, modulo pazienti, `stato.md`, `log.md`. Annotare che le future funzioni «elimina paziente» ed «esporta dati» devono comprendere la tabella `bia`. `git add`.
-- [ ] **4.** Dire ad Andrea cosa resta non verificato: PDF di altri computer, curve delle donne, referto per distretti.
+- [ ] **4.** Dire ad Andrea cosa resta non verificato: PDF di altri computer, curve delle donne se ancora mancanti, referto per distretti.

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { useErroreConnessione } from '@/composables/useErroreConnessione'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { ArrowLeft, CalendarClock, CalendarX2, Check, RotateCcw, Trash2, X } from '@lucide/vue'
+import { ArrowLeft, CalendarClock, CalendarX2, Check, Trash2, X } from '@lucide/vue'
 import AppShell from '@/components/AppShell.vue'
+import ErroreLista from '@/components/liste/ErroreLista.vue'
 import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
 import AgendaToolbar from '@/components/agenda/AgendaToolbar.vue'
 import AgendaGiorno from '@/components/agenda/AgendaGiorno.vue'
@@ -14,7 +14,6 @@ import AvvisiGoogleCalendar from '@/components/agenda/AvvisiGoogleCalendar.vue'
 import AppuntamentoDialog from '@/components/agenda/AppuntamentoDialog.vue'
 import AppuntamentoDettaglioDialog from '@/components/agenda/AppuntamentoDettaglioDialog.vue'
 import type { AzioneAppuntamento } from '@/components/agenda/AppuntamentoMenu.vue'
-import { Button } from '@/components/ui/button'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -66,8 +65,6 @@ const caricamentoIntervallo = computed(() => caricamento.value && (
 // Guardia sulla richiesta più recente: una risposta in ritardo non sovrascrive quella attuale.
 let richiestaElenco = 0
 
-const segnalaErroreConnessione = useErroreConnessione()
-
 async function carica() {
   const richiesta = ++richiestaElenco
   caricamento.value = true
@@ -82,7 +79,6 @@ async function carica() {
   } catch (causa) {
     if (richiesta === richiestaElenco) {
       errore.value = true
-      segnalaErroreConnessione(causa)
     }
   } finally {
     if (richiesta === richiestaElenco) caricamento.value = false
@@ -423,10 +419,7 @@ function titoloEliminazione(a: Appuntamento | null): string {
         />
       </div>
 
-      <div v-if="errore" class="flex flex-col items-center gap-3 p-14 text-center">
-        <p class="text-(--danger)">Non è stato possibile caricare l'agenda.</p>
-        <Button type="button" variant="neutral" @click="carica"><RotateCcw /> Riprova</Button>
-      </div>
+      <ErroreLista v-if="errore" messaggio="Non è stato possibile caricare l'agenda." @riprova="carica" />
 
       <template v-else-if="caricamentoIntervallo">
         <div v-if="vista !== 'GIORNO'" role="status">

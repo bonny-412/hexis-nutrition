@@ -1,6 +1,6 @@
 # BIA dal referto PDF e pagina della visita (area professionista)
 
-Data: 28 dicembre 2026. Stato: **approvato da Andrea il 28 dicembre 2026**, nessun codice scritto. Bozzetto approvato da Andrea come base: `.superpowers/giro-design/visita-bia.html` (solo sul suo PC). **Andrea ha qualche piccolezza da cambiare e la dirà all'inizio dello sviluppo: chiedergliela prima di scrivere il piano.**
+Data: 28 dicembre 2026. Stato: **approvato da Andrea il 28 dicembre 2026**, nessun codice scritto. Aggiornato lo stesso giorno per il referto che usa Edoardo: le curve le ha scelte Andrea, **campi, controlli e testi nuovi sono di Claude e vanno confermati**. Bozzetto approvato da Andrea come base: `.superpowers/giro-design/visita-bia.html` (solo sul suo PC). **Andrea ha qualche piccolezza da cambiare e la dirà all'inizio dello sviluppo: chiedergliela prima di scrivere il piano.**
 
 ## Perché
 
@@ -20,20 +20,35 @@ Edoardo misura la composizione corporea con Akern BodyGram e deve ritrovarla in 
 
 Per la lettura della visita: pagina dedicata (**scelta da Andrea**) invece di mettere tutto nello Storico, che con la BIA sarebbe troppo pieno.
 
+## Proposta da approvare: caricare il CSV
+
+La webapp esporta un CSV con tutti gli esami di un paziente ([fonte](../../../wiki/sorgenti/2026-12-28-csv-e-pdf-dalla-webapp.md)). **Proposta di Claude, non ancora decisa da Andrea**: Hexis legge il CSV al posto del PDF.
+
+- Si carica il file, si sceglie l'esame (il più recente già selezionato) e si controllano i valori prima di salvare. Un file con più pazienti viene rifiutato.
+- L'esame più recente si trova da data e ora, non dalla posizione della riga. Se la sua data è diversa da quella della visita, si avvisa.
+- Il grafico viene uguale a quello del PDF: [prova](../../../wiki/sorgenti/2026-12-28-grafico-dal-csv.md). Se `Configuration` non è «Sport & Activity», niente curve.
+- Gli zeri delle colonne non calcolate restano vuoti. BMI, idratazione e acqua intracellulare si calcolano.
+- Si perdono massa cellulare, indice nutrizionale, riferimenti e differenze dal valore medio: i loro campi escono dal progetto, salvo che a Edoardo servano.
+- Se viene approvata, vanno riscritte le parti qui sotto su lettura, campi e riferimenti.
+
 ## Cosa sappiamo del referto
 
-Un solo file provato: «Composizione Corporea», BodygramPlus 1.2.2.8, stampato con Microsoft Print to PDF. Contiene testo vero; i grafici sono immagini. L'ordine del testo è mescolato, quindi **etichetta e valore si abbinano per posizione**: stessa riga se la distanza verticale dei centri è sotto 4 punti. Risultato: 15 valori su 15.
+Edoardo usa **«Composizione corporea riassuntiva»** (BodyGram 3.0.32, una pagina): [prova di lettura](../../../wiki/sorgenti/2026-12-28-referto-usato-da-edoardo.md). Il primo referto («Composizione Corporea», BodygramPlus 1.2.2.8) non serve più: se viene caricato, Hexis dice di usare quello riassuntivo.
 
-Etichette nella testata: nome, `Data di nascita`, `esame del`, `Peso`, `Altezza`, `RZ`, `XC`, `PhA`, `Idratazione`. Nella tabella: `BMI`, `PhA`, `BCMI`, `BMR` (kcal e kJ), `BMR X PAL`, `BCM`, `FFM`, `FM`, `TBW`, `ECW`, ognuna con valore, percentuale, riferimento (`13,1-18,7 %` oppure `>50,0 %`) e differenza.
+- **Testata**: nome con l'età, data e ora dell'esame, sesso, data di nascita, peso, altezza, idratazione (TBW/FFM), indice nutrizionale (CHI, mg 24h/htm), RZ, XC, BMI.
+- **Tabella**: PhA, TBW, ECW, ICW, FFM, FM, BCM, BMR. Colonne: risultato, percentuale, riferimento (solo BCM), differenza dal valore medio (TBW, ECW, ICW, FFM, FM).
+- Non ci sono BCMI, metabolismo per attività né gli altri riferimenti.
+
+**Come si legge**: dipende dal file che si scarica dalla webapp, da provare. Se il testo è vero, si abbinano etichetta e valore per posizione. Se è fatto come i due PDF di oggi, si riconoscono le lettere dalla forma: più lavoro, ma provato su due file.
 
 ## Dati
 
 Migrazione successiva alla V45, tabella `bia`, al massimo una riga per visita (`visita_id` unico, come `plicometrie`):
 
 - **Obbligatori se c'è la BIA**: `rz_ohm`, `xc_ohm`.
-- **Facoltativi**: `angolo_fase`, `idratazione_perc`, `massa_grassa_kg`, `massa_magra_kg`, `massa_cellulare_kg`, `acqua_totale_l`, `acqua_extracellulare_l`, `bcmi`, `metabolismo_basale_kcal`, `metabolismo_attivita_kcal`.
+- **Facoltativi**: `angolo_fase`, `idratazione_perc`, `massa_grassa_kg`, `massa_magra_kg`, `massa_cellulare_kg`, `acqua_totale_l`, `acqua_extracellulare_l`, `acqua_intracellulare_l`, `indice_nutrizionale`, `metabolismo_basale_kcal`.
 - **Dell'esame**: `data_esame`, `peso_esame_kg`, `altezza_esame_cm`. Se mancano (BIA scritta a mano) valgono quelli della visita. Servono per le percentuali e per dividere RZ e XC per l'altezza.
-- **Riferimenti del referto**, minimo e massimo, facoltativi: massa grassa %, massa magra %, massa cellulare % della magra, acqua totale %, extracellulare % della totale, angolo di fase, BCMI. «Oltre 50 %» ha solo il minimo.
+- **Dal referto, facoltativi**: riferimento minimo e massimo della massa cellulare (% della magra); differenza dal valore medio, in punti percentuali, di acqua totale, extracellulare, intracellulare, massa magra e massa grassa.
 - `origine`: `PDF` o `MANUALE`.
 
 I valori si salvano come li dà BodyGram. Le percentuali si ricavano dai kg e dal peso dell'esame. Nome e data di nascita del referto servono solo al controllo e **non si salvano né si inviano**.
@@ -55,11 +70,11 @@ I valori si salvano come li dà BodyGram. Le percentuali si ricavano dai kg e da
 - Se peso o altezza della visita sono vuoti si riempiono dal referto, mai se già scritti. L'altezza nella visita è intera: si arrotonda.
 - La BIA entra in «modifiche non salvate». Ricaricare un PDF sostituisce i valori; se erano stati corretti a mano, chiede prima.
 
-**Avvisi che non bloccano**: peso o altezza diversi dalla visita; data dell'esame diversa dalla visita; un valore non letto (il campo resta vuoto e lo si dice); numeri incoerenti tra loro. Controlli: massa grassa + magra = peso dell'esame (±0,3 kg); angolo di fase = arcotangente di XC/RZ (±0,15°); acqua totale / massa magra = idratazione (±0,5 punti).
+**Avvisi che non bloccano**: peso o altezza diversi dalla visita; data dell'esame diversa dalla visita; un valore non letto (il campo resta vuoto e lo si dice); numeri incoerenti tra loro. Controlli: massa grassa + magra = peso dell'esame (±0,3 kg); angolo di fase = arcotangente di XC/RZ (±0,15°); acqua extracellulare + intracellulare = totale (±0,2 l). L'idratazione non si controlla: nel referto non coincide sempre con TBW/FFM.
 
 **Nome o data di nascita diversi dal paziente**: avviso in evidenza e conferma al salvataggio («Il referto è di un'altra persona?»). Il confronto ignora maiuscole, accenti e ordine di nome e cognome.
 
-**File non leggibile**: «Non riesco a leggere questo PDF. Controlla che sia il referto Composizione Corporea di BodyGram, oppure inserisci i valori a mano.» Un referto per distretti si riconosce e lo si dice.
+**File non leggibile**: «Non riesco a leggere questo PDF. Controlla che sia il referto «Composizione corporea riassuntiva» di BodyGram, oppure inserisci i valori a mano.» Un referto per distretti si riconosce e lo si dice.
 
 ## Pagina della visita
 
@@ -75,7 +90,7 @@ Le sezioni senza dati non compaiono. Paziente archiviato: niente modifica né el
 
 **Massa grassa**: plicometria e BIA danno numeri diversi e non si mescolano. In evidenza la plicometria; se manca, la BIA. L'origine è sempre scritta. La differenza si calcola solo con lo stesso metodo. Curve e differenze esistenti restano sulla plicometria.
 
-**Riferimento**: «Dentro», «Sopra» o «Sotto» in testo neutro, mai verde o rosso: il giudizio è del professionista. Senza riferimento, niente barretta.
+**Riferimento**: «Dentro», «Sopra» o «Sotto» in testo neutro, mai verde o rosso: il giudizio è del professionista. Senza riferimento, niente barretta: dove c'è, si scrive la differenza dal valore medio («0,6 punti sotto la media»).
 
 ## Grafico
 
@@ -85,10 +100,12 @@ Tre curve (50, 75, 95 %): con `k = √(−2·ln(1−p))` e `t` da 0 a 2π, `x = 
 
 | | mx | sx | my | sy | r | Stato |
 |---|---|---|---|---|---|---|
-| Uomini | 298,6 | 43,2 | 30,8 | 7,2 | 0,47 | Combaciano con le ellissi misurate sul referto di prova |
-| Donne | 371,9 | 49,0 | 34,4 | 7,7 | — | **Da verificare** su un referto femminile o sull'articolo originale |
+| Uomini | 253,1 | 30,2 | 33,8 | 4,89 | 0,56 | Misurate sui due referti, identiche ([fonte](../../../wiki/sorgenti/2026-12-28-curve-del-referto-e-webapp.md)) |
+| Donne | — | — | — | — | — | Nessun referto disponibile (Andrea, 28/12/2026): non blocca, si aggiungono quando ce n'è uno |
 
-I valori vengono dalla memoria di Claude e sono attribuiti a Piccoli e altri, 1995 (persone da 15 a 85 anni): per gli uomini li conferma il PDF, la fonte originale non è stata letta. Finché quelli femminili non sono verificati, per le donne si mostrano i punti senza curve e lo si dice. Senza curve anche con sesso «Altro» o età fuori da 15-85 anni. Sotto il grafico è scritto quali curve sono. Alternativa più recente: Campa e altri, 2023; cambierebbe la zona in cui cade lo stesso paziente rispetto al referto.
+**Scelta di Andrea: le curve del referto** («Biavector® Sport & Activity»), così il paziente cade nella stessa zona in Hexis e in BodyGram. Sostituiscono quelle del 1995 (Piccoli e altri), che valgono per la popolazione generale.
+
+Che le tre ellissi siano al 50, 75 e 95 % è dedotto dalle loro proporzioni. Non sappiamo se cambiano con età o impostazioni: da confrontare con altri referti. Per le donne, finché mancano, e per il sesso «Altro» si mostrano i punti senza curve e lo si dice. Sotto il grafico è scritto che sono curve per sportivi.
 
 Il grafico ha un'alternativa testuale con gli esami e i loro valori. Colori dai token, tema chiaro e scuro.
 
@@ -109,13 +126,13 @@ Il grafico ha un'alternativa testuale con gli esami e i loro valori. Colori dai 
 
 Ogni passo lascia l'app funzionante. I test si scrivono solo dopo averlo chiesto ad Andrea. Il referto di Andrea contiene dati personali: non va nel repo; per le prove si usano posizioni e testi con valori inventati.
 
-## Aspettiamo Edoardo
+## Aspettiamo Edoardo e la prova di Andrea sulla webapp
 
-1. Due o tre PDF recenti dal suo computer, con il consenso delle persone, tra cui **una donna**.
+1. Andrea avrà le credenziali e scaricherà il PDF dalla webapp: fatto. Referti di donne non ce ne sono: per loro il grafico parte senza curve.
 2. Usa il referto per distretti? Usa il secondo grafico?
-3. Quali valori vuole in evidenza; se vanno bene le curve del 1995 e i nomi scritti per esteso.
+3. Quali valori vuole in evidenza; se vanno bene i nomi scritti per esteso.
 
-Nessuna risposta blocca i passi 1 e 2. Un formato diverso cambierebbe solo il riconoscimento del PDF.
+Il file della webapp serve prima della lettura del PDF (passo 2). Il passo 1 può partire prima.
 
 ## Scelte di Claude da controllare
 

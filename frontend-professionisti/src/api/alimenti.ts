@@ -66,6 +66,11 @@ export function cerca(criteri: CriteriRicercaAlimenti = {}): Promise<PaginaAlime
   return apiRequest<PaginaAlimenti>(`/alimenti/ricerca${query ? `?${query}` : ''}`)
 }
 
+/** Gli ultimi alimenti messi nei piani, dal più recente. */
+export function recenti(): Promise<Alimento[]> {
+  return apiRequest<Alimento[]>('/alimenti/recenti')
+}
+
 export function dettaglio(id: string): Promise<Alimento> {
   return apiRequest<Alimento>(`/alimenti/${id}`)
 }

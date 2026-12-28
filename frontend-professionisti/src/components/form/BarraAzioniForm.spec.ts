@@ -50,4 +50,18 @@ describe('BarraAzioniForm', () => {
 
     expect(wrapper.emitted('annulla')).toHaveLength(1)
   })
+
+  it('il passo successivo compare solo quando non c\'è niente da salvare', async () => {
+    const wrapper = mount(BarraAzioniForm, {
+      props: { ...base, modificato: false, soloChiudiSeNonModificato: true },
+      slots: { azione: '<button data-test="passo">Attiva</button>' },
+    })
+    expect(wrapper.find('[data-test="passo"]').exists()).toBe(true)
+
+    await wrapper.setProps({ modificato: true })
+    expect(wrapper.find('[data-test="passo"]').exists()).toBe(false)
+
+    await wrapper.setProps({ modificato: false, inCorso: true })
+    expect(wrapper.find('[data-test="passo"]').exists()).toBe(false)
+  })
 })

@@ -81,7 +81,8 @@ public class PazienteController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataUltimaVisitaA,
             @RequestParam(defaultValue = "false") boolean archiviato,
             @RequestParam(required = false) Integer prossimaVisitaEntroGiorni,
-            @RequestParam(defaultValue = "false") boolean senzaProssimaVisita) {
+            @RequestParam(defaultValue = "false") boolean senzaProssimaVisita,
+            @RequestParam(defaultValue = "false") boolean senzaPiano) {
         if (prossimaVisitaEntroGiorni != null && !GIORNI_PROSSIMA_VISITA_AMMESSI.contains(prossimaVisitaEntroGiorni)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "prossimaVisitaEntroGiorni ammesso: 7, 14, 21, 30");
         }
@@ -94,7 +95,7 @@ public class PazienteController {
                 : Sort.by(direzioneSort, ordinaPer.name());
         Pageable pageable = PageRequest.of(paginaEffettiva, dimensioneEffettiva, ordinamento);
         CriteriRicercaPazienti criteri = new CriteriRicercaPazienti(ricerca, statoAccount, obiettivo,
-                dataUltimaVisitaDa, dataUltimaVisitaA, archiviato, prossimaVisitaEntroGiorni, senzaProssimaVisita);
+                dataUltimaVisitaDa, dataUltimaVisitaA, archiviato, prossimaVisitaEntroGiorni, senzaProssimaVisita, senzaPiano);
         Page<Paziente> pagina1 = pazienteService.cerca(professionistaId, criteri, pageable);
         List<UUID> idPagina = pagina1.getContent().stream().map(Paziente::getId).toList();
         Map<UUID, Visita> ultimeVisite = pazienteService.ultimeVisitePerPazienti(idPagina);

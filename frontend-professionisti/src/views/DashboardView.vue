@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useErroreConnessione } from '@/composables/useErroreConnessione'
 import { useAdesso, useMomento } from '@/composables/useAdesso'
 import { computed, ref, onMounted, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
@@ -34,6 +33,8 @@ const MAX_PROSSIME_VISITE = 6
 const MAX_DA_FARE = 3
 /** Quanto indietro si cercano le visite da concludere: oltre, di solito non servono più. */
 const GIORNI_DA_CONCLUDERE = 30
+/** «Senza piano»: solo chi è stato visitato da poco, gli altri stanno tra i pazienti da richiamare. */
+const GIORNI_SENZA_PIANO = 60
 
 /** Fin dove si cerca il prossimo impegno quando la settimana è finita. */
 const GIORNI_PROSSIMO = 30
@@ -68,11 +69,15 @@ const agendaOggi = computed(() => agendaSettimana.value?.filter((a) => a.data ==
 const promemoriaDaFare = computed(() => agendaSettimana.value?.filter((a) => a.data >= oggi.value && a.tipo === 'PROMEMORIA' && !a.fatto) ?? [])
 const pianiInBozza = ref<GruppoDaFare<PianoAlimentareRigaLista>>({ voci: [], totale: 0 })
 const pianiInScadenza = ref<GruppoDaFare<PianoAlimentareRigaLista>>({ voci: [], totale: 0 })
+const senzaPiano = ref<GruppoDaFare<Paziente>>({ voci: [], totale: 0 })
+const senzaPianoDa = computed(() => aggiungiGiorni(oggi.value, -GIORNI_SENZA_PIANO))
 const maiInvitati = ref<GruppoDaFare<Paziente>>({ voci: [], totale: 0 })
 const caricamentoDaFare = ref(true)
 const daFareInCaricamento = computed(() => caricamentoDaFare.value || (agenda.value === null && !erroreAgenda.value))
 const daFare = computed(() => ({
   daConcludere: visiteDaConcludere.value,
+  senzaPiano: senzaPiano.value,
+  senzaPianoDa: senzaPianoDa.value,
   inScadenza: pianiInScadenza.value,
   bozze: pianiInBozza.value,
   maiInvitati: maiInvitati.value,
@@ -216,8 +221,6 @@ function gruppo<T>(esito: PromiseSettledResult<{ contenuto: T[]; totaleElementi:
   return { voci: esito.value.contenuto, totale: esito.value.totaleElementi }
 }
 
-const segnalaErroreConnessione = useErroreConnessione()
-
 // Numero dell'ultima richiesta di ogni blocco: l'esito di una superata (partita prima del cambio di giorno) si ignora.
 let richiestaConteggio = 0
 let richiestaAgenda = 0
@@ -244,7 +247,6 @@ async function caricaConteggio() {
   } catch (causa) {
     if (richiesta !== richiestaConteggio) return
     erroreCaricamento.value = true
-    segnalaErroreConnessione(causa)
   }
 }
 
@@ -262,26 +264,34 @@ async function caricaAgenda() {
     if (richiesta !== richiestaAgenda) return
     agenda.value = null
     erroreAgenda.value = true
-    segnalaErroreConnessione(causa)
   }
 }
 
-/** Le tre liste di "Da fare" si caricano insieme; una che fallisce non blocca le altre. */
+/** Le liste di "Da fare" si caricano insieme; una che fallisce non blocca le altre. */
 async function caricaDaFare() {
   const richiesta = ++richiestaDaFare
-  const [scadenza, bozze, inviti] = await Promise.allSettled([
+  const [scadenza, bozze, inviti, visitati] = await Promise.allSettled([
     cercaPiani({ stato: 'ATTIVO', dataFineDa: oggi.value, dataFineA: fineFinestraScadenze.value, ordinaPer: 'dataFine', direzione: 'asc', dimensione: MAX_DA_FARE }),
     cercaPiani({ stato: 'BOZZA', ordinaPer: 'aggiornatoIl', direzione: 'desc', dimensione: MAX_DA_FARE }),
     // Senza area paziente gli inviti non si mostrano: niente richiesta.
     AREA_PAZIENTE_ATTIVA
       ? cercaPazienti({ statoAccount: 'MAI_INVITATO', archiviato: false, ordinaPer: 'cognome', direzione: 'asc', dimensione: MAX_DA_FARE })
       : Promise.resolve<{ contenuto: Paziente[]; totaleElementi: number }>({ contenuto: [], totaleElementi: 0 }),
+    cercaPazienti({ senzaPiano: true, dataUltimaVisitaDa: senzaPianoDa.value, archiviato: false, ordinaPer: 'dataUltimaVisita', direzione: 'desc', dimensione: MAX_DA_FARE }),
   ])
   if (richiesta !== richiestaDaFare) return
   pianiInScadenza.value = gruppo(scadenza)
   pianiInBozza.value = gruppo(bozze)
   maiInvitati.value = gruppo(inviti)
+  senzaPiano.value = gruppo(visitati)
   caricamentoDaFare.value = false
+}
+
+/** Le visite da concludere vengono dall'agenda: se è caduta anche quella si rilegge con il resto. */
+function riprovaDaFare() {
+  caricamentoDaFare.value = true
+  void caricaDaFare()
+  if (erroreAgenda.value) void caricaAgenda()
 }
 
 // I tre blocchi sono indipendenti: si caricano in parallelo, non uno dopo l'altro.
@@ -372,7 +382,7 @@ watch(oggi, caricaTutto)
     <PrimoPazienteCard v-if="telefono && senzaPazienti" class="mt-4" />
     <template v-else-if="telefono">
       <CaricamentoLista v-if="daFareInCaricamento" class="mt-4 rounded-2xl border border-(--bd) bg-(--surf)" etichetta="Caricamento delle attività da fare" :righe="3" data-test="dashboard-da-fare-skeleton" />
-      <DaFareCard v-else class="mt-4" v-bind="daFare" @invitato="onInvitato" />
+      <DaFareCard v-else class="mt-4" v-bind="daFare" @invitato="onInvitato" @riprova="riprovaDaFare" />
     </template>
 
     <!-- La settimana a colpo d'occhio, subito sotto il saluto: ogni giorno apre l'agenda su quella data. -->
@@ -491,7 +501,7 @@ watch(oggi, caricaTutto)
 
         <template v-if="!telefono">
         <CaricamentoLista v-if="daFareInCaricamento" class="rounded-2xl border border-(--bd) bg-(--surf)" etichetta="Caricamento delle attività da fare" :righe="3" data-test="dashboard-da-fare-skeleton" />
-        <DaFareCard v-else v-bind="daFare" @invitato="onInvitato" />
+        <DaFareCard v-else v-bind="daFare" @invitato="onInvitato" @riprova="riprovaDaFare" />
         </template>
       </div>
     </div>

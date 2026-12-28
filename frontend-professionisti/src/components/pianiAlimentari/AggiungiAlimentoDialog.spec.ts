@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import AggiungiAlimentoDialog from './AggiungiAlimentoDialog.vue'
-import { cerca } from '@/api/alimenti'
+import { cerca, recenti } from '@/api/alimenti'
 
-vi.mock('@/api/alimenti', () => ({ cerca: vi.fn() }))
+vi.mock('@/api/alimenti', () => ({ cerca: vi.fn(), recenti: vi.fn() }))
 
 // DialogContent è teletrasportato (DialogPortal di reka-ui) fuori dall'albero del
 // wrapper, dentro document.body: wrapper.find non lo raggiunge (vedi AlimentoFormDialog.spec.ts,
@@ -97,6 +97,55 @@ describe('AggiungiAlimentoDialog', () => {
       alimentoId: null, nome: 'Insalata mista', kcal100g: 50, proteine100g: 2, carboidrati100g: 5,
       grassi100g: 1, zuccheri100g: null, fibre100g: null, ferro100mg: null, calcio100mg: null, acqua100g: null,
       grammi: 100,
+    })
+  })
+
+  describe('usati di recente', () => {
+    const alimento = (id: string, nome: string) => ({ id, nome, categoria: 'Varie', quantitaG: 100, kcal: 100,
+      proteineG: 1, grassiG: 1, carboidratiG: 1, acquaG: null, fibreG: null, zuccheriG: null,
+      ferroMg: null, calcioMg: null, sodioMg: null, bda: true })
+    const nomi = () => Array.from(document.querySelectorAll('[data-test="risultato-ricerca"]')).map((e) => e.textContent ?? '')
+    // Si apre come nell'editor, dove la finestra è già montata: i recenti si leggono all'apertura.
+    async function apri() {
+      const wrapper = mount(AggiungiAlimentoDialog, { props: { open: false }, attachTo: document.body })
+      await wrapper.setProps({ open: true })
+      await flushPromises()
+      return wrapper
+    }
+
+    it('prima di scrivere li propone nell\'ordine ricevuto, e la ricerca prende il loro posto', async () => {
+      vi.mocked(recenti).mockResolvedValue([alimento('r1', 'Riso'), alimento('r2', 'Mela')])
+      await apri()
+
+      expect(document.querySelector('[role="listbox"]')!.getAttribute('aria-label')).toBe('Usati di recente')
+      expect(nomi()).toEqual([expect.stringContaining('Riso'), expect.stringContaining('Mela')])
+
+      await campo('input[placeholder="Cerca per nome o categoria…"]').setValue('avena')
+      await vi.waitFor(() => expect(nomi()).toEqual([expect.stringContaining('Avena')]))
+      expect(document.querySelector('[role="listbox"]')!.getAttribute('aria-label')).toBe('Alimenti trovati')
+    })
+
+    it('un Invio a vuoto non sceglie nulla; con freccia giù e Invio si sceglie il primo', async () => {
+      vi.mocked(recenti).mockResolvedValue([alimento('r1', 'Riso'), alimento('r2', 'Mela')])
+      const wrapper = await apri()
+      const cercaInput = campo('input[placeholder="Cerca per nome o categoria…"]')
+
+      await cercaInput.trigger('keydown', { key: 'Enter' })
+      expect(document.querySelector('[data-test="risultato-ricerca"]')).not.toBeNull()
+      expect(document.querySelectorAll('[role="listbox"] [aria-selected="true"]')).toHaveLength(0)
+
+      await cercaInput.trigger('keydown', { key: 'ArrowDown' })
+      await cercaInput.trigger('keydown', { key: 'Enter' })
+      await campo('[data-test="aggiungi"]').trigger('click')
+      expect(wrapper.emitted('aggiunto')?.[0]?.[0]).toMatchObject({ alimentoId: 'r1', nome: 'Riso' })
+    })
+
+    it('se non arrivano resta il suggerimento e si può cercare', async () => {
+      vi.mocked(recenti).mockRejectedValue(new Error('rete'))
+      await apri()
+
+      expect(nomi()).toEqual([])
+      expect(document.body.textContent).toContain('Scrivi il nome di un alimento')
     })
   })
 })

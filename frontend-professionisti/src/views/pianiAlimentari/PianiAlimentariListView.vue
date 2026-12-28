@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useErroreConnessione } from '@/composables/useErroreConnessione'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -127,8 +126,6 @@ function criteriCorrenti(): CriteriRicercaPianiAlimentari {
   }
 }
 
-const segnalaErroreConnessione = useErroreConnessione()
-
 async function carica() {
   if (paginaDati.value === null) {
     caricamentoIniziale.value = true
@@ -140,7 +137,6 @@ async function carica() {
     paginaDati.value = await cerca(criteriCorrenti())
   } catch (causa) {
     errore.value = true
-    segnalaErroreConnessione(causa)
   } finally {
     caricamentoIniziale.value = false
     aggiornamentoInCorso.value = false
@@ -371,9 +367,9 @@ const conteggioTesto = computed(() => {
             </div>
             <dl class="grid grid-cols-3 gap-x-3 border-t border-(--div) pt-3 text-xs">
               <div>
-                <dt class="text-(--fg3)">Obiettivo</dt>
+                <dt class="text-(--fg3)">Kcal al giorno</dt>
                 <dd class="font-semibold text-(--fg)">
-                  <template v-if="riga.obiettivoKcal">{{ formattaNumero(riga.obiettivoKcal, 0) }} kcal</template>
+                  <template v-if="riga.obiettivoKcal">{{ formattaNumero(riga.obiettivoKcal, 0) }}</template>
                   <span v-else class="font-normal text-(--fg3)">—</span>
                 </dd>
               </div>
@@ -405,7 +401,7 @@ const conteggioTesto = computed(() => {
                   </Button>
                 </TableHead>
                 <TableHead class="text-(--fg3)">Stato</TableHead>
-                <TableHead class="text-(--fg3)">Obiettivo</TableHead>
+                <TableHead class="text-(--fg3)">Kcal al giorno</TableHead>
                 <TableHead>
                   <Button type="button" variant="ghost" size="xs" class="-ml-2 text-[length:inherit] font-medium text-(--fg3)" @click="ordina('dataInizio')">
                     Inizio
@@ -442,7 +438,7 @@ const conteggioTesto = computed(() => {
                 </TableCell>
                 <TableCell><Badge :class="CLASSI_STATO[riga.stato]">{{ ETICHETTE_STATO[riga.stato] }}</Badge></TableCell>
                 <TableCell>
-                  <span v-if="riga.obiettivoKcal" class="font-semibold text-(--fg)">{{ formattaNumero(riga.obiettivoKcal, 0) }} kcal</span>
+                  <span v-if="riga.obiettivoKcal" class="font-semibold text-(--fg)">{{ formattaNumero(riga.obiettivoKcal, 0) }}</span>
                   <span v-else class="text-(--fg3)">—</span>
                 </TableCell>
                 <TableCell class="font-semibold text-(--fg)">{{ formattaDataItalianaConMese(riga.dataInizio) }}</TableCell>

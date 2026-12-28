@@ -155,7 +155,7 @@ onMounted(() => focalizza(campoPassword))
       <p v-if="props.obbligatoria" class="text-sm text-(--fg2)">
         Per proteggere i dati dei tuoi pazienti, prima di proseguire devi attivare l'accesso a due fattori. Ti servirà un'app di autenticazione sul telefono.
       </p>
-      <div class="space-y-1.5">
+      <div class="space-y-1.5" :class="{ 'max-w-sm': !props.obbligatoria }">
         <Label for="att-password" class="text-[13px] font-medium text-(--fg3)">Per cominciare, conferma la tua password</Label>
         <Input
           id="att-password"

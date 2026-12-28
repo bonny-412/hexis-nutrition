@@ -5,7 +5,6 @@ import { CalendarSync, Check, TriangleAlert } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { avvisiGoogleCalendar, segnaAvvisiLetti, statoGoogleCalendar, type AvvisoGoogle } from '@/api/googleCalendar'
 import { eErroreConnessione } from '@/api/client'
-import { useErroreConnessione } from '@/composables/useErroreConnessione'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 
@@ -15,8 +14,6 @@ const daRifare = ref(false)
 const sospeso = ref(false)
 const avvisi = ref<AvvisoGoogle[]>([])
 const inCorso = ref(false)
-const segnalaErroreConnessione = useErroreConnessione()
-
 const haContenuto = computed(() => daRifare.value || sospeso.value || avvisi.value.length > 0)
 
 // Senza appuntamento l'avviso riguarda il collegamento (per esempio un account già usato altrove), non una modifica.
@@ -30,7 +27,6 @@ async function carica() {
   // Gli avvisi si chiedono solo a funzione attiva: a funzione spenta l'endpoint risponde 404.
   const [stato] = await Promise.allSettled([statoGoogleCalendar()])
   if (stato.status === 'rejected') {
-    segnalaErroreConnessione(stato.reason)
     daRifare.value = false
     sospeso.value = false
     avvisi.value = []
@@ -44,7 +40,6 @@ async function carica() {
   }
   const [elenco] = await Promise.allSettled([avvisiGoogleCalendar()])
   avvisi.value = elenco.status === 'fulfilled' ? elenco.value : []
-  if (elenco.status === 'rejected') segnalaErroreConnessione(elenco.reason)
 }
 onMounted(carica)
 
@@ -55,7 +50,6 @@ async function haCapito() {
     await segnaAvvisiLetti(ids)
     avvisi.value = avvisi.value.filter((a) => !ids.includes(a.id))
   } catch (causa) {
-    segnalaErroreConnessione(causa)
     toast.error(
       eErroreConnessione(causa)
         ? 'Non è stato possibile raggiungere il server. Riprova tra poco.'

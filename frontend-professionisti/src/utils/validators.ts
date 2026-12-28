@@ -217,7 +217,7 @@ export function erroreKcal(valore: string): string | undefined {
 
 /** Obiettivo calorico del piano: obbligatorio, intero e maggiore di zero, come nel backend (bug 10 del collaudo). */
 export function erroreObiettivoKcal(valore: string): string | undefined {
-    if (valore.trim() && numeroItaliano(valore) <= 0) return "L'obiettivo deve essere maggiore di 0 kcal."
+    if (valore.trim() && numeroItaliano(valore) <= 0) return 'Le kcal al giorno devono essere più di 0.'
     return erroreKcal(valore)
 }
 

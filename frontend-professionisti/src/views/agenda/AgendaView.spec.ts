@@ -9,6 +9,7 @@ import AgendaToolbar from '@/components/agenda/AgendaToolbar.vue'
 import AppuntamentoDialog from '@/components/agenda/AppuntamentoDialog.vue'
 import AppuntamentoDettaglioDialog from '@/components/agenda/AppuntamentoDettaglioDialog.vue'
 import * as agendaApi from '@/api/agenda'
+import { ErroreRete } from '@/api/client'
 import type { Appuntamento } from '@/api/agenda'
 
 vi.mock('@/api/agenda')
@@ -97,6 +98,24 @@ describe('AgendaView — conferme', () => {
     await flushPromises()
 
     expect(agendaApi.annulla).toHaveBeenCalledWith('visita-1')
+    wrapper.unmount()
+  })
+})
+
+describe('AgendaView — server non raggiungibile', () => {
+  it('mostra l\'errore dentro la pagina, con menu e barra ancora in vista, e Riprova ricarica', async () => {
+    vi.mocked(agendaApi.elenco).mockRejectedValue(new ErroreRete(new Error('rete')))
+    const wrapper = await montaAgenda()
+
+    expect(wrapper.text()).toContain("Non è stato possibile caricare l'agenda.")
+    expect(wrapper.find('nav').exists()).toBe(true)
+    expect(wrapper.findComponent(AgendaToolbar).exists()).toBe(true)
+
+    vi.mocked(agendaApi.elenco).mockResolvedValue([blocco, visita])
+    clicca('Riprova')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain("Non è stato possibile caricare l'agenda.")
+    expect(wrapper.findComponent(AgendaGiorno).exists()).toBe(true)
     wrapper.unmount()
   })
 })

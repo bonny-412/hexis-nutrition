@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { useErroreConnessione } from '@/composables/useErroreConnessione'
 import { portaFuoco } from '@/utils/fuoco'
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 import AppShell from '@/components/AppShell.vue'
+import StatoVuoto from '@/components/StatoVuoto.vue'
+import ErroreLista from '@/components/liste/ErroreLista.vue'
 import { dettaglio, invita, deArchivia, visite as caricaVisite, type Paziente, type Visita } from '@/api/pazienti'
 import { ApiError } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -21,7 +21,6 @@ import {
   AlertDialogCancel,
   AlertDialogAction,
 } from '@/components/ui/alert-dialog'
-import type { AcceptableValue } from 'reka-ui'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import PazienteTabPanoramica from '@/components/pazienti/PazienteTabPanoramica.vue'
 import PazienteTabStoricoVisite from '@/components/pazienti/PazienteTabStoricoVisite.vue'
@@ -35,7 +34,7 @@ import { prepareAndamento, type AndamentoPaziente } from '@/utils/andamento'
 import { conArticolo, formattaDataItalianaConMese } from '@/utils/data'
 import { ETICHETTE_OBIETTIVO } from '@/utils/visita'
 import { inizialiPaziente } from '@/utils/paziente'
-import { AlertCircle, Archive, ArchiveRestore, ArrowLeft, CalendarCheck, CalendarPlus, CalendarX2, ChevronRight, ClipboardPlus, MoreHorizontal, Pencil, RotateCcw, Utensils, X } from '@lucide/vue'
+import { Archive, ArchiveRestore, ArrowLeft, CalendarCheck, CalendarPlus, CalendarX2, ChevronRight, ClipboardPlus, MoreHorizontal, Pencil, SearchX, Utensils, X } from '@lucide/vue'
 
 const TAB_DEFS = [
   { id: 'panoramica', label: 'Panoramica', breve: 'Panoramica' },
@@ -49,6 +48,7 @@ type TabId = (typeof TAB_DEFS)[number]['id']
 const route = useRoute()
 /** Sul telefono la fascia verde dice solo chi è e cosa fare; indicatori e curva stanno in Panoramica. */
 const telefono = useMediaQuery('(max-width: 639.98px)')
+const schermoGrande = useMediaQuery('(min-width: 1024px)')
 
 // Stato Paziente
 const caricamento = ref(true)
@@ -68,7 +68,7 @@ const visiteInCaricamento = ref(true)
 // Tab attivo nella sezione clinica
 const tabAttivo = ref<TabId>('panoramica')
 
-function onCambiaTab(valore: AcceptableValue) {
+function onCambiaTab(valore: string | number) {
   tabAttivo.value = valore as TabId
 }
 
@@ -79,8 +79,6 @@ const andamento = computed(() => prepareAndamento(visite.value))
 const primaVisita = computed(() => (visite.value.length > 0 ? visite.value[0] : null))
 const ultimaVisita = computed(() => (visite.value.length > 0 ? visite.value[visite.value.length - 1] : null))
 
-const segnalaErroreConnessione = useErroreConnessione()
-
 const titolo = ref<HTMLElement | null>(null)
 
 /** `ritorno=scheda`: salvato o annullato l'appuntamento, l'agenda riporta qui. */
@@ -88,10 +86,10 @@ const linkNuovoAppuntamento = computed(() => `/agenda?nuovo=visita&pazienteId=${
 
 async function carica() {
   caricamento.value = true
+  erroreCaricamento.value = null
   try {
     paziente.value = await dettaglio(route.params.id as string)
   } catch (e) {
-    segnalaErroreConnessione(e)
     nonTrovato.value = e instanceof ApiError && e.status === 404
     if (nonTrovato.value) {
       erroreCaricamento.value = 'Paziente non trovato.'
@@ -104,6 +102,7 @@ async function carica() {
 }
 
 async function caricaAndamento() {
+  erroreVisite.value = false
   try {
     visite.value = await caricaVisite(route.params.id as string)
   } catch {
@@ -111,6 +110,11 @@ async function caricaAndamento() {
   } finally {
     visiteInCaricamento.value = false
   }
+}
+
+function riprova() {
+  void carica()
+  void caricaAndamento()
 }
 
 function onPazienteAggiornato(aggiornato: Paziente) {
@@ -180,16 +184,10 @@ const dettagliTestata = computed(() => {
       </Button>
     </div>
 
-    <!-- Stato Errore Caricamento -->
-    <div
-      v-if="erroreCaricamento"
-      class="flex flex-col items-center justify-center rounded-2xl border border-(--bd) bg-(--surf) p-12 text-center"
-    >
-      <AlertCircle :size="40" class="text-(--danger) mb-3" />
-      <h2 class="font-heading text-xl text-(--fg)">{{ nonTrovato ? 'Paziente non trovato' : 'Errore di caricamento' }}</h2>
-      <p v-if="!nonTrovato" class="mt-1 text-sm text-(--fg3)">{{ erroreCaricamento }}</p>
+    <div v-if="erroreCaricamento" class="mt-4 rounded-2xl border border-(--bd) bg-(--surf)">
       <!-- Se non esiste, riprovare non serve: resta il link per tornare alla lista. -->
-      <Button v-if="!nonTrovato" variant="neutral" size="sm" class="mt-4" @click="carica"><RotateCcw /> Riprova</Button>
+      <StatoVuoto v-if="nonTrovato" :icona="SearchX" :titolo="erroreCaricamento" livello="h2" role="status" />
+      <ErroreLista v-else :messaggio="erroreCaricamento" @riprova="riprova" />
     </div>
 
     <div v-else-if="caricamento" role="status">
@@ -370,8 +368,8 @@ const dettagliTestata = computed(() => {
 
       <!-- 3. SEZIONE CLINICA A TAB -->
       <TabsRoot :model-value="tabAttivo" @update:model-value="onCambiaTab">
-        <!-- Telefono: le quattro sezioni in vista, con nomi corti. -->
-        <TabsList v-if="telefono" aria-label="Sezioni cliniche" class="-mt-2 flex gap-0.5 rounded-xl border border-(--bd) bg-(--surf) p-1">
+        <!-- Fino a 1023 px le quattro sezioni in vista, sul telefono con nomi corti. -->
+        <TabsList v-if="!schermoGrande" aria-label="Sezioni cliniche" class="-mt-2 flex gap-0.5 rounded-xl border border-(--bd) bg-(--surf) p-1">
           <TabsTrigger
             v-for="tab in TAB_DEFS"
             :key="tab.id"
@@ -379,22 +377,12 @@ const dettagliTestata = computed(() => {
             :aria-label="tab.label"
             class="h-10 flex-auto rounded-lg px-1.5 text-sm font-medium text-(--fg3) transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--green-d) data-[state=active]:bg-(--mint) data-[state=active]:font-bold data-[state=active]:text-(--green-d)"
           >
-            {{ tab.breve }}
+            {{ telefono ? tab.breve : tab.label }}
           </TabsTrigger>
         </TabsList>
 
-        <!-- Selettore per schermi medi -->
-        <Select v-else :model-value="tabAttivo" @update:model-value="onCambiaTab">
-          <SelectTrigger id="sezione-clinica-tab" aria-label="Sezione clinica" class="w-full lg:hidden">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem v-for="tab in TAB_DEFS" :key="tab.id" :value="tab.id">{{ tab.label }}</SelectItem>
-          </SelectContent>
-        </Select>
-
         <!-- Barra a tab per schermi grandi -->
-        <TabsList v-if="!telefono" aria-label="Sezioni cliniche" class="hidden gap-1 overflow-x-auto border-b border-(--bd) lg:flex">
+        <TabsList v-else aria-label="Sezioni cliniche" class="flex gap-1 overflow-x-auto border-b border-(--bd)">
           <TabsTrigger
             v-for="tab in TAB_DEFS"
             :key="tab.id"

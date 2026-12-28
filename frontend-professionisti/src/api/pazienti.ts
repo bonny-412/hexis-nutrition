@@ -43,6 +43,8 @@ export interface CriteriRicercaPazienti {
   archiviato?: boolean
   prossimaVisitaEntroGiorni?: 7 | 14 | 21 | 30
   senzaProssimaVisita?: boolean
+  /** Senza un piano attivo né in bozza. */
+  senzaPiano?: boolean
 }
 
 export interface PaginaPazienti {
@@ -219,6 +221,7 @@ export function cerca(criteri: CriteriRicercaPazienti = {}): Promise<PaginaPazie
   if (criteri.archiviato !== undefined) parametri.set('archiviato', String(criteri.archiviato))
   if (criteri.prossimaVisitaEntroGiorni) parametri.set('prossimaVisitaEntroGiorni', String(criteri.prossimaVisitaEntroGiorni))
   if (criteri.senzaProssimaVisita) parametri.set('senzaProssimaVisita', 'true')
+  if (criteri.senzaPiano) parametri.set('senzaPiano', 'true')
 
   const query = parametri.toString()
   return apiRequest<PaginaPazienti>(`/pazienti/ricerca${query ? `?${query}` : ''}`)

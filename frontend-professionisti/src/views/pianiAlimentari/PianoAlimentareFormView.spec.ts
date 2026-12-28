@@ -232,13 +232,14 @@ describe('PianoAlimentareFormView', () => {
 
   const pianoConAlimenti = {
     ...pianoVuoto,
-    pasti: [{
-      id: 'pasto1', giornoSettimana: 'LUNEDI', nome: 'Colazione', tipo: 'COLAZIONE', nota: null, ordine: 0,
+    // Tutta la settimana: con giorni vuoti l'attivazione chiede conferma.
+    pasti: ['LUNEDI', 'MARTEDI', 'MERCOLEDI', 'GIOVEDI', 'VENERDI', 'SABATO', 'DOMENICA'].map((giornoSettimana, i) => ({
+      id: `pasto${i + 1}`, giornoSettimana, nome: 'Colazione', tipo: 'COLAZIONE', nota: null, ordine: 0,
       righe: [{
         alimentoId: 'a1', nome: 'Avena in fiocchi', kcal100g: 372, proteine100g: 12.9, carboidrati100g: 65,
         grassi100g: 6.5, zuccheri100g: 1.1, fibre100g: null, ferro100mg: null, calcio100mg: null, acqua100g: null, grammi: 60,
       }],
-    }],
+    })),
   }
   const paginaPiani = (contenuto: unknown[]) =>
     ({ contenuto, paginaCorrente: 0, dimensionePagina: 5, totaleElementi: contenuto.length, totalePagine: 1 }) as never
@@ -389,6 +390,67 @@ describe('PianoAlimentareFormView', () => {
     await vi.waitFor(() => expect(document.activeElement?.getAttribute('data-test')).toBe('apri-note'))
   })
 
+  describe('giorni vuoti e attivazione dalla barra', () => {
+    const trova = (nome: string) => document.querySelector<HTMLElement>(`[data-test="${nome}"]`)
+    const senza = (...giorni: string[]) => ({ ...pianoConAlimenti, pasti: pianoConAlimenti.pasti.filter((p) => !giorni.includes(p.giornoSettimana)) })
+
+    it.each([
+      ['un giorno', senza('DOMENICA'), 'Domenica è vuoto.'],
+      ['più giorni', senza('MARTEDI', 'SABATO', 'DOMENICA'), 'Martedì, sabato e domenica sono vuoti.'],
+      ['più di tre', senza('LUNEDI', 'MARTEDI', 'SABATO', 'DOMENICA'), '4 giorni su 7 sono vuoti.'],
+      ['i target macro', { ...pianoMacro, id: 'piano1' }, '6 giorni su 7 sono vuoti.'],
+    ])('avvisa con %s senza contenuto, e si può attivare lo stesso', async (_caso, piano, frase) => {
+      vi.mocked(api.attiva).mockClear().mockResolvedValue(undefined as never)
+      vi.mocked(api.cerca).mockResolvedValue(paginaPiani([]))
+      await montaPiano(piano)
+
+      trova('attiva-piano')!.click()
+      await vi.waitFor(() => expect(trova('avviso-piano-vuoto')).not.toBeNull())
+      expect(trova('avviso-piano-vuoto')!.textContent).toBe(frase)
+      expect(api.attiva).not.toHaveBeenCalled()
+
+      trova('conferma-attiva-piano')!.click()
+      await vi.waitFor(() => expect(api.attiva).toHaveBeenCalledWith('piano1'))
+    })
+
+    it('la bozza salvata si attiva anche dalla barra in fondo, che con modifiche in sospeso torna a Salva', async () => {
+      vi.mocked(api.attiva).mockClear().mockResolvedValue(undefined as never)
+      vi.mocked(api.cerca).mockResolvedValue(paginaPiani([]))
+      const wrapper = await montaPiano(pianoConAlimenti)
+      expect(trova('attiva-piano-barra')).not.toBeNull()
+
+      await wrapper.find('[data-test="card-pasto"] input').setValue('Prima colazione')
+      expect(trova('attiva-piano-barra')).toBeNull()
+      expect(trova('btn-salva')).not.toBeNull()
+
+      await wrapper.find('[data-test="card-pasto"] input').setValue('Colazione')
+      await vi.waitFor(() => expect(trova('attiva-piano-barra')).not.toBeNull())
+      trova('attiva-piano-barra')!.click()
+      await vi.waitFor(() => expect(api.attiva).toHaveBeenCalledWith('piano1'))
+    })
+
+    it.each([
+      ['attivo', { stato: 'ATTIVO' }],
+      ['di un paziente archiviato', { pazienteArchiviato: true }],
+      ['che comincia più avanti', { dataInizio: '2999-01-01', dataFine: '2999-02-01' }],
+    ])('un piano %s non si attiva dalla barra', async (_caso, parziale) => {
+      await montaPiano({ ...pianoConAlimenti, ...parziale })
+      expect(trova('attiva-piano-barra')).toBeNull()
+    })
+  })
+
+  it('un piano concluso mostra kcal e fine come testo, e si duplica dal riquadro', async () => {
+    const wrapper = await montaPiano({ ...pianoConAlimenti, stato: 'CONCLUSO' })
+
+    expect(wrapper.find('#obiettivo-kcal').exists()).toBe(false)
+    expect(wrapper.get('[data-test="kcal-lettura"]').text()).toMatch(/Kcal al giorno\s*2800/)
+    expect(wrapper.get('[data-test="fine-lettura"]').text()).toContain('12 dic 2026')
+    expect(wrapper.get('[data-test="riquadro-sola-lettura"]').find('[data-test="duplica-piano-riquadro"]').exists()).toBe(true)
+
+    await wrapper.get('[data-test="duplica-piano-riquadro"]').trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.$router.currentRoute.value.query.duplicaDa).toBe('piano1'))
+  })
+
   describe('paziente archiviato', () => {
     const trova = (nome: string) => document.querySelector<HTMLElement>(`[data-test="${nome}"]`)
     const archiviato = (stato: string) => ({ ...pianoConAlimenti, stato, pazienteArchiviato: true })
@@ -421,6 +483,7 @@ describe('PianoAlimentareFormView', () => {
     it('un piano concluso dice di ripristinare il paziente per duplicarlo', async () => {
       await montaPiano(archiviato('CONCLUSO'))
       expect(trova('riquadro-sola-lettura')!.textContent).toContain('Il paziente è archiviato: ripristinalo per duplicare il piano.')
+      expect(trova('duplica-piano-riquadro')).toBeNull()
     })
 
     it('con il paziente non archiviato non cambia nulla', async () => {

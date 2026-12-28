@@ -29,7 +29,7 @@ afterEach(() => {
 })
 
 describe('PianoStampa', () => {
-  it('ha l\'intestazione con piano, paziente, periodo, obiettivo e professionista, ed è montato sul body', () => {
+  it('ha l\'intestazione con piano, paziente, periodo, kcal e professionista, ed è montato sul body', () => {
     mount(PianoStampa, { props: { ...base, modalita: 'PASTI', pasti: [] }, attachTo: document.body })
 
     const testo = documento().textContent ?? ''
@@ -37,7 +37,7 @@ describe('PianoStampa', () => {
     expect(testo).toContain('Mantenimento fase 1')
     expect(testo).toContain('Mario Rossi')
     expect(testo).toContain('Dal 25 nov 2026 al 25 dic 2026')
-    expect(testo).toContain('2100 kcal al giorno')
+    expect(testo).toContain('Kcal al giorno2100')
     expect(testo).toContain('Anna Bianchi')
   })
 

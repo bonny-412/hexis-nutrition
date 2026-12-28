@@ -10,6 +10,7 @@ public record CriteriRicercaPazienti(
         LocalDate dataUltimaVisitaA,
         boolean archiviato,
         Integer prossimaVisitaEntroGiorni,
-        boolean senzaProssimaVisita
+        boolean senzaProssimaVisita,
+        boolean senzaPiano
 ) {
 }

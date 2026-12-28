@@ -141,6 +141,34 @@ describe('PianoAlimentareFormView — sostituisci alimento', () => {
     ])
   })
 
+  it('negli Esempi sostituisce lo stesso alimento in tutti gli esempi, e lascia stare gli altri', async () => {
+    const esempio = (id: string, nome: string, righe: object[]) => ({ id, tipoPasto: 'COLAZIONE', nome, ordine: 0, nota: null, righe })
+    const pianoEsempi = {
+      ...piano, modalita: 'ESEMPI', pasti: [],
+      esempi: [
+        esempio('e1', 'Dolce', [{ id: 'r1', ...datiPane, grammi: 50 }, { id: 'r2', ...datiMela, grammi: 150 }]),
+        esempio('e2', 'Salato', [{ id: 'r3', ...datiPane, grammi: 80 }]),
+      ],
+    }
+    vi.mocked(api.dettaglio).mockResolvedValue(pianoEsempi as never)
+    vi.mocked(api.aggiorna).mockResolvedValue(pianoEsempi as never)
+    const wrapper = await monta()
+
+    await wrapper.find('[aria-label="Sostituisci Pane comune"]').trigger('click')
+    const dialog = wrapper.findComponent(SostituisciAlimentoDialog)
+    expect(dialog.props('riga')).toMatchObject({ alimentoId: 'pane', grammi: 50 })
+    expect(dialog.props('altreRigheUguali')).toBe(1)
+
+    dialog.vm.$emit('sostituito', riso, 'carboidrati', true)
+    await flushPromises()
+    await wrapper.find('[data-test="barra-azioni-form"] [data-test="btn-salva"]').trigger('click')
+    await flushPromises()
+
+    // 64 g di carboidrati su 100 di pane contro 80 su 100 di riso: 50 → 40 g, 80 → 64 g.
+    expect(vi.mocked(api.aggiorna).mock.calls[0][1].esempi!.map((e) => e.righe.map((r) => [r.alimentoId, r.grammi])))
+      .toEqual([[['riso', 40], ['mela', 150]], [['riso', 64]]])
+  })
+
   it('su un piano concluso il pulsante non c\'è', async () => {
     vi.mocked(api.dettaglio).mockResolvedValue({ ...piano, stato: 'CONCLUSO' } as never)
     const wrapper = await monta()

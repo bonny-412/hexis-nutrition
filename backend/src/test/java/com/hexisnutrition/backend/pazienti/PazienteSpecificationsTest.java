@@ -1,5 +1,9 @@
 package com.hexisnutrition.backend.pazienti;
 
+import com.hexisnutrition.backend.pianialimentari.StatoPiano;
+import com.hexisnutrition.backend.pianialimentari.PianoAlimentareRepository;
+import com.hexisnutrition.backend.pianialimentari.PianoAlimentare;
+import com.hexisnutrition.backend.pianialimentari.ModalitaPiano;
 import com.hexisnutrition.backend.professionisti.Professionista;
 import com.hexisnutrition.backend.professionisti.ProfessionistaRepository;
 import com.hexisnutrition.backend.support.AbstractIntegrationTest;
@@ -25,8 +29,12 @@ class PazienteSpecificationsTest extends AbstractIntegrationTest {
     @Autowired
     private ProfessionistaRepository professionistaRepository;
 
+    @Autowired
+    private PianoAlimentareRepository pianoRepository;
+
     @AfterEach
     void pulisci() {
+        pianoRepository.deleteAll();
         visitaRepository.deleteAll();
         pazienteRepository.deleteAll();
         professionistaRepository.deleteAll();
@@ -278,5 +286,39 @@ class PazienteSpecificationsTest extends AbstractIntegrationTest {
                 PazienteSpecifications.conArchiviato(false)));
 
         assertThat(risultato).extracting(Paziente::getEmail).containsExactly("marco-a@example.com");
+    }
+
+    private void creaPiano(Paziente paziente, StatoPiano stato, LocalDate dataFine) {
+        PianoAlimentare piano = new PianoAlimentare(paziente.getId(), paziente.getProfessionistaId(), null, "Piano", ModalitaPiano.PASTI);
+        // Inizio nel passato: la fine non può precedere l'inizio (CHECK di V37).
+        piano.setDataInizio(LocalDate.now().minusDays(60));
+        piano.setStato(stato);
+        piano.setDataFine(dataFine);
+        pianoRepository.save(piano);
+    }
+
+    @Test
+    void senzaPianoInCorsoEscludeChiHaUnaBozzaOUnPianoAncoraAttivo() {
+        Professionista professionista = professionistaRepository.save(
+                new Professionista("prof-spec-piano@example.com", "hash", "Anna", "Bianchi"));
+        LocalDate oggi = LocalDate.now();
+        java.util.function.Function<String, Paziente> paziente = nome -> creaPaziente(professionista.getId(), nome, "Rossi",
+                nome.toLowerCase() + "-piano@example.com", UUID.randomUUID().toString().substring(0, 16), LocalDate.of(1990, 1, 1), Sesso.M);
+
+        paziente.apply("MaiAvuto");
+        creaPiano(paziente.apply("Terminato"), StatoPiano.TERMINATO, oggi.plusDays(10));
+        creaPiano(paziente.apply("Scaduto"), StatoPiano.ATTIVO, oggi.minusDays(1));
+
+        creaPiano(paziente.apply("Bozza"), StatoPiano.BOZZA, null);
+        creaPiano(paziente.apply("UltimoGiorno"), StatoPiano.ATTIVO, oggi);
+        creaPiano(paziente.apply("SenzaFine"), StatoPiano.ATTIVO, null);
+        Paziente rinnovato = paziente.apply("Rinnovato");
+        creaPiano(rinnovato, StatoPiano.TERMINATO, oggi.minusDays(5));
+        creaPiano(rinnovato, StatoPiano.BOZZA, null);
+
+        assertThat(pazienteRepository.findAll(Specification.allOf(
+                PazienteSpecifications.delProfessionista(professionista.getId()),
+                PazienteSpecifications.senzaPianoInCorso())))
+                .extracting(Paziente::getNome).containsExactlyInAnyOrder("MaiAvuto", "Terminato", "Scaduto");
     }
 }

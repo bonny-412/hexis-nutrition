@@ -11,7 +11,7 @@ import { useConfermaUscita } from '@/composables/useConfermaUscita'
 import AttivazioneDueFattori from '@/components/impostazioni/AttivazioneDueFattori.vue'
 import CodiciRecuperoSalvataggio from '@/components/impostazioni/CodiciRecuperoSalvataggio.vue'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import RigaImpostazione from '@/components/impostazioni/RigaImpostazione.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -45,7 +45,8 @@ const testoRimasti = computed(() => {
   return rimasti.value === 1 ? 'Ti resta 1 codice di recupero.' : `Ti restano ${rimasti.value} codici di recupero.`
 })
 
-const titolo = ref<HTMLElement | null>(null)
+const riga = ref<InstanceType<typeof RigaImpostazione> | null>(null)
+const titolo = computed(() => riga.value?.titoloEl ?? null)
 const pulsanteAttiva = ref<{ $el: HTMLElement } | null>(null)
 const attivando = ref(false)
 
@@ -204,25 +205,14 @@ async function disattivaDueFattori() {
 </script>
 
 <template>
-  <Card v-if="p?.dueFattoriDisponibile" data-test="due-fattori-sezione" class="bg-(--surf) shadow-none ring-(--bd)" :class="{ 'sm:flex-row sm:items-center': azioneADestra }">
-    <CardHeader :class="{ 'sm:flex-1': azioneADestra }">
-      <div class="flex items-start gap-3.5">
-        <span class="flex size-10 flex-none items-center justify-center rounded-xl bg-(--mint) text-(--green-d)" aria-hidden="true">
-          <ShieldCheck :size="20" :stroke-width="1.8" />
-        </span>
-        <div class="min-w-0">
-          <CardTitle class="font-heading font-semibold text-xl text-(--fg)">
-            <h2 ref="titolo">Accesso a due fattori</h2>
-          </CardTitle>
-          <CardDescription class="mt-1 max-w-xl text-(--fg3)">
-            Oltre alla password, all'accesso serve un codice generato da un'app di autenticazione sul tuo telefono.
-            Se qualcuno scopre la password, non può entrare nello studio.
-          </CardDescription>
-        </div>
-      </div>
-    </CardHeader>
+  <RigaImpostazione v-if="p?.dueFattoriDisponibile" ref="riga" data-test="due-fattori-sezione" titolo="Accesso a due fattori" :affiancata="azioneADestra">
+    <template #descrizione>
+      <p>
+        Oltre alla password, all'accesso serve un codice generato da un'app di autenticazione sul tuo telefono.
+        Se qualcuno scopre la password, non può entrare nello studio.
+      </p>
+    </template>
 
-    <CardContent>
       <AttivazioneDueFattori
         v-if="attivando"
         :obbligatoria="obbligatorio"
@@ -263,7 +253,8 @@ async function disattivaDueFattori() {
           </Button>
         </div>
       </div>
-    </CardContent>
+
+    <template #finestre>
 
     <!-- Rigenerare i codici: serve un codice dell'app, e i vecchi smettono di valere. -->
     <AlertDialog :open="dialogo === 'rigenera'" @update:open="aggiorna">
@@ -376,5 +367,6 @@ async function disattivaDueFattori() {
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  </Card>
+    </template>
+  </RigaImpostazione>
 </template>

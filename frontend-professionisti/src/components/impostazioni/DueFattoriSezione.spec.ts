@@ -380,7 +380,7 @@ describe('DueFattoriSezione, disposizione', () => {
       const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div/>' } }] })
       await router.push('/')
       const wrapper = mount(DueFattoriSezione, { global: { plugins: [pinia, router] } })
-      expect(wrapper.get('[data-test="due-fattori-sezione"]').classes().includes('sm:flex-row')).toBe(aDestra)
+      expect(wrapper.get('[data-test="due-fattori-sezione"]').classes().includes('sm:grid-cols-[minmax(0,1fr)_auto]')).toBe(aDestra)
       wrapper.unmount()
     }
   })

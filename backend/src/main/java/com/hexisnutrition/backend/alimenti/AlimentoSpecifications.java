@@ -2,16 +2,22 @@ package com.hexisnutrition.backend.alimenti;
 
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
 
 import com.hexisnutrition.backend.sicurezza.TestoLike;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
 
 public final class AlimentoSpecifications {
+
+    /** Forme e specie che di rado si cercano: a parità di pertinenza vanno dopo ("latte" → prima quello di vacca, non il condensato o di bufala). */
+    private static final List<String> INSOLITI = List.of("condensat", "concentrat", "in polvere", "liofilizzat", "disidratat", "evaporat",
+            "di bufala", "di capra", "di pecora", "di anatra");
 
     private AlimentoSpecifications() {
     }
@@ -39,9 +45,10 @@ public final class AlimentoSpecifications {
      * 0 nome che inizia col testo intero, 1 nome che inizia con una delle parole cercate e le contiene tutte come inizio
      * di parola ("pollo petto" → "Pollo, petto, senza pelle"), 2 tutte come inizio di parola, 3 tutte dentro il nome,
      * 4 almeno una trovata solo nella categoria.
+     * A parità, prima gli alimenti già usati nei piani, poi quelli comuni (vedi INSOLITI), poi per nome.
      * Non filtra nulla. Nella query di conteggio l'ordine non serve (e non è ammesso), quindi lì non si imposta.
      */
-    public static Specification<Alimento> ordinataPerPertinenza(String ricerca) {
+    public static Specification<Alimento> ordinataPerPertinenza(String ricerca, List<UUID> usati) {
         String testo = TestoLike.letterale(ricerca.strip().toLowerCase());
         List<String> parole = TestoLike.parole(ricerca);
         return (root, query, cb) -> {
@@ -55,7 +62,15 @@ public final class AlimentoSpecifications {
                         .when(cb.and(perOgni(parole, p -> inizioDiParola(cb, nome, p))), 2)
                         .when(cb.and(perOgni(parole, p -> cb.like(nome, "%" + p + "%", TestoLike.ESCAPE))), 3)
                         .otherwise(4);
-                query.orderBy(cb.asc(punteggio), cb.asc(root.get("nome")));
+                Expression<Integer> insolito = cb.<Integer>selectCase()
+                        .when(cb.or(perOgni(INSOLITI, l -> cb.like(nome, "%" + l + "%"))), 1).otherwise(0);
+                List<Order> ordine = new ArrayList<>(List.of(cb.asc(punteggio)));
+                if (!usati.isEmpty()) {
+                    ordine.add(cb.asc(cb.<Integer>selectCase().when(root.get("id").in(usati), 0).otherwise(1)));
+                }
+                ordine.add(cb.asc(insolito));
+                ordine.add(cb.asc(root.get("nome")));
+                query.orderBy(ordine);
             }
             return cb.conjunction();
         };

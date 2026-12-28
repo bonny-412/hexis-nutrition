@@ -201,13 +201,13 @@ describe('PianoAlimentareFormView — errori durante il salvataggio', () => {
   it('un errore di rete sull\'attivazione, ad attivazione avvenuta, dà "Piano attivato." invece dell\'errore', async () => {
     const pianoPieno = {
       ...piano,
-      pasti: [{
-        ...piano.pasti[0],
+      pasti: ['LUNEDI', 'MARTEDI', 'MERCOLEDI', 'GIOVEDI', 'VENERDI', 'SABATO', 'DOMENICA'].map((giornoSettimana) => ({
+        ...piano.pasti[0], giornoSettimana,
         righe: [{
           alimentoId: 'a1', nome: 'Avena', kcal100g: 372, proteine100g: 12.9, carboidrati100g: 65,
           grassi100g: 6.5, zuccheri100g: 1.1, fibre100g: null, ferro100mg: null, calcio100mg: null, acqua100g: null, grammi: 60,
         }],
-      }],
+      })),
     }
     vi.mocked(api.dettaglio).mockResolvedValue(pianoPieno as never)
     vi.mocked(api.aggiorna).mockResolvedValue(pianoPieno as never)

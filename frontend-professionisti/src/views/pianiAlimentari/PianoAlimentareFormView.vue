@@ -207,10 +207,10 @@ const pazienteArchiviato = computed(() => piano.value?.pazienteArchiviato === tr
 const modalitaModificabile = computed(() => !piano.value || (piano.value.stato !== 'CONCLUSO' && !pazienteArchiviato.value))
 // Un piano concluso (scaduto o terminato), o di un paziente archiviato, è solo consultabile: nessun campo modificabile, niente "Salva".
 const solaLettura = computed(() => !modalitaModificabile.value)
-/** Un piano concluso si apre per leggerlo: i campi disabilitati restano a contrasto pieno, senza i suggerimenti di compilazione. */
+/** Un piano concluso si apre per leggerlo: i valori sembrano testo e non campi, a contrasto pieno e senza suggerimenti di compilazione. */
 const classiSolaLettura = computed(() =>
   solaLettura.value
-    ? '[&_input]:opacity-100! [&_textarea]:opacity-100! [&_input]:cursor-default! [&_textarea]:cursor-default! [&_input::placeholder]:text-transparent! [&_textarea::placeholder]:text-transparent!'
+    ? '[&_input]:opacity-100! [&_textarea]:opacity-100! [&_input]:cursor-default! [&_textarea]:cursor-default! [&_input::placeholder]:text-transparent! [&_textarea::placeholder]:text-transparent! [&_input]:border-transparent! [&_input]:bg-transparent! [&_input]:px-0!'
     : '',
 )
 
@@ -997,29 +997,24 @@ function rimuoviRiga(pastoClientId: string, rigaClientId: string) {
   pasto.righe = pasto.righe.filter((r) => r.clientId !== rigaClientId)
 }
 
-// Sostituzione di un alimento: il dialog lavora su una riga dei pasti (non degli esempi).
+// Sostituzione di un alimento: la riga può stare in un pasto o in un esempio, secondo la modalità.
 const sostituzioneAperta = ref(false)
-const rigaInSostituzione = ref<{ pastoClientId: string; rigaClientId: string } | null>(null)
+const rigaInSostituzione = ref<string | null>(null)
+const righeDelPiano = computed<RigaLocale[]>(() =>
+  (modalitaAttiva.value === 'ESEMPI' ? esempiLocali.value : pastiLocali.value).flatMap((contenitore) => contenitore.righe),
+)
 
-function apriSostituisci(pastoClientId: string, rigaClientId: string) {
+function apriSostituisci(rigaClientId: string) {
   // La riga va impostata prima di aprire: il dialog legge `riga` nel momento in cui si apre.
-  rigaInSostituzione.value = { pastoClientId, rigaClientId }
+  rigaInSostituzione.value = rigaClientId
   sostituzioneAperta.value = true
 }
-const rigaDaSostituire = computed<RigaLocale | undefined>(() => {
-  const target = rigaInSostituzione.value
-  if (!target) return undefined
-  return pastiLocali.value
-    .find((p) => p.clientId === target.pastoClientId)
-    ?.righe.find((r) => r.clientId === target.rigaClientId)
-})
-// Le altre righe con lo stesso alimento, in tutti i giorni del piano.
+const rigaDaSostituire = computed(() => righeDelPiano.value.find((r) => r.clientId === rigaInSostituzione.value))
+// Le altre righe con lo stesso alimento, in tutti i giorni (o in tutti gli esempi) del piano.
 const altreRigheUguali = computed<RigaLocale[]>(() => {
   const base = rigaDaSostituire.value
   if (!base) return []
-  return pastiLocali.value
-    .flatMap((p) => p.righe)
-    .filter((r) => r !== base && stessoAlimento(r, base))
+  return righeDelPiano.value.filter((r) => r !== base && stessoAlimento(r, base))
 })
 function onSostituito(sostituto: DatiAlimentoRiga, mantenuto: ValoreMantenuto, ancheAltreRighe: boolean) {
   const base = rigaDaSostituire.value
@@ -1263,7 +1258,7 @@ const inizioFuturo = computed(() => (piano.value?.dataInizio ?? dataInizioInput.
 const attivazioneInCorso = ref(false)
 
 // Prima di attivare si chiede conferma (deciso il 28/11/2026) se il paziente ha già un piano attivo, che
-// verrà concluso, o se il piano non contiene ancora nulla. Una sola finestra per entrambi i casi.
+// verrà concluso, o se il piano è vuoto, tutto o in qualche giorno. Una sola finestra per tutti i casi.
 const pianoVuoto = computed(() => {
   if (modalitaAttiva.value === 'PASTI') return !pastiLocali.value.some((p) => p.righe.length > 0)
   if (modalitaAttiva.value === 'MACRO') {
@@ -1271,6 +1266,25 @@ const pianoVuoto = computed(() => {
   }
   return !esempiLocali.value.some((e) => e.righe.length > 0)
 })
+/** Giorni senza alimenti (o senza target): attivando si avvisa, perché se ne vede uno alla volta. Gli Esempi non hanno giorni. */
+const giorniVuoti = computed(() => {
+  if (modalitaAttiva.value === 'ESEMPI') return []
+  return GIORNI.filter(({ chiave }) => {
+    if (modalitaAttiva.value === 'PASTI') return !pastiLocali.value.some((p) => p.giornoSettimana === chiave && p.righe.length > 0)
+    const g = giorniMacroLocali.value.find((m) => m.giornoSettimana === chiave)
+    return !g || !(g.kcalTarget || g.proteineTarget || g.carboidratiTarget || g.grassiTarget)
+  })
+})
+const avvisoContenuto = computed(() => {
+  if (pianoVuoto.value) return CONTENUTO_MANCANTE[modalitaAttiva.value]
+  const nomi = giorniVuoti.value.map((g) => g.etichetta.toLowerCase())
+  if (!nomi.length) return null
+  if (nomi.length > 3) return `${nomi.length} giorni su 7 sono vuoti.`
+  const elenco = nomi.length === 1 ? nomi[0]! : `${nomi.slice(0, -1).join(', ')} e ${nomi[nomi.length - 1]}`
+  return `${elenco.replace(/^./, (c) => c.toUpperCase())} ${nomi.length === 1 ? 'è vuoto' : 'sono vuoti'}.`
+})
+/** Salvata la bozza, il passo dopo sta anche nella barra in fondo: il pulsante in testa è ormai fuori schermo. */
+const attivabileDallaBarra = computed(() => piano.value?.stato === 'BOZZA' && !pazienteArchiviato.value && !inizioFuturo.value)
 const CONTENUTO_MANCANTE: Record<ModalitaPiano, string> = {
   PASTI: 'Il piano non contiene ancora alimenti.',
   MACRO: 'Il piano non contiene ancora obiettivi di macronutrienti.',
@@ -1301,7 +1315,7 @@ async function richiediAttivazione() {
   } finally {
     attivazioneInCorso.value = false
   }
-  if (pianoAttivoDaConcludere.value || pianoVuoto.value) {
+  if (pianoAttivoDaConcludere.value || avvisoContenuto.value) {
     confermaAttivazioneAperta.value = true
     return
   }
@@ -1525,9 +1539,12 @@ function stampaPdf() {
           class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-(--bd) bg-(--surf) px-4 py-3 text-sm text-(--fg2) print:hidden"
         >
           <span>{{ testoRiquadroSolaLettura }}</span>
-          <span class="flex flex-wrap gap-x-4 gap-y-1">
+          <span class="flex flex-wrap items-center gap-x-4 gap-y-1">
             <Button v-if="statoPagina !== 'BOZZA'" type="button" variant="link" data-test="link-note" class="h-auto px-0 font-semibold" @click="noteAperte = true">
               Vedi note
+            </Button>
+            <Button v-if="statoPagina === 'CONCLUSO' && !pazienteArchiviato" type="button" variant="neutral" size="sm" data-test="duplica-piano-riquadro" @click="duplicaPiano">
+              <Copy /> Duplica piano
             </Button>
             <Button v-if="pazienteArchiviato && piano" as-child variant="link" class="h-auto px-0 font-semibold">
               <router-link :to="`/pazienti/${piano.pazienteId}`" data-test="link-scheda-archiviato">Apri la scheda</router-link>
@@ -1553,9 +1570,9 @@ function stampaPdf() {
 
         <!-- In sola lettura i fieldset disabilitano i controlli che contengono (campi, date, pulsanti).
              Restano fuori i selettori del giorno, che servono solo a navigare. -->
-        <!-- Un pannello solo per date, obiettivo e settimana: l'obiettivo scritto nella fascia è la linea del grafico.
+        <!-- Un pannello solo per date, kcal al giorno e settimana: le kcal scritte nella fascia sono la linea del grafico.
              Negli Esempi, che non hanno giorni, resta la fascia. -->
-        <section ref="pannelloSettimana" aria-label="Date, obiettivo e settimana del piano" class="overflow-hidden rounded-2xl border border-(--bd) bg-(--surf) shadow-(--elev) print:hidden">
+        <section ref="pannelloSettimana" aria-label="Date, kcal al giorno e settimana del piano" class="overflow-hidden rounded-2xl border border-(--bd) bg-(--surf) shadow-(--elev) print:hidden">
         <fieldset :disabled="solaLettura" class="contents" :class="classiSolaLettura">
         <div class="@container bg-(--mint) text-(--green-d)">
           <!-- Da stretto, con la data di partenza ormai fissa, questa sta in una riga piccola e i due campi affiancati. -->
@@ -1579,9 +1596,20 @@ function stampaPdf() {
               <p v-if="errori.dataInizio" id="piano-errore-data-inizio" data-errore class="text-xs font-medium text-(--danger)">{{ errori.dataInizio }}</p>
             </div>
 
+            <template v-if="solaLettura">
+              <div class="col-span-2 flex items-center gap-2 @min-[36rem]:min-h-(--comando)" data-test="kcal-lettura">
+                <span class="text-xs font-medium">Kcal al giorno</span>
+                <span class="font-heading text-sm text-(--fg) @min-[36rem]:text-base">{{ obiettivoKcalInput || 'Non indicate' }}</span>
+              </div>
+              <div class="col-span-2 flex items-center gap-2 @min-[36rem]:min-h-(--comando)" data-test="fine-lettura">
+                <span class="text-xs font-medium">Fine piano</span>
+                <span class="font-heading text-sm text-(--fg) @min-[36rem]:text-base">{{ dataFineInput ? formattaDataItalianaConMese(dataFineInput) : 'Non indicata' }}</span>
+              </div>
+            </template>
+            <template v-else>
             <div class="flex min-w-0 flex-col gap-1 @min-[36rem]:flex-row @min-[36rem]:flex-wrap @min-[36rem]:items-center @min-[36rem]:gap-x-2 @min-[36rem]:[&>p]:w-0 @min-[36rem]:[&>p]:min-w-full">
               <span class="flex items-center gap-1.5 text-xs font-medium">
-                <label for="obiettivo-kcal">Obiettivo<span class="hidden @min-[20rem]:inline"> giornaliero</span>*</label>
+                <label for="obiettivo-kcal">Kcal al giorno*</label>
                 <span
                   data-test="obiettivo-kcal-info"
                   :title="titleObiettivoKcal"
@@ -1599,7 +1627,6 @@ function stampaPdf() {
                   @keydown="bloccaTastoNonIntero"
                   @update:model-value="onObiettivoKcalInput"
                 />
-                <span class="text-xs font-semibold">kcal<span class="hidden @min-[36rem]:inline">/giorno</span></span>
               </span>
               <p id="piano-errore-obiettivoKcal" v-if="errori.obiettivoKcal" data-errore class="text-xs font-medium text-(--danger)">{{ errori.obiettivoKcal }}</p>
             </div>
@@ -1618,6 +1645,7 @@ function stampaPdf() {
               </div>
               <p v-if="errori.dataFine" id="piano-errore-data-fine" data-errore class="text-xs font-medium text-(--danger)">{{ errori.dataFine }}</p>
             </div>
+            </template>
           </div>
         </div>
         </fieldset>
@@ -1698,6 +1726,14 @@ function stampaPdf() {
                       <span class="text-xs text-(--fg3)">g</span>
                     </span>
                     <span class="w-14 shrink-0 text-right text-xs tabular-nums text-(--fg3)">{{ Math.round(macroRiga(riga).kcal) }} kcal</span>
+                    <Button
+                      v-if="!solaLettura" type="button" variant="ghost" size="icon-sm" class="-mr-2"
+                      data-test="sostituisci-alimento"
+                      :aria-label="`Sostituisci ${nomeAlimentoLeggibile(riga.nome)}`" title="Sostituisci alimento"
+                      @click="apriSostituisci(riga.clientId)"
+                    >
+                      <ArrowLeftRight :size="14" />
+                    </Button>
                     <Button
                       v-if="!solaLettura"
                       type="button"
@@ -1965,7 +2001,7 @@ function stampaPdf() {
                     v-if="!solaLettura" variant="ghost" size="icon-sm"
                     data-test="sostituisci-alimento"
                     :aria-label="`Sostituisci ${nomeAlimentoLeggibile(riga.nome)}`" title="Sostituisci alimento"
-                    @click="apriSostituisci(pasto.clientId, riga.clientId)"
+                    @click="apriSostituisci(riga.clientId)"
                   >
                     <ArrowLeftRight :size="14" />
                   </Button>
@@ -2042,7 +2078,7 @@ function stampaPdf() {
                         v-if="!solaLettura" variant="ghost" size="icon-sm"
                         data-test="sostituisci-alimento"
                         :aria-label="`Sostituisci ${nomeAlimentoLeggibile(riga.nome)}`" title="Sostituisci alimento"
-                        @click="apriSostituisci(pasto.clientId, riga.clientId)"
+                        @click="apriSostituisci(riga.clientId)"
                       >
                         <ArrowLeftRight :size="14" />
                       </Button>
@@ -2108,7 +2144,13 @@ function stampaPdf() {
         data-test-annulla="annulla-modifiche"
         @annulla="annulla"
         @salva="salva"
-      />
+      >
+        <template v-if="attivabileDallaBarra" #azione>
+          <Button type="button" size="lg" class="rounded-xl" data-test="attiva-piano-barra" :disabled="attivazioneInCorso" @click="richiediAttivazione">
+            <CircleCheck :size="16" /> Attiva piano
+          </Button>
+        </template>
+      </BarraAzioniForm>
       </template>
     </div>
 
@@ -2186,7 +2228,7 @@ function stampaPdf() {
               Il piano «{{ pianoAttivoDaConcludere.nome }}» ({{ periodoPiano(pianoAttivoDaConcludere) }}) passerà a Concluso
               e da oggi sarà attivo «{{ nome.trim() || 'Piano alimentare' }}».
             </p>
-            <p v-if="pianoVuoto" data-test="avviso-piano-vuoto">{{ CONTENUTO_MANCANTE[modalitaAttiva] }}</p>
+            <p v-if="avvisoContenuto" data-test="avviso-piano-vuoto">{{ avvisoContenuto }}</p>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

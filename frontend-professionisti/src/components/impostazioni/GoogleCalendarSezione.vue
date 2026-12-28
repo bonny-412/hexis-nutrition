@@ -2,8 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { CalendarSync, Link2, LoaderCircle, RotateCcw, ShieldCheck, TriangleAlert, Unlink } from '@lucide/vue'
-import { useErroreConnessione } from '@/composables/useErroreConnessione'
+import { Link2, LoaderCircle, RotateCcw, ShieldCheck, TriangleAlert, Unlink } from '@lucide/vue'
 import {
   collegaGoogleCalendar,
   confermaAccountGoogle,
@@ -18,7 +17,8 @@ import { ApiError, eErroreConnessione } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import AnteprimaGoogle from '@/components/impostazioni/AnteprimaGoogle.vue'
+import RigaImpostazione from '@/components/impostazioni/RigaImpostazione.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -36,8 +36,6 @@ const emit = defineEmits<{ disponibile: [valore: boolean] }>()
 
 const route = useRoute()
 const router = useRouter()
-const segnalaErroreConnessione = useErroreConnessione()
-
 const INTERVALLO_SCOLLEGAMENTO_MS = 3000
 const INTERVALLO_INVIO_MS = 10000
 // Riletture di fila senza progressi dopo le quali la pulizia dei dettagli si segue più di rado.
@@ -90,7 +88,6 @@ async function carica(silenzioso = false) {
     emit('disponibile', risposta.disponibile)
   } catch (causa) {
     if (superata()) return
-    segnalaErroreConnessione(causa)
     // Un ricaricamento in sottofondo che fallisce non cancella lo stato già mostrato: riprova al giro dopo.
     if (!silenzioso || !stato.value) errore.value = true
   } finally {
@@ -179,7 +176,6 @@ watch(
       mostraEsito(esito)
       await carica(true)
     } catch (causa) {
-      segnalaErroreConnessione(causa)
       toast.error(
         eErroreConnessione(causa)
           ? 'Non è stato possibile raggiungere il server. Riprova tra poco.'
@@ -199,7 +195,6 @@ async function collega() {
     sessionStorage.setItem(CHIAVE_LEGAME, legame)
     window.location.href = url
   } catch (causa) {
-    segnalaErroreConnessione(causa)
     if (eErroreConnessione(causa)) toast.error('Non è stato possibile raggiungere il server. Riprova tra poco.')
     else if (causa instanceof ApiError && causa.status === 409) toast.error('Lo scollegamento è ancora in corso: riprova tra qualche istante.')
     else toast.error('Non è stato possibile avviare il collegamento.')
@@ -213,7 +208,6 @@ async function riattiva() {
     await confermaAccountGoogle()
     toast.success('Invio a Google riattivato.')
   } catch (causa) {
-    segnalaErroreConnessione(causa)
     toast.error(
       eErroreConnessione(causa)
         ? 'Non è stato possibile raggiungere il server. Riprova tra poco.'
@@ -232,7 +226,6 @@ async function cambiaDettagli(completi: boolean) {
     await impostaDettagliGoogle(completi ? 'COMPLETI' : 'RIDOTTI')
     dettagliCambiati.value = true
   } catch (causa) {
-    segnalaErroreConnessione(causa)
     toast.error(
       eErroreConnessione(causa)
         ? 'Non è stato possibile raggiungere il server. Riprova tra poco.'
@@ -250,7 +243,6 @@ async function scollega() {
     await scollegaGoogleCalendar()
     await carica(true)
   } catch (causa) {
-    segnalaErroreConnessione(causa)
     toast.error(
       eErroreConnessione(causa)
         ? 'Non è stato possibile raggiungere il server. Riprova tra poco.'
@@ -331,29 +323,12 @@ const testoDaRifare = computed(() => {
 </script>
 
 <template>
-  <Card
-    data-test="google-calendar-sezione"
-    class="bg-(--surf) shadow-none ring-(--bd)"
-    :class="{ 'sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-y-1': daCollegare }"
-  >
-    <CardHeader>
-      <div class="flex items-start gap-3.5">
-        <span class="flex size-10 flex-none items-center justify-center rounded-xl bg-(--mint) text-(--green-d)" aria-hidden="true">
-          <CalendarSync :size="20" :stroke-width="1.8" />
-        </span>
-        <div class="min-w-0">
-          <CardTitle class="font-heading font-semibold text-xl text-(--fg)">
-            <h2>Google Calendar</h2>
-          </CardTitle>
-          <CardDescription class="mt-1 max-w-xl text-(--fg3)">
-            Gli appuntamenti di Hexis compaiono nel tuo Google Calendar. Se li sposti o li cancelli lì, cambiano anche qui.
-          </CardDescription>
-        </div>
-      </div>
-    </CardHeader>
+  <RigaImpostazione data-test="google-calendar-sezione" titolo="Google Calendar" :affiancata="daCollegare">
+    <template #descrizione>
+      <p>Gli appuntamenti di Hexis compaiono nel tuo Google Calendar. Se li sposti o li cancelli lì, cambiano anche qui.</p>
+      <p v-if="daCollegare" class="mt-1.5 text-xs">Ti porteremo su Google per il consenso: lascia spuntato l'accesso al calendario.</p>
+    </template>
 
-    <!-- `contents`: pulsante e nota diventano celle della griglia della scheda. -->
-    <CardContent :class="{ 'sm:contents': daCollegare }">
       <CaricamentoLista v-if="caricamento" etichetta="Caricamento di Google Calendar" :righe="1" />
 
       <div v-else-if="errore" class="flex flex-wrap items-center gap-3">
@@ -367,13 +342,12 @@ const testoDaRifare = computed(() => {
         Scollegamento in corso: gli appuntamenti vengono tolti da Google.
       </p>
 
-      <div v-else-if="stato && !stato.collegato" class="flex flex-col items-start gap-2 sm:contents">
-        <Button type="button" class="sm:col-start-2 sm:row-start-1 sm:mr-4" :disabled="inCorso" data-test="google-collega" @click="collega">
+      <div v-else-if="stato && !stato.collegato">
+        <Button type="button" :disabled="inCorso" data-test="google-collega" @click="collega">
           <LoaderCircle v-if="inCorso" class="animate-spin motion-reduce:animate-none" />
           <Link2 v-else />
           Collega Google Calendar
         </Button>
-        <p class="text-xs text-(--fg3) sm:col-start-1 sm:row-start-2 sm:pr-4 sm:pl-17.5">Ti porteremo su Google per il consenso: lascia spuntato l'accesso al calendario.</p>
       </div>
 
       <div v-else-if="daRifare" class="flex flex-col gap-3">
@@ -461,11 +435,14 @@ const testoDaRifare = computed(() => {
           </AlertDescription>
         </Alert>
 
-        <div class="flex flex-col gap-2 border-t border-(--bd) pt-3 sm:col-span-2" data-test="google-dettagli">
+        <!-- Accanto all'interruttore, se c'è spazio, che cosa cambia su Google. -->
+        <div class="@container sm:col-span-2">
+        <div class="grid gap-4 @min-[42rem]:grid-cols-[minmax(0,1fr)_17.5rem] @min-[42rem]:items-start">
+        <div class="flex flex-col gap-2 rounded-xl border border-(--div) bg-(--soft) px-3.5 py-3" data-test="google-dettagli">
           <div class="flex items-center justify-between gap-4">
             <div class="min-w-0">
               <p class="text-sm font-medium text-(--fg)">Dettagli su Google</p>
-              <Label for="google-dettagli-switch" class="mt-0.5 font-normal text-(--fg2)">Mostra nome del paziente, testo dei promemoria e link del videoconsulto</Label>
+              <Label for="google-dettagli-switch" class="mt-0.5 leading-snug font-normal text-(--fg2)">Mostra nome del paziente, testo dei promemoria e link del videoconsulto</Label>
             </div>
             <Switch
               id="google-dettagli-switch"
@@ -484,8 +461,16 @@ const testoDaRifare = computed(() => {
           </p>
           <p v-if="rigaNonRaggiungibili" class="text-xs text-(--fg2)" data-test="google-dettagli-non-raggiungibili">{{ rigaNonRaggiungibili }}</p>
         </div>
+        <AnteprimaGoogle :dettagli="dettagliCompleti" />
+        </div>
+        </div>
       </div>
-    </CardContent>
+
+    <template v-if="daCollegare" #sotto>
+      <AnteprimaGoogle :dettagli="dettagliCompleti" class="max-w-sm" />
+    </template>
+
+    <template #finestre>
 
     <AlertDialog v-model:open="confermaAperta">
       <AlertDialogContent>
@@ -501,5 +486,6 @@ const testoDaRifare = computed(() => {
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  </Card>
+    </template>
+  </RigaImpostazione>
 </template>

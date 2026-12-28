@@ -9,11 +9,11 @@ import { messaggioErroreDueFattori } from '@/utils/erroriDueFattori'
 import { messaggioDelServer } from '@/utils/messaggioDelServer'
 import { erroreConfermaPassword, erroreNuovaPassword } from '@/utils/validators'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import RigaImpostazione from '@/components/impostazioni/RigaImpostazione.vue'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-// Cambio password da sessione valida (spec 2026-12-28). La form sta nella card, non in una finestra: con quattro
+// Cambio password da sessione valida (spec 2026-12-28). La form sta nella pagina, non in una finestra: con quattro
 // campi su uno schermo stretto non nasce un secondo scorrimento.
 const auth = useAuthStore()
 const conCodice = computed(() => auth.professionista?.dueFattoriAttivo === true)
@@ -119,24 +119,11 @@ async function salva() {
 </script>
 
 <template>
-  <Card v-if="auth.professionista" data-test="password-sezione" class="bg-(--surf) shadow-none ring-(--bd)" :class="{ 'sm:flex-row sm:items-center': !aperta }">
-    <CardHeader :class="{ 'sm:flex-1': !aperta }">
-      <div class="flex items-start gap-3.5">
-        <span class="flex size-10 flex-none items-center justify-center rounded-xl bg-(--mint) text-(--green-d)" aria-hidden="true">
-          <KeyRound :size="20" :stroke-width="1.8" />
-        </span>
-        <div class="min-w-0">
-          <CardTitle class="font-heading font-semibold text-xl text-(--fg)">
-            <h2>Password</h2>
-          </CardTitle>
-          <CardDescription class="mt-1 max-w-xl text-(--fg3)">
-            La password con cui accedi allo studio. Se la cambi, gli altri dispositivi vengono scollegati e questo resta collegato.
-          </CardDescription>
-        </div>
-      </div>
-    </CardHeader>
+  <RigaImpostazione v-if="auth.professionista" data-test="password-sezione" titolo="Password" :affiancata="!aperta">
+    <template #descrizione>
+      <p>La password con cui accedi allo studio. Se la cambi, gli altri dispositivi vengono scollegati e questo resta collegato.</p>
+    </template>
 
-    <CardContent>
       <div v-if="!aperta" class="flex sm:justify-end">
         <Button type="button" variant="neutral" data-test="password-apri" @click="apri"><KeyRound /> Cambia password</Button>
       </div>
@@ -204,6 +191,5 @@ async function salva() {
           <Button type="button" variant="neutral" :disabled="inCorso" data-test="password-annulla" @click="chiudi">Annulla</Button>
         </div>
       </form>
-    </CardContent>
-  </Card>
+  </RigaImpostazione>
 </template>

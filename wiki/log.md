@@ -1650,3 +1650,36 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 ## [2026-12-28] handoff | Terzo giro chiuso, BIA pronta a partire
 
 - Bug dei due agenti corretti; proposte da scegliere. BIA: progetto approvato, piano scritto. Punto di ripresa in [stato](stato.md).
+
+## [2026-12-28] ingest | Nove proposte del terzo giro e due referti BodyGram
+
+- Fatte tutte e nove: scelte di dettaglio nel [documento](../docs/ui-review-2026-12-28-terzo-giro.md). Contratti API: `GET /alimenti/recenti`, `senzaPiano` in `/pazienti/ricerca`, nuovo ordine per pertinenza.
+- Tolto `useErroreConnessione`: la pagina intera di errore resta solo all'avvio.
+- Avvisi che spariscono da soli: in alto a destra, sotto l'header (richiesta di Andrea; prima al centro). Per le Impostazioni ha chiesto dei bozzetti e ha scelto la D, realizzata: vedi [ADR 0011](decisioni/0011-gerarchia-dei-riquadri.md).
+- Test nuovi per le nove proposte e le Impostazioni (richiesti da Andrea): 8 nel backend, 24 nel frontend. Hanno trovato che da «Vedi tutti» di «Senza piano» la lista Pazienti si caricava due volte: corretto.
+- Edoardo usa un Mac (Andrea): i referti BodyGram vanno provati con «Salva come PDF» dalla stampa del Mac.
+- Due referti di un altro tipo, con testo non estraibile: [fonte](sorgenti/2026-12-28-due-referti-bodygram.md). Contraddicono il progetto BIA, che parla di un solo formato con testo vero: nota aggiunta a progetto e piano.
+
+## [2026-12-28] ingest | Il referto BodyGram che usa Edoardo
+
+- È «Composizione corporea riassuntiva»: [fonte](sorgenti/2026-12-28-referto-usato-da-edoardo.md). Prova riuscita di lettura dalla forma delle lettere, su due file.
+- Corregge la nota precedente «i due nuovi non si leggono». Progetto e piano BIA segnano cosa va riapprovato; nessun codice.
+
+## [2026-12-28] ingest | BIA: curve del referto e webapp
+
+- Andrea sceglie le curve del referto al posto di quelle del 1995: [fonte](sorgenti/2026-12-28-curve-del-referto-e-webapp.md). Progetto e piano riscritti per il referto riassuntivo.
+- BodyGram è una webapp: Andrea proverà a scaricare il PDF da lì.
+
+## [2026-12-28] ingest | CSV e PDF dalla webapp BodyGram
+
+- [Fonte](sorgenti/2026-12-28-csv-e-pdf-dalla-webapp.md): il CSV ha una riga per esame e valori uguali al PDF, ma non massa cellulare né riferimenti. Proposta nel progetto BIA, da approvare.
+- Andrea: referti di donne non ce ne sono. Non blocca: grafico senza curve per loro, sesso preso dalla scheda in Hexis.
+
+## [2026-12-28] ingest | Il grafico della BIA dal CSV
+
+- [Prova](sorgenti/2026-12-28-grafico-dal-csv.md) riuscita: stesso punto e stesse ellissi del PDF. La scelta tra CSV e PDF aspetta l'iter di Edoardo.
+
+## [2026-12-28] handoff | BIA in attesa della scelta tra CSV e PDF
+
+- Sessione chiusa. Si riparte dalla risposta di Edoardo sull'iter di una visita: vedi «Prossimo passo consigliato» in [stato](stato.md).
+- In staging, da committare: nove proposte, Impostazioni a gruppi, test nuovi, note della BIA. Nessun codice della BIA.

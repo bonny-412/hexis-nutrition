@@ -835,12 +835,16 @@ Sessione senza codice. Andrea riporta la conversazione del 26 novembre con Edoar
 
 ## Prossimo passo consigliato
 
-**Handoff del 28 dicembre 2026 — da qui si riparte.** Nessun lavoro a metà: server di prova spenti, dati di prova cancellati.
+**Aggiornato il 28 dicembre 2026, notte — da qui si riparte. Fatte le nove proposte del [terzo giro](../docs/ui-review-2026-12-28-terzo-giro.md)**, scelte di dettaglio nel documento. Nessun lavoro a metà: server di prova spenti, dati di prova cancellati.
 
-1. **Andrea**: commit di ciò che è in staging e riavvio del backend.
-2. **Da chiedere ad Andrea**: quali delle nove proposte del [terzo giro](../docs/ui-review-2026-12-28-terzo-giro.md) fare. Consiglio di Claude: prima della BIA le proposte 1, 2 e 3 («Attiva piano» a portata di mano, sola lettura evidente, errori dentro la pagina); 4 e 5 da chiedere a Edoardo; le altre dopo.
-3. **BIA**: [progetto](../docs/superpowers/specs/2026-12-28-bia-e-pagina-visita-design.md) approvato, [piano](../docs/superpowers/plans/2026-12-28-bia-e-pagina-visita.md) scritto e non ancora confermato, nessun codice. Prima di iniziare chiedere: le piccolezze da cambiare nel bozzetto, se scrivere i test, se lavorare con i subagent o in una sola sessione.
-4. **In attesa da Edoardo**: altri PDF di BodyGram con il consenso delle persone, tra cui uno di una donna; se usa il referto per distretti e il secondo grafico; se vanno bene le curve del 1995; quali valori guarda.
+1. **Andrea**: commit di ciò che è in staging e riavvio del backend. Impostazioni: fatta la versione D scelta da Andrea (gruppi con indice, una card per gruppo, anteprima di Google, miniature del tema).
+2. **Test nuovi scritti** (richiesti da Andrea): backend 597/597, frontend 851/851, vue-tsc pulito; guasti di controprova tutti scoperti. Google Calendar nelle Impostazioni visto nel browser con dati finti, non con un account vero.
+3. **BIA: ferma in attesa di Edoardo**, nessun codice. [Progetto](../docs/superpowers/specs/2026-12-28-bia-e-pagina-visita-design.md) e [piano](../docs/superpowers/plans/2026-12-28-bia-e-pagina-visita.md) scritti.
+   - **Da decidere: CSV o PDF.** Dipende dall'iter di una visita, che Andrea ha chiesto a Edoardo (forse arriva un audio).
+   - Tutti e due si leggono: il [CSV](sorgenti/2026-12-28-csv-e-pdf-dalla-webapp.md) e il PDF fatto con «Salva come PDF». Il CSV non ha massa cellulare, indice nutrizionale né riferimenti. Il [grafico](sorgenti/2026-12-28-grafico-dal-csv.md) viene uguale. Claude consiglia il CSV, salvo che Edoardo salvi già il PDF a ogni visita.
+   - **Deciso**: [curve del referto](sorgenti/2026-12-28-curve-del-referto-e-webapp.md), misurate per gli uomini. Referti di donne non ce ne sono: grafico senza curve per loro.
+   - **Dopo la scelta**: riscrivere lettura, campi e curve nel piano (task 1, 2 e 4), confermare i campi nuovi, sapere quali piccolezze cambiare nel bozzetto e se scrivere i test.
+4. **In attesa da Edoardo**: iter della visita; se BodyGram e Hexis stanno sullo stesso computer; se salva o stampa già il PDF; quali valori guarda; se usa il referto per distretti e il secondo grafico.
 5. **Messa online con pazienti veri** ([fonte](sorgenti/2026-12-28-messa-online-per-edoardo.md)), ordine proposto e non ancora confermato: eliminare ed esportare un paziente, font serviti da noi, registro degli accessi, server con HTTPS e backup, documenti, accesso di Edoardo con 2FA. Prima vanno verificate la licenza BDA e le regole sui dispositivi medici. Da provare su un telefono vero e su Safari.
 6. **Domanda senza risposta**: un titolo diverso per ogni pagina e «Salta al contenuto». Nel titolo non va il nome del paziente.
 

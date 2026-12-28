@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Check, ListPlus, Plus, X } from '@lucide/vue'
 import { computed, ref, watch, nextTick, useId } from 'vue'
-import type { Alimento } from '@/api/alimenti'
+import { recenti as caricaRecenti, type Alimento } from '@/api/alimenti'
 import { useRicercaAlimenti } from '@/composables/useRicercaAlimenti'
 import { datiRigaDaAlimento, type RigaAlimento } from '@/utils/sostituzioneAlimento'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
@@ -42,6 +42,18 @@ const LINGUETTE: { valore: Modo; etichetta: string }[] = [
 ]
 const modo = ref<Modo>('cerca')
 const { query, risultati, aggiornati, azzera } = useRicercaAlimenti()
+
+// Prima di scrivere si propongono gli alimenti usati negli ultimi piani. Sono un aiuto: se non arrivano resta l'esempio.
+const recenti = ref<Alimento[]>([])
+async function leggiRecenti() {
+  try {
+    recenti.value = (await caricaRecenti()) ?? []
+  } catch {
+    // Si tengono quelli letti prima, se ci sono.
+  }
+}
+const cercando = computed(() => query.value.trim() !== '')
+const elenco = computed(() => (cercando.value ? risultati.value : recenti.value))
 
 const inputCerca = ref<{ $el: HTMLInputElement } | null>(null)
 const inputGrammi = ref<{ $el: HTMLInputElement } | null>(null)
@@ -94,20 +106,21 @@ const idElenco = useId()
 const idRiga = (indice: number) => `${idElenco}-${indice}`
 const attiva = ref(-1)
 watch(query, () => { attiva.value = -1 })
-watch(risultati, (elenco) => { attiva.value = elenco.length ? 0 : -1 })
+// Tra i recenti nessuno è già scelto: un Invio a vuoto non deve aggiungere un alimento.
+watch(elenco, (voci) => { attiva.value = cercando.value && voci.length ? 0 : -1 })
 
 async function onTastoRicerca(evento: KeyboardEvent) {
   if (evento.isComposing) return
   if (evento.key === 'Enter') {
     evento.preventDefault()
     // Con una ricerca ancora in corso l'elenco è quello di prima: si sceglierebbe l'alimento sbagliato.
-    const alimento = aggiornati.value ? risultati.value[attiva.value] : undefined
+    const alimento = aggiornati.value || !cercando.value ? elenco.value[attiva.value] : undefined
     if (alimento) seleziona(alimento)
     return
   }
   if (evento.key !== 'ArrowDown' && evento.key !== 'ArrowUp') return
   evento.preventDefault()
-  const n = risultati.value.length
+  const n = elenco.value.length
   if (!n) return
   const passo = evento.key === 'ArrowDown' ? 1 : -1
   attiva.value = attiva.value < 0 ? (passo > 0 ? 0 : n - 1) : (attiva.value + passo + n) % n
@@ -163,6 +176,7 @@ watch(() => props.open, (aperto) => {
   aggiunti.value = 0
   ultimoAggiunto.value = ''
   azzeraCampi()
+  void leggiRecenti()
 })
 
 function chiudi() {
@@ -256,16 +270,17 @@ function rigaManuale(): RigaAlimento | null {
         <Input
           ref="inputCerca" v-model="query" class="shrink-0" autocomplete="off" placeholder="Cerca per nome o categoria…"
           role="combobox" aria-label="Cerca un alimento per nome o categoria" aria-autocomplete="list"
-          :aria-expanded="risultati.length > 0" :aria-controls="idElenco"
+          :aria-expanded="elenco.length > 0" :aria-controls="idElenco"
           :aria-activedescendant="attiva >= 0 ? idRiga(attiva) : undefined"
           @keydown="onTastoRicerca"
         />
-        <div :id="idElenco" role="listbox" aria-label="Alimenti trovati" class="flex h-80 min-h-0 flex-col gap-1 overflow-y-auto overscroll-contain">
-          <p v-if="!query.trim()" class="p-4 text-center text-sm text-(--fg3)">
+        <div :id="idElenco" role="listbox" :aria-label="cercando ? 'Alimenti trovati' : 'Usati di recente'" class="flex h-80 min-h-0 flex-col gap-1 overflow-y-auto overscroll-contain">
+          <p v-if="!cercando && recenti.length" aria-hidden="true" class="px-2 pt-1 pb-0.5 text-xs font-medium text-(--fg3)">Usati di recente</p>
+          <p v-else-if="!cercando" class="p-4 text-center text-sm text-(--fg3)">
             Scrivi il nome di un alimento, per esempio «pasta» o «yogurt».
           </p>
           <button
-            v-for="(risultato, i) in risultati"
+            v-for="(risultato, i) in elenco"
             :id="idRiga(i)"
             :key="risultato.id"
             type="button"
@@ -284,7 +299,7 @@ function rigaManuale(): RigaAlimento | null {
             </span>
             <span class="whitespace-nowrap text-xs font-bold tabular-nums text-(--fg3)">{{ kcalPer100g(risultato) }} kcal/100 g</span>
           </button>
-          <p v-if="query.trim() && aggiornati && risultati.length === 0" class="p-4 text-center text-sm text-(--fg3)">
+          <p v-if="cercando && aggiornati && risultati.length === 0" class="p-4 text-center text-sm text-(--fg3)">
             Nessun alimento trovato.
           </p>
         </div>

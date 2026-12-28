@@ -5,6 +5,9 @@ import com.hexisnutrition.backend.auth.Ruolo;
 import com.hexisnutrition.backend.inviti.TipoToken;
 import com.hexisnutrition.backend.inviti.TokenAzione;
 import com.hexisnutrition.backend.inviti.TokenAzioneRepository;
+import com.hexisnutrition.backend.pianialimentari.ModalitaPiano;
+import com.hexisnutrition.backend.pianialimentari.PianoAlimentare;
+import com.hexisnutrition.backend.pianialimentari.PianoAlimentareRepository;
 import com.hexisnutrition.backend.professionisti.Professionista;
 import com.hexisnutrition.backend.professionisti.ProfessionistaRepository;
 import com.hexisnutrition.backend.support.AbstractIntegrationTest;
@@ -41,6 +44,9 @@ class PazienteControllerTest extends AbstractIntegrationTest {
     private PazienteRepository pazienteRepository;
 
     @Autowired
+    private PianoAlimentareRepository pianoAlimentareRepository;
+
+    @Autowired
     private VisitaRepository visitaRepository;
 
     @Autowired
@@ -60,6 +66,7 @@ class PazienteControllerTest extends AbstractIntegrationTest {
 
     @AfterEach
     void pulisci() {
+        pianoAlimentareRepository.deleteAll();
         plicometriaRepository.deleteAll();
         visitaRepository.deleteAll();
         tokenAzioneRepository.deleteAll();
@@ -777,6 +784,33 @@ class PazienteControllerTest extends AbstractIntegrationTest {
     void ricercaSenzaAutenticazioneRestituisce401() throws Exception {
         mockMvc.perform(get("/pazienti/ricerca"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void ricercaSenzaPianoSiCombinaConLaDataDellUltimaVisita() throws Exception {
+        Professionista professionista = professionistaRepository.save(
+                new Professionista("prof-ricerca-senza-piano@example.com", "hash", "Anna", "Bianchi"));
+        for (String nome : List.of("Recente", "Lontano", "ConBozza")) {
+            Paziente paziente = pazienteRepository.save(new Paziente(professionista.getId(), nome, "Rossi", UUID.randomUUID().toString().substring(0, 16),
+                    nome.toLowerCase() + "-senza-piano@example.com", null, LocalDate.of(1990, 1, 1), Sesso.M, null, null, null));
+            visitaRepository.save(new Visita(paziente.getId(), LocalDate.now().minusDays(nome.equals("Lontano") ? 90 : 5), 178,
+                    BigDecimal.valueOf(80), null, null, null, null, null, null, null, null, null, ObiettivoVisita.DIMAGRIMENTO));
+            if (nome.equals("ConBozza")) {
+                pianoAlimentareRepository.save(new PianoAlimentare(paziente.getId(), professionista.getId(), null, "Bozza", ModalitaPiano.PASTI));
+            }
+        }
+
+        mockMvc.perform(get("/pazienti/ricerca")
+                        .param("senzaPiano", "true")
+                        .param("dataUltimaVisitaDa", LocalDate.now().minusDays(60).toString())
+                        .header("Authorization", "Bearer " + tokenPer(professionista)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totaleElementi").value(1))
+                .andExpect(jsonPath("$.contenuto[0].nome").value("Recente"));
+
+        // Senza il parametro il filtro non c'è.
+        mockMvc.perform(get("/pazienti/ricerca").header("Authorization", "Bearer " + tokenPer(professionista)))
+                .andExpect(jsonPath("$.totaleElementi").value(3));
     }
 
     @Test

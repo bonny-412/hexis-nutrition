@@ -34,6 +34,8 @@ const props = withDefaults(
 const soloChiudi = computed(() => props.soloChiudiSeNonModificato && !props.modificato && !props.inCorso)
 
 const emit = defineEmits<{ annulla: []; salva: [] }>()
+// Slot `azione`: il passo successivo quando non c'è niente da salvare (piano: «Attiva piano»).
+defineSlots<{ azione?: () => unknown }>()
 </script>
 
 <template>
@@ -51,7 +53,8 @@ const emit = defineEmits<{ annulla: []; salva: [] }>()
         <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-(--mint) text-(--green)" aria-hidden="true">
           <Check :size="12" :stroke-width="3" />
         </span>
-        <span data-test="salvato-alle">{{ ultimoSalvataggio }}</span>
+        <!-- Sotto i 360 px, con due pulsanti accanto, resta la spunta e il testo lo sentono gli screen reader. -->
+        <span data-test="salvato-alle" :class="soloChiudi && $slots.azione && 'max-[359px]:sr-only'">{{ ultimoSalvataggio }}</span>
       </template>
     </p>
     <div class="flex items-center gap-2">
@@ -80,6 +83,7 @@ const emit = defineEmits<{ annulla: []; salva: [] }>()
         <Save :size="16" />
         {{ inCorso ? 'Salvataggio…' : etichettaSalva }}
       </Button>
+      <slot v-if="soloChiudi" name="azione" />
     </div>
   </div>
 </template>

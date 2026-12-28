@@ -18,11 +18,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/alimenti")
 public class AlimentoController {
+
+    private static final int MASSIMO_RECENTI = 10;
 
     private final AlimentoService alimentoService;
 
@@ -50,6 +53,11 @@ public class AlimentoController {
         CriteriRicercaAlimenti criteri = new CriteriRicercaAlimenti(ricerca, fonte, perPertinenza);
         Page<Alimento> risultato = alimentoService.cerca(professionistaId, criteri, pageable);
         return AlimentoListaPaginataResponse.da(risultato);
+    }
+
+    @GetMapping("/recenti")
+    public List<AlimentoResponse> recenti(@AuthenticationPrincipal UUID professionistaId) {
+        return alimentoService.recenti(professionistaId, MASSIMO_RECENTI).stream().map(AlimentoResponse::da).toList();
     }
 
     @GetMapping("/{id}")

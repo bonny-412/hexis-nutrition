@@ -8,7 +8,6 @@ import * as pazientiApi from '@/api/pazienti'
 import * as pianiApi from '@/api/pianiAlimentari'
 import { ApiError } from '@/api/client'
 import type { Visita } from '@/api/pazienti'
-import { Select, SelectTrigger } from '@/components/ui/select'
 
 // Questi test coprono anche inviti e stato account: si provano con l'area paziente accesa (decisione 0012).
 vi.mock('@/config/funzioni', () => ({ AREA_PAZIENTE_ATTIVA: true }))
@@ -321,13 +320,14 @@ describe('PazienteDettaglioView', () => {
       expect(wrapper.text()).toContain('Nessun piano attivo')
     })
 
-    it('cambia tab anche tramite la select pensata per gli schermi piccoli', async () => {
+    it('sotto i 1024 px le quattro sezioni sono in vista con il nome per esteso, e si cambia da lì', async () => {
       vi.mocked(pazientiApi.visite).mockResolvedValue(dueVisite())
       mockStorico()
       const wrapper = await montaConPaziente()
 
-      const select = wrapper.findAllComponents(Select).find((s) => s.findComponent(SelectTrigger).attributes('id') === 'sezione-clinica-tab')
-      await select?.vm.$emit('update:modelValue', 'storico')
+      const linguette = wrapper.findAll('[role="tab"]')
+      expect(linguette.map((l) => l.text())).toEqual(['Panoramica', 'Storico visite', 'Confronto visite', 'Piani alimentari'])
+      await linguette[1]!.trigger('keydown', { key: 'Enter' })
       await flushPromises()
 
       expect(wrapper.findAll('[data-test="storico-riga"]')).toHaveLength(2)

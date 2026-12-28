@@ -13,6 +13,9 @@ import com.hexisnutrition.backend.agenda.Appuntamento;
 import com.hexisnutrition.backend.agenda.StatoAppuntamento;
 import com.hexisnutrition.backend.agenda.TipoAppuntamento;
 
+import com.hexisnutrition.backend.pianialimentari.PianoAlimentare;
+import com.hexisnutrition.backend.pianialimentari.StatoPiano;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -100,6 +103,23 @@ public final class PazienteSpecifications {
 
     public static Specification<Paziente> senzaProssimaVisita() {
         return Specification.not(conProssimaVisita(null));
+    }
+
+    /** Nessun piano attivo e nessuna bozza: un piano ATTIVO con la data di fine passata vale come concluso. */
+    public static Specification<Paziente> senzaPianoInCorso() {
+        return (root, query, cb) -> {
+            Subquery<UUID> inCorso = query.subquery(UUID.class);
+            var piano = inCorso.from(PianoAlimentare.class);
+            inCorso.select(piano.<UUID>get("id")).where(cb.and(
+                    cb.equal(piano.get("pazienteId"), root.get("id")),
+                    cb.or(
+                            cb.equal(piano.get("stato"), StatoPiano.BOZZA),
+                            cb.and(
+                                    cb.equal(piano.get("stato"), StatoPiano.ATTIVO),
+                                    cb.or(cb.isNull(piano.get("dataFine")),
+                                            cb.greaterThanOrEqualTo(piano.<LocalDate>get("dataFine"), LocalDate.now()))))));
+            return cb.not(cb.exists(inCorso));
+        };
     }
 
     private static Specification<Paziente> conProssimaVisita(Integer giorni) {

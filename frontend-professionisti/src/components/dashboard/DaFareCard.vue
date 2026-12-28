@@ -7,10 +7,10 @@ import type { Appuntamento } from '@/api/agenda'
 import type { PianoAlimentareRigaLista } from '@/api/pianiAlimentari'
 import { Button } from '@/components/ui/button'
 import StatoVuoto from '@/components/StatoVuoto.vue'
-import { CircleCheck, ChevronRight, Copy, Mail, Pencil, Play } from '@lucide/vue'
+import { CircleCheck, ChevronRight, Copy, Mail, Pencil, Play, RotateCcw, Utensils } from '@lucide/vue'
 import { aggiungiGiorni } from '@/utils/agenda'
 import { nomePaziente, percorsoAvviaVisita } from '@/utils/agendaStile'
-import { formattaDataItalianaConMese } from '@/utils/data'
+import { conArticolo, formattaDataItalianaConMese } from '@/utils/data'
 import { AREA_PAZIENTE_ATTIVA } from '@/config/funzioni'
 
 /** Una lista per gruppo (null se il caricamento è fallito) con il totale reale, per "Vedi tutti". */
@@ -22,6 +22,9 @@ export interface GruppoDaFare<T> {
 const props = defineProps<{
   /** Tutte, dalla più recente: se sono molte la card ne mostra poche finché non si chiede il resto. */
   daConcludere: GruppoDaFare<Appuntamento>
+  senzaPiano: GruppoDaFare<Paziente>
+  /** Prima data dell'ultima visita considerata per «Senza piano». */
+  senzaPianoDa: string
   inScadenza: GruppoDaFare<PianoAlimentareRigaLista>
   bozze: GruppoDaFare<PianoAlimentareRigaLista>
   maiInvitati: GruppoDaFare<Paziente>
@@ -29,7 +32,7 @@ const props = defineProps<{
   fineFinestraScadenze: string
 }>()
 
-const emit = defineEmits<{ invitato: [id: string] }>()
+const emit = defineEmits<{ invitato: [id: string]; riprova: [] }>()
 
 function quandoScade(dataFine: string | null): string {
   if (!dataFine) return ''
@@ -53,6 +56,7 @@ function quandoEra(a: Appuntamento): string {
 // Senza area paziente (decisione 0012) gli inviti non esistono: la linguetta e il suo gruppo spariscono.
 const categorie = computed(() => [
   { id: 'visite', nome: 'Visite', gruppo: props.daConcludere },
+  { id: 'senza-piano', nome: 'Senza piano', gruppo: props.senzaPiano },
   { id: 'scadenze', nome: 'Scadenze', gruppo: props.inScadenza },
   { id: 'bozze', nome: 'Bozze', gruppo: props.bozze },
   ...(AREA_PAZIENTE_ATTIVA ? [{ id: 'inviti', nome: 'Inviti', gruppo: props.maiInvitati }] : []),
@@ -83,23 +87,26 @@ async function onInvita(p: Paziente) {
 </script>
 
 <template>
-  <section class="rounded-2xl border border-(--bd) bg-(--surf)" data-test="dashboard-da-fare">
+  <section class="@container rounded-2xl border border-(--bd) bg-(--surf)" data-test="dashboard-da-fare">
     <header class="px-5 pt-4 pb-1">
       <h2 class="font-heading text-lg text-(--fg)">Da fare</h2>
     </header>
 
-    <p v-if="tuttoFallito" class="px-5 pb-5 text-sm text-(--fg3)">Non è stato possibile caricare le attività.</p>
+    <div v-if="tuttoFallito" class="flex flex-wrap items-center justify-between gap-2 px-5 pb-5">
+      <p class="text-sm text-(--fg3)" role="status">Non è stato possibile caricare le attività.</p>
+      <Button type="button" variant="neutral" size="sm" aria-label="Riprova a caricare le attività da fare" @click="emit('riprova')"><RotateCcw /> Riprova</Button>
+    </div>
 
     <StatoVuoto
       v-else-if="nienteInSospeso"
       compatto
       :icona="CircleCheck"
       titolo="Niente in sospeso"
-      :testo="AREA_PAZIENTE_ATTIVA ? 'Nessuna visita da concludere, nessun piano in scadenza o in bozza, tutti i pazienti sono stati invitati.' : 'Nessuna visita da concludere, nessun piano in scadenza o in bozza.'"
+      :testo="AREA_PAZIENTE_ATTIVA ? 'Nessuna visita da concludere, nessun piano da preparare, in scadenza o in bozza, tutti i pazienti sono stati invitati.' : 'Nessuna visita da concludere, nessun piano da preparare, in scadenza o in bozza.'"
     />
 
     <TabsRoot v-else :default-value="categoriaIniziale" class="px-2 pb-3 pt-2">
-      <TabsList aria-label="Categorie Da fare" class="mx-2 flex flex-nowrap gap-1 overflow-x-auto rounded-xl border border-(--bd) bg-(--soft) p-1">
+      <TabsList aria-label="Categorie Da fare" class="mx-2 grid grid-cols-2 gap-1 rounded-xl @min-[26rem]:flex @min-[26rem]:overflow-x-auto border border-(--bd) bg-(--soft) p-1">
         <TabsTrigger
           v-for="{ id, nome, gruppo } in categorie"
           :key="id"
@@ -137,6 +144,32 @@ async function onInvita(p: Paziente) {
             @click="visiteTutte = !visiteTutte"
           >{{ visiteTutte ? 'Mostra meno' : `Mostra tutte (${daConcludere.totale})` }}</Button>
         </template>
+      </TabsContent>
+
+      <TabsContent value="senza-piano" data-test="da-fare-senza-piano" class="pt-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--green-d)">
+        <p v-if="senzaPiano.voci === null" class="px-3 py-4 text-sm text-(--fg3)">Non è stato possibile caricare i pazienti senza un piano.</p>
+        <p v-else-if="!senzaPiano.voci.length" class="px-3 py-4 text-sm text-(--fg3)">Tutti i pazienti visitati di recente hanno un piano.</p>
+        <template v-else>
+          <p class="px-5 pb-1 text-xs text-(--fg3)">Visitati negli ultimi due mesi, senza un piano attivo o in bozza.</p>
+          <ul>
+            <li v-for="p in senzaPiano.voci" :key="p.id" class="flex items-center gap-3 px-5 py-2">
+              <router-link :to="`/pazienti/${p.id}`" class="min-w-0 flex-1 group">
+                <p class="truncate text-sm font-semibold text-(--fg) group-hover:text-(--green)">{{ p.nome }} {{ p.cognome }}</p>
+                <p v-if="p.dataUltimaVisita" class="text-xs text-(--fg3)">Visita {{ conArticolo('del', formattaDataItalianaConMese(p.dataUltimaVisita)) }}</p>
+              </router-link>
+              <Button as-child size="sm" variant="neutral" class="shrink-0">
+                <router-link :to="`/piani-alimentari/nuovo?pazienteId=${p.id}`" data-test="da-fare-nuovo-piano">
+                  <Utensils :size="14" /> Nuovo piano
+                </router-link>
+              </Button>
+            </li>
+          </ul>
+        </template>
+        <router-link
+          v-if="senzaPiano.voci && senzaPiano.totale > senzaPiano.voci.length"
+          :to="{ name: 'pazienti', query: { piano: 'nessuno', ultimaVisitaDa: senzaPianoDa } }"
+          class="group mx-5 inline-flex items-center gap-0.5 text-xs font-semibold text-(--green) hover:text-(--green-d)"
+        >Vedi tutti <ChevronRight :size="14" aria-hidden="true" class="transition-transform duration-150 motion-safe:group-hover:translate-x-0.5" /></router-link>
       </TabsContent>
 
       <TabsContent value="scadenze" data-test="da-fare-scadenza" class="pt-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--green-d)">

@@ -43,6 +43,8 @@ describe('DashboardView', () => {
         oggi: '2026-11-25',
         fineFinestraScadenze: '2026-12-02',
         daConcludere: { voci: [], totale: 0 },
+        senzaPiano: { voci: [], totale: 0 },
+        senzaPianoDa: '2026-09-26',
         inScadenza: { voci: [], totale: 0 },
         bozze: { voci: [{
           id: 'bozza-1', nome: 'Piano di prova', pazienteNomeCompleto: 'Paziente di prova',
@@ -53,7 +55,7 @@ describe('DashboardView', () => {
       },
       global: { plugins: [router] },
     })
-    const [, scadenze, bozze, inviti] = wrapper.findAll('[role="tab"]')
+    const [, , scadenze, bozze, inviti] = wrapper.findAll('[role="tab"]')
     expect(bozze?.text()).toContain('2')
     expect(bozze?.attributes('aria-selected')).toBe('true')
     expect(wrapper.text()).toContain('Piano di prova')
@@ -65,6 +67,51 @@ describe('DashboardView', () => {
     expect(wrapper.text()).toContain('Tutti i pazienti sono stati invitati.')
     expect(wrapper.text()).not.toContain('Piano di prova')
     wrapper.unmount()
+  })
+
+  describe('Da fare: senza piano e Riprova', () => {
+    const vuoto = { voci: [], totale: 0 }
+    const props = {
+      oggi: '2026-12-28', fineFinestraScadenze: '2027-01-04', senzaPianoDa: '2026-10-29',
+      daConcludere: vuoto, senzaPiano: vuoto, inScadenza: vuoto, bozze: vuoto, maiInvitati: vuoto,
+    }
+    async function montaCard(parziale: object) {
+      const router = creaRouter()
+      await router.push('/')
+      return mount(DaFareCard, { props: { ...props, ...parziale } as never, global: { plugins: [router] } })
+    }
+
+    it('propone il piano a chi è stato visitato, e «Vedi tutti» porta i filtri', async () => {
+      const wrapper = await montaCard({
+        senzaPiano: { voci: [{ id: 'p1', nome: 'Luca', cognome: 'Verdi', dataUltimaVisita: '2026-12-11' }], totale: 4 },
+      })
+      const scheda = wrapper.get('[data-test="da-fare-senza-piano"]')
+
+      expect(scheda.text()).toContain('Luca Verdi')
+      expect(scheda.text()).toContain("Visita dell'11 dic 2026")
+      expect(scheda.get('[data-test="da-fare-nuovo-piano"]').attributes('href')).toBe('/piani-alimentari/nuovo?pazienteId=p1')
+      expect(scheda.get('a[href^="/pazienti?"]').attributes('href')).toBe('/pazienti?piano=nessuno&ultimaVisitaDa=2026-10-29')
+    })
+
+    it('se non si è caricato niente offre Riprova', async () => {
+      const fallito = { voci: null, totale: 0 }
+      const wrapper = await montaCard({ daConcludere: fallito, senzaPiano: fallito, inScadenza: fallito, bozze: fallito, maiInvitati: fallito })
+
+      await wrapper.get('button').trigger('click')
+      expect(wrapper.emitted('riprova')).toHaveLength(1)
+    })
+
+    it('la Dashboard cerca chi è stato visitato negli ultimi 60 giorni e non ha un piano', async () => {
+      vi.mocked(pazientiApi.cerca).mockClear()
+      const router = creaRouter()
+      await router.push('/')
+      mount(DashboardView, { global: { plugins: [router, createTestingPinia()] } })
+      await flushPromises()
+
+      expect(pazientiApi.cerca).toHaveBeenCalledWith(expect.objectContaining({
+        senzaPiano: true, dataUltimaVisitaDa: aggiungiGiorni(oggiIso(), -60), archiviato: false,
+      }))
+    })
   })
 
   it('mostra il numero di pazienti attivi restituito dal server', async () => {

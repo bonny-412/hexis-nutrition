@@ -5,7 +5,6 @@ let posizione: Record<string, unknown> | null = null
 
 <script setup lang="ts">
 import { useMediaQuery } from '@vueuse/core'
-import { useErroreConnessione } from '@/composables/useErroreConnessione'
 import { ref, computed, watch, onBeforeUnmount, onMounted, onUnmounted, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { AcceptableValue } from 'reka-ui'
@@ -122,6 +121,7 @@ const obiettivo = ref<'TUTTI' | NonNullable<Paziente['obiettivoUltimaVisita']>>(
 const dataUltimaVisitaDa = ref('')
 const dataUltimaVisitaA = ref('')
 const prossimaVisitaEntro = ref<'TUTTE' | '7' | '14' | '21' | '30'>('TUTTE')
+const senzaPiano = ref(false)
 const mostraArchiviati = ref(false)
 const filtriAvanzatiAperti = ref(false)
 const pagina = ref(0)
@@ -148,7 +148,7 @@ watch(ricercaInput, (valore) => {
 onUnmounted(() => clearTimeout(debounceHandle))
 
 const filtriAvanzatiAttivi = computed(() =>
-  [obiettivo.value !== 'TUTTI', !!dataUltimaVisitaDa.value, !!dataUltimaVisitaA.value, prossimaVisitaEntro.value !== 'TUTTE', mostraArchiviati.value].filter(Boolean).length,
+  [obiettivo.value !== 'TUTTI', !!dataUltimaVisitaDa.value, !!dataUltimaVisitaA.value, prossimaVisitaEntro.value !== 'TUTTE', senzaPiano.value, mostraArchiviati.value].filter(Boolean).length,
 )
 
 const filtriAttivi = computed(() =>
@@ -168,11 +168,10 @@ function criteriCorrenti(): CriteriRicercaPazienti {
     dataUltimaVisitaDa: dataUltimaVisitaDa.value || undefined,
     dataUltimaVisitaA: dataUltimaVisitaA.value || undefined,
     prossimaVisitaEntroGiorni: prossimaVisitaEntro.value === 'TUTTE' ? undefined : (Number(prossimaVisitaEntro.value) as 7 | 14 | 21 | 30),
+    senzaPiano: senzaPiano.value || undefined,
     archiviato: mostraArchiviati.value,
   }
 }
-
-const segnalaErroreConnessione = useErroreConnessione()
 
 async function carica() {
   if (paginaDati.value === null) {
@@ -190,7 +189,6 @@ async function carica() {
     paginaDati.value = risultato
   } catch (causa) {
     errore.value = true
-    segnalaErroreConnessione(causa)
   } finally {
     caricamentoIniziale.value = false
     aggiornamentoInCorso.value = false
@@ -210,9 +208,9 @@ watch(() => route.query.statoAccount, (statoQuery) => {
 
 // Tornando da una scheda si ritrovano pagina, ricerca e filtri. In memoria e non nell'indirizzo: la ricerca può
 // contenere il nome di un paziente. Arrivando da un'altra pagina l'elenco riparte da capo.
-const DA_RICORDARE = { ricercaInput, ricercaEffettiva, statoAccount, obiettivo, dataUltimaVisitaDa, dataUltimaVisitaA, prossimaVisitaEntro, mostraArchiviati, filtriAvanzatiAperti, ordinaPer, direzione, pagina }
+const DA_RICORDARE = { ricercaInput, ricercaEffettiva, statoAccount, obiettivo, dataUltimaVisitaDa, dataUltimaVisitaA, prossimaVisitaEntro, senzaPiano, mostraArchiviati, filtriAvanzatiAperti, ordinaPer, direzione, pagina }
 const daScheda = [window.history.state?.back, window.history.state?.forward].some((p) => typeof p === 'string' && p.startsWith('/pazienti/'))
-if (posizione && daScheda && !route.query.ricerca && !route.query.statoAccount) {
+if (posizione && daScheda && !route.query.ricerca && !route.query.statoAccount && !route.query.piano) {
   for (const [chiave, valore] of Object.entries(posizione)) (DA_RICORDARE as Record<string, { value: unknown }>)[chiave]!.value = valore
 }
 posizione = null
@@ -220,8 +218,19 @@ onBeforeUnmount(() => {
   posizione = Object.fromEntries(Object.entries(DA_RICORDARE).map(([chiave, r]) => [chiave, r.value]))
 })
 
+// Da «Vedi tutti» di «Senza piano» in Dashboard: i filtri arrivano già scelti e in vista, poi l'indirizzo si pulisce. Prima del watch: dopo, la lista si caricherebbe due volte.
+if (route.query.piano === 'nessuno') {
+  senzaPiano.value = true
+  const da = route.query.ultimaVisitaDa
+  if (typeof da === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(da)) dataUltimaVisitaDa.value = da
+  ordinaPer.value = 'dataUltimaVisita'
+  direzione.value = 'desc'
+  filtriAvanzatiAperti.value = true
+  void router.replace({ query: { ...route.query, piano: undefined, ultimaVisitaDa: undefined } })
+}
+
 watch(
-  [ricercaEffettiva, statoAccount, obiettivo, dataUltimaVisitaDa, dataUltimaVisitaA, prossimaVisitaEntro, mostraArchiviati, pagina, ordinaPer, direzione],
+  [ricercaEffettiva, statoAccount, obiettivo, dataUltimaVisitaDa, dataUltimaVisitaA, prossimaVisitaEntro, senzaPiano, mostraArchiviati, pagina, ordinaPer, direzione],
   carica,
 )
 
@@ -260,6 +269,11 @@ function onDataUltimaVisitaAChange(valore: string) {
 
 function onProssimaVisitaEntroChange(valore: AcceptableValue) {
   prossimaVisitaEntro.value = valore as typeof prossimaVisitaEntro.value
+  pagina.value = 0
+}
+
+function onSenzaPianoChange(valore: AcceptableValue) {
+  senzaPiano.value = valore === 'SENZA'
   pagina.value = 0
 }
 
@@ -310,6 +324,7 @@ function pulisciFiltri() {
   dataUltimaVisitaDa.value = ''
   dataUltimaVisitaA.value = ''
   prossimaVisitaEntro.value = 'TUTTE'
+  senzaPiano.value = false
   mostraArchiviati.value = false
   pagina.value = 0
   if (route.query.statoAccount) {
@@ -438,6 +453,16 @@ const conteggioTesto = computed(() => {
               <SelectItem value="14">Entro 2 settimane</SelectItem>
               <SelectItem value="21">Entro 3 settimane</SelectItem>
               <SelectItem value="30">Entro 1 mese</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <Label class="text-xs font-medium text-(--fg3)">Piano alimentare</Label>
+          <Select :model-value="senzaPiano ? 'SENZA' : 'TUTTI'" @update:model-value="onSenzaPianoChange">
+            <SelectTrigger id="filtro-piano" class="w-full"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="TUTTI">Tutti</SelectItem>
+              <SelectItem value="SENZA">Senza attivo o bozza</SelectItem>
             </SelectContent>
           </Select>
         </div>
