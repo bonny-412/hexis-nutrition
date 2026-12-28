@@ -32,7 +32,7 @@ import PazienteStatoAccount from '@/components/pazienti/PazienteStatoAccount.vue
 import { AREA_PAZIENTE_ATTIVA } from '@/config/funzioni'
 import ModificaPazienteDialog from '@/components/pazienti/ModificaPazienteDialog.vue'
 import { prepareAndamento, type AndamentoPaziente } from '@/utils/andamento'
-import { formattaDataItalianaConMese } from '@/utils/data'
+import { conArticolo, formattaDataItalianaConMese } from '@/utils/data'
 import { ETICHETTE_OBIETTIVO } from '@/utils/visita'
 import { inizialiPaziente } from '@/utils/paziente'
 import { AlertCircle, Archive, ArchiveRestore, ArrowLeft, CalendarCheck, CalendarPlus, CalendarX2, ChevronRight, ClipboardPlus, MoreHorizontal, Pencil, RotateCcw, Utensils, X } from '@lucide/vue'
@@ -54,6 +54,7 @@ const telefono = useMediaQuery('(max-width: 639.98px)')
 const caricamento = ref(true)
 const paziente = ref<Paziente | null>(null)
 const erroreCaricamento = ref<string | null>(null)
+const nonTrovato = ref(false)
 const invitoInCorso = ref(false)
 const mostraModificaAnagrafica = ref(false)
 const confermaDeArchiviaAperta = ref(false)
@@ -91,7 +92,8 @@ async function carica() {
     paziente.value = await dettaglio(route.params.id as string)
   } catch (e) {
     segnalaErroreConnessione(e)
-    if (e instanceof ApiError && e.status === 404) {
+    nonTrovato.value = e instanceof ApiError && e.status === 404
+    if (nonTrovato.value) {
       erroreCaricamento.value = 'Paziente non trovato.'
     } else {
       erroreCaricamento.value = 'Non è stato possibile caricare il paziente.'
@@ -161,7 +163,7 @@ const dettagliTestata = computed(() => {
   const voci: { testo: string; classe?: string }[] = []
   if (paziente.value) voci.push({ testo: paziente.value.email, classe: 'hidden sm:inline' })
   if (ultimaVisita.value) voci.push({ testo: `Obiettivo attuale: ${ETICHETTE_OBIETTIVO[ultimaVisita.value.obiettivo]}` })
-  if (primaVisita.value) voci.push({ testo: `paziente dal ${formattaDataItalianaConMese(primaVisita.value.dataVisita)}`, classe: 'hidden sm:inline' })
+  if (primaVisita.value) voci.push({ testo: `paziente ${conArticolo('dal', formattaDataItalianaConMese(primaVisita.value.dataVisita))}`, classe: 'hidden sm:inline' })
   return voci
 })
 </script>
@@ -184,9 +186,10 @@ const dettagliTestata = computed(() => {
       class="flex flex-col items-center justify-center rounded-2xl border border-(--bd) bg-(--surf) p-12 text-center"
     >
       <AlertCircle :size="40" class="text-(--danger) mb-3" />
-      <h2 class="font-heading text-xl text-(--fg)">Errore di caricamento</h2>
-      <p class="mt-1 text-sm text-(--fg3)">{{ erroreCaricamento }}</p>
-      <Button variant="neutral" size="sm" class="mt-4" @click="carica"><RotateCcw /> Riprova</Button>
+      <h2 class="font-heading text-xl text-(--fg)">{{ nonTrovato ? 'Paziente non trovato' : 'Errore di caricamento' }}</h2>
+      <p v-if="!nonTrovato" class="mt-1 text-sm text-(--fg3)">{{ erroreCaricamento }}</p>
+      <!-- Se non esiste, riprovare non serve: resta il link per tornare alla lista. -->
+      <Button v-if="!nonTrovato" variant="neutral" size="sm" class="mt-4" @click="carica"><RotateCcw /> Riprova</Button>
     </div>
 
     <div v-else-if="caricamento" role="status">

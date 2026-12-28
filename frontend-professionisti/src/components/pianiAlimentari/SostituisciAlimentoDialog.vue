@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Check, X } from '@lucide/vue'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import type { Alimento } from '@/api/alimenti'
 import { useRicercaAlimenti } from '@/composables/useRicercaAlimenti'
 import {
@@ -23,7 +23,7 @@ const emit = defineEmits<{
   sostituito: [sostituto: DatiAlimentoRiga, mantenuto: ValoreMantenuto, ancheAltreRighe: boolean]
 }>()
 
-const { query, risultati, azzera } = useRicercaAlimenti()
+const { query, risultati, aggiornati, azzera } = useRicercaAlimenti()
 const inputCerca = ref<{ $el: HTMLInputElement } | null>(null)
 
 const mantenuto = ref<ValoreMantenuto>('kcal')
@@ -97,6 +97,38 @@ const voceMantenuto = computed(() => VALORI_MANTENIBILI.find((v) => v.valore ===
 const righeRisultato = computed(() =>
   risultatiVisibili.value.map((alimento) => ({ alimento, grammi: grammiPer(alimento) })),
 )
+
+// Frecce e Invio dal campo di ricerca, come in «Aggiungi alimento». Le righe senza il valore da mantenere si saltano.
+const idElenco = useId()
+const idRiga = (indice: number) => `${idElenco}-${indice}`
+const attiva = ref(-1)
+watch(query, () => { attiva.value = -1 })
+watch([risultati, mantenuto], () => { attiva.value = righeRisultato.value.findIndex((r) => r.grammi !== null) })
+
+async function onTastoRicerca(evento: KeyboardEvent) {
+  if (evento.isComposing) return
+  if (evento.key === 'Enter') {
+    evento.preventDefault()
+    // Con una ricerca ancora in corso l'elenco è quello di prima: si sceglierebbe l'alimento sbagliato.
+    const riga = aggiornati.value ? righeRisultato.value[attiva.value] : undefined
+    if (!riga || riga.grammi === null) return
+    selezionato.value = riga.alimento
+    // Un secondo Invio conferma, dopo aver visto il confronto.
+    await nextTick()
+    pulsanteConferma.value?.$el?.focus()
+    return
+  }
+  if (evento.key !== 'ArrowDown' && evento.key !== 'ArrowUp') return
+  evento.preventDefault()
+  const scelte = righeRisultato.value.flatMap((r, i) => (r.grammi === null ? [] : [i]))
+  if (!scelte.length) return
+  const passo = evento.key === 'ArrowDown' ? 1 : -1
+  const posto = scelte.indexOf(attiva.value)
+  attiva.value = scelte[posto < 0 ? (passo > 0 ? 0 : scelte.length - 1) : (posto + passo + scelte.length) % scelte.length]!
+  await nextTick()
+  document.getElementById(idRiga(attiva.value))?.scrollIntoView?.({ block: 'nearest' })
+}
+const pulsanteConferma = ref<{ $el: HTMLElement } | null>(null)
 
 const sostituto = computed(() => {
   const alimento = selezionato.value
@@ -223,20 +255,28 @@ function classeColonna(valore: ValoreMantenuto): string {
 
         <template v-else>
           <div class="flex min-h-0 flex-col gap-2 schermo-basso:shrink-0">
-            <Input ref="inputCerca" v-model="query" class="shrink-0" autocomplete="off" placeholder="Cerca per nome o categoria…" />
-            <div data-test="risultati-sostituzione" class="flex h-56 min-h-0 flex-col gap-1 overflow-y-auto overscroll-contain schermo-basso:h-auto schermo-basso:min-h-56 schermo-basso:overflow-visible">
+            <Input
+              ref="inputCerca" v-model="query" class="shrink-0" autocomplete="off" placeholder="Cerca per nome o categoria…"
+              role="combobox" aria-label="Cerca un alimento per nome o categoria" aria-autocomplete="list"
+              :aria-expanded="righeRisultato.length > 0" :aria-controls="idElenco"
+              :aria-activedescendant="attiva >= 0 ? idRiga(attiva) : undefined"
+              @keydown="onTastoRicerca"
+            />
+            <div :id="idElenco" role="listbox" aria-label="Alimenti trovati" data-test="risultati-sostituzione" class="flex h-56 min-h-0 flex-col gap-1 overflow-y-auto overscroll-contain schermo-basso:h-auto schermo-basso:min-h-56 schermo-basso:overflow-visible">
               <p v-if="!query.trim()" class="p-4 text-center text-sm text-(--fg3)">
                 Scrivi il nome di un alimento, per esempio «pasta» o «yogurt».
               </p>
               <button
-                v-for="r in righeRisultato"
+                v-for="(r, i) in righeRisultato"
+                :id="idRiga(i)"
                 :key="r.alimento.id"
                 type="button"
+                role="option"
                 data-test="risultato-sostituzione"
                 :disabled="r.grammi === null"
-                :aria-pressed="selezionato?.id === r.alimento.id"
+                :aria-selected="selezionato?.id === r.alimento.id"
                 class="flex items-center justify-between gap-3 rounded-lg px-2 py-2 text-left hover:bg-(--soft) disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
-                :class="selezionato?.id === r.alimento.id ? 'bg-(--mint)' : ''"
+                :class="selezionato?.id === r.alimento.id ? 'bg-(--mint)' : attiva === i ? 'bg-(--soft)' : ''"
                 @click="selezionato = r.alimento"
               >
                 <span class="flex min-w-0 flex-col">
@@ -267,7 +307,7 @@ function classeColonna(valore: ValoreMantenuto): string {
 
       <DialogFooter class="flex items-center gap-2.5">
         <Button type="button" variant="neutral" @click="chiudi"><X /> Annulla</Button>
-        <Button type="button" data-test="conferma-sostituzione" :disabled="!sostituto" @click="conferma"><Check /> Sostituisci</Button>
+        <Button ref="pulsanteConferma" type="button" data-test="conferma-sostituzione" :disabled="!sostituto" @click="conferma"><Check /> Sostituisci</Button>
       </DialogFooter>
     </DialogContent>
   </Dialog>

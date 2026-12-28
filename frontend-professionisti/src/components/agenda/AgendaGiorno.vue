@@ -194,7 +194,7 @@ const eventi = computed(() =>
       unaRiga: e.fineMin - e.inizioMin < 40,
       basso: e.fineMin - e.inizioMin < 30,
       avvia: e.a.id === daAvviare.value,
-      riga: [`${e.a.oraInizio} ${titolo(e.a)}`, sospeso].filter(Boolean).join(' · '),
+      riga: [titolo(e.a), sospeso].filter(Boolean).join(' · '),
       sotto: [orario, sottotitolo(e.a), sospeso].filter(Boolean).join(' · '),
     }
   }),
@@ -326,8 +326,8 @@ watch(() => props.giorno, posiziona, { flush: 'post' })
                   e.classi,
                   e.striscia ? 'items-center px-0' : 'px-2',
                   e.unaRiga ? 'justify-center' : 'justify-start pt-1.5',
-                  // Il posto a destra è quello dei soli pulsanti visibili: il menu c'è da 9rem in su, mai se basso.
-                  e.striscia ? '' : e.avvia ? (e.basso ? 'pr-11 @[20rem]:pr-36' : 'pr-11 @[9rem]:pr-20 @[20rem]:pr-44') : e.basso ? '' : e.lato ? 'pr-10' : '@[9rem]:pr-10',
+                  // Il posto a destra è quello dei soli pulsanti visibili: ci sono da 9rem in su, il menu mai se basso.
+                  e.striscia ? '' : e.avvia ? (e.basso ? '@[9rem]:pr-11 @[20rem]:pr-36' : '@[9rem]:pr-20 @[20rem]:pr-44') : e.basso ? '' : e.lato ? 'pr-10' : '@[9rem]:pr-10',
                 ]"
                 :title="e.etichetta"
                 :aria-label="e.etichetta"
@@ -339,7 +339,8 @@ watch(() => props.giorno, posiziona, { flush: 'post' })
                   <Check v-if="e.spunta" :size="14" class="flex-none" aria-hidden="true" />
                   <CircleAlert v-if="e.sospeso" :size="14" class="flex-none text-(--warn-fg)" aria-hidden="true" data-test="segno-da-concludere" />
                   <component :is="e.icona" v-if="e.icona" :size="14" class="flex-none" aria-hidden="true" />
-                  <span class="truncate">{{ e.unaRiga ? e.riga : titolo(e.a) }}</span>
+                  <!-- Nel riquadro stretto conta il nome: l'ora si legge già dalla griglia. -->
+                  <span class="truncate"><span v-if="e.unaRiga" class="hidden @[9rem]:inline">{{ e.a.oraInizio }}&nbsp;</span>{{ e.unaRiga ? e.riga : titolo(e.a) }}</span>
                 </span>
                 <span v-if="!e.unaRiga && !e.striscia" class="mt-0.5 w-full truncate leading-4">{{ e.sotto }}</span>
               </button>
@@ -353,7 +354,7 @@ watch(() => props.giorno, posiziona, { flush: 'post' })
                   v-if="e.avvia"
                   type="button"
                   size="sm"
-                  class="text-sm"
+                  class="hidden text-sm @[9rem]:inline-flex"
                   :class="e.basso ? 'h-full py-0' : ''"
                   aria-label="Avvia visita"
                   title="Avvia visita"
@@ -362,7 +363,7 @@ watch(() => props.giorno, posiziona, { flush: 'post' })
                 >
                   <Play aria-hidden="true" /> <span class="hidden @[20rem]:inline">Avvia visita</span>
                 </Button>
-                <!-- In un riquadro stretto il menu toglierebbe il nome: le stesse azioni sono nel dettaglio. -->
+                <!-- In un riquadro stretto «Avvia» e il menu toglierebbero il nome: le stesse azioni sono nel dettaglio. -->
                 <div v-if="!e.basso" :class="e.lato ? '' : 'hidden @[9rem]:block'">
                   <AppuntamentoMenu :appuntamento="e.a" @azione="(azione) => emit('azione', e.a, azione)" />
                 </div>

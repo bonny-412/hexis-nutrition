@@ -835,13 +835,30 @@ Sessione senza codice. Andrea riporta la conversazione del 26 novembre con Edoar
 
 ## Prossimo passo consigliato
 
+**Handoff del 28 dicembre 2026 — da qui si riparte.** Nessun lavoro a metà: server di prova spenti, dati di prova cancellati.
+
+1. **Andrea**: commit di ciò che è in staging e riavvio del backend.
+2. **Da chiedere ad Andrea**: quali delle nove proposte del [terzo giro](../docs/ui-review-2026-12-28-terzo-giro.md) fare. Consiglio di Claude: prima della BIA le proposte 1, 2 e 3 («Attiva piano» a portata di mano, sola lettura evidente, errori dentro la pagina); 4 e 5 da chiedere a Edoardo; le altre dopo.
+3. **BIA**: [progetto](../docs/superpowers/specs/2026-12-28-bia-e-pagina-visita-design.md) approvato, [piano](../docs/superpowers/plans/2026-12-28-bia-e-pagina-visita.md) scritto e non ancora confermato, nessun codice. Prima di iniziare chiedere: le piccolezze da cambiare nel bozzetto, se scrivere i test, se lavorare con i subagent o in una sola sessione.
+4. **In attesa da Edoardo**: altri PDF di BodyGram con il consenso delle persone, tra cui uno di una donna; se usa il referto per distretti e il secondo grafico; se vanno bene le curve del 1995; quali valori guarda.
+5. **Messa online con pazienti veri** ([fonte](sorgenti/2026-12-28-messa-online-per-edoardo.md)), ordine proposto e non ancora confermato: eliminare ed esportare un paziente, font serviti da noi, registro degli accessi, server con HTTPS e backup, documenti, accesso di Edoardo con 2FA. Prima vanno verificate la licenza BDA e le regole sui dispositivi medici. Da provare su un telefono vero e su Safari.
+6. **Domanda senza risposta**: un titolo diverso per ogni pagina e «Salta al contenuto». Nel titolo non va il nome del paziente.
+
+**Aggiornato il 28 dicembre 2026, sera — terzo giro con due agenti: bug corretti** ([documento](../docs/ui-review-2026-12-28-terzo-giro.md)).
+
+- **Corretti** gli undici bug trovati e le rifiniture: messaggio falso sull'appuntamento, limiti di altezza e peso, visite dei pazienti archiviati, posizione ricordata in Pazienti e in Agenda, conferme nelle note e nei macro, tastiera in «Sostituisci».
+- **Da decidere con Andrea**: nove proposte, elencate nel documento.
+- **Poi**: sviluppo della BIA, progetto e [piano](../docs/superpowers/plans/2026-12-28-bia-e-pagina-visita.md) pronti. Prima di iniziare, chiedere le piccolezze sul bozzetto e se scrivere i test.
+- **Verifiche**: Backend 589/589, frontend 827/827, vue-tsc pulito.
+- **Git**: tutto in staging, da committare. **Riavviare il backend.**
+
 **Aggiornato il 28 dicembre 2026, ultima parte — scritti i test per le tre novità e le nove rifiniture** (sì di Andrea; sostituisce «Verifiche» della voce sotto).
 
 - **Test nuovi**: backend 16 (`CambiaPasswordTest`, `PianoPazienteArchiviatoTest`), frontend 78 (nuovi `CambiaPasswordSezione`, `BloccoImpegni`, `fuoco` e `movimentoRidotto`; gli altri aggiunti ai file esistenti).
 - **Controprova**: 57 guasti messi apposta nel codice, in una copia, tutti scoperti. Uno all'inizio no (ruolo su `/auth/cambia-password`): il test è stato reso più severo.
 - **Corretto**: nel popup «N visite» ogni freccia della tastiera partiva due volte, senza effetti visibili (`AppuntamentoDettaglioDialog.vue`).
 - **Verifiche**: frontend 827/827, backend 589/589, vue-tsc pulito. «Stampato il…» che segue l'ultimo pasto non ha un test: è solo stile di stampa, provato a mano sul PDF.
-- **Git**: tutto in staging, da committare. **Riavviare il backend.**
+- **Git**: committato da Andrea (`b87179d`).
 
 **Aggiornato il 28 dicembre 2026, più tardi — fatte anche le nove rifiniture del secondo giro** (sostituisce «Da confermare» e «Verifiche» della voce sotto).
 
@@ -1203,6 +1220,12 @@ Prossimo passo consigliato:
 1. **Commit** di tutto lo staging (30 file: frontend, icone, `.claude/launch.json`, wiki). Non serve riavviare il backend.
 2. Provare nel browser le schermate con l'area paziente nascosta.
 3. Scegliere con Andrea da dove partire. Suggerimento: la **messa online** (Docker, dominio, email, log), perché sblocca la prova di Edoardo e l'installazione sul Mac; GDPR e pagina Privacy in parallelo, con un consulente. Le richieste di Edoardo dopo, una alla volta con un brainstorming. La BIA resta in pausa finché non arrivano i CSV veri.
+
+**Aggiornato il 28 dicembre 2026, BIA: si parte dal PDF, non dal CSV** (prevale sulla voce sotto per il formato del file; [fonte](sorgenti/2026-12-28-bia-solo-pdf.md)): Andrea ed Edoardo non riescono a esportare il CSV, solo il PDF. La voce «in pausa finché non arrivano i CSV» è superata.
+- Il referto «Composizione Corporea» (BodygramPlus 1.2.2.8, stampato con «Microsoft Print to PDF») contiene **testo vero**. L'ordine del testo è mescolato: i valori vanno abbinati alle etichette **per posizione nella pagina**. Provato su un file: 15 valori su 15 corretti.
+- I valori si controllano tra loro: PhA = arctan(XC/RZ), FFM + FM = peso, TBW/FFM = idratazione, BCMI = BCM/altezza².
+- **Deciso da Andrea**: PDF letto nel browser più campi modificabili, una pagina di dettaglio per ogni visita, grafico RZ/XC con le curve di riferimento. Bozzetto approvato come base, con qualche piccolezza che Andrea dirà all'inizio dello sviluppo. [Progetto](../docs/superpowers/specs/2026-12-28-bia-e-pagina-visita-design.md) **approvato**; [piano](../docs/superpowers/plans/2026-12-28-bia-e-pagina-visita.md) scritto, nessun codice.
+- Non provati: altre versioni di BodyGram, altre stampanti PDF, referto per distretti.
 
 **Aggiornato il 26 novembre 2026, BIA: primo brainstorming** (prevale sulla voce sotto per la BIA): **in pausa finché Andrea non ha uno o più CSV veri esportati da BodyGram**. Il formato del file, il modello dati e la UI si decidono dopo averli visti.
 

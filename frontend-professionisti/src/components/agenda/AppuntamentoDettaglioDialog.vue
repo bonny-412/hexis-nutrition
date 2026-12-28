@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useMomento } from '@/composables/useAdesso'
 import { daConcludere, etichettaTipo, nomePaziente, oraFine, titolo } from '@/utils/agendaStile'
-import { formattaDataBreve } from '@/utils/data'
+import { conArticolo, formattaDataBreve } from '@/utils/data'
 
 const props = defineProps<{
   aperto: boolean
@@ -85,11 +85,11 @@ const rigaDataOra = computed(() => {
     const [, meseF, giornoF] = b.dataFine!.split('-').map(Number)
     const intervallo = meseI === meseF
       ? `Dal ${giornoI} al ${giornoF} ${MESI[meseF - 1]}`
-      : `Dal ${formattaDataBreve(b.data)} al ${formattaDataBreve(b.dataFine!)}`
+      : `${conArticolo('Dal', formattaDataBreve(b.data))} ${conArticolo('al', formattaDataBreve(b.dataFine!))}`
     return `${intervallo} · giornate intere`
   }
   if (unGiorno) return `${dataEstesa.value} · ${b.oraInizio}–${b.oraFine}`
-  return `Dal ${formattaDataBreve(b.data)}, ${b.oraInizio} al ${formattaDataBreve(b.dataFine!)}, ${b.oraFine}`
+  return `${conArticolo('Dal', formattaDataBreve(b.data))}, ${b.oraInizio} ${conArticolo('al', formattaDataBreve(b.dataFine!))}, ${b.oraFine}`
 })
 
 const titoloDialog = computed(() => {

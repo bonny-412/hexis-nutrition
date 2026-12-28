@@ -48,7 +48,7 @@ const campi = computed<Campo[]>(() => {
     { chiave: 'email', etichetta: 'Email', icona: Mail, valore: p.email, href: `mailto:${p.email}` },
     { chiave: 'telefono', etichetta: 'Telefono', icona: Phone, valore: p.telefono, href: p.telefono ? `tel:${p.telefono}` : undefined },
     { chiave: 'cellulare', etichetta: 'Cellulare', icona: Smartphone, valore: p.cellulare, href: p.cellulare ? `tel:${p.cellulare}` : undefined },
-    { chiave: 'lavoro', etichetta: 'Occupazione', icona: Briefcase, valore: p.lavoro },
+    { chiave: 'lavoro', etichetta: 'Lavoro', icona: Briefcase, valore: p.lavoro },
     { chiave: 'attivita', etichetta: 'Livello di attività', icona: Activity, valore: p.stileDiVita ? ETICHETTE_STILE_DI_VITA[p.stileDiVita] : null },
     { chiave: 'medico', etichetta: 'Medico di riferimento', icona: Stethoscope, valore: p.medicoRiferimento },
   ]

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { GiornoSettimana, ModalitaPiano, TipoPasto } from '@/api/pianiAlimentari'
-import { formattaDataItalianaConMese } from '@/utils/data'
+import { conArticolo, formattaDataItalianaConMese } from '@/utils/data'
 import { nomeAlimentoLeggibile } from '@/utils/testo'
 
 // Versione stampabile del piano (bug 04 del collaudo, 27/11/2026). Prima "Stampa PDF" stampava la pagina
@@ -105,7 +105,7 @@ const vuoto = computed(() =>
 
 const periodo = computed(() => {
   const dal = formattaDataItalianaConMese(props.dataInizio)
-  return props.dataFine ? `Dal ${dal} al ${formattaDataItalianaConMese(props.dataFine)}` : `Dal ${dal}`
+  return props.dataFine ? `${conArticolo('Dal', dal)} ${conArticolo('al', formattaDataItalianaConMese(props.dataFine))}` : conArticolo('Dal', dal)
 })
 
 const stampatoIl = formattaDataItalianaConMese(new Date().toISOString().slice(0, 10))

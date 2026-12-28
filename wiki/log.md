@@ -1624,3 +1624,29 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 - Richiesti da Andrea. Backend 16 test nuovi, frontend 78; 57 guasti di controprova, tutti scoperti (uno dopo aver reso più severo il test sul ruolo).
 - Corretto un doppio evento, senza effetti visibili, sulle frecce del popup in `AppuntamentoDettaglioDialog.vue`.
 - Aggiornato [stato](stato.md).
+
+## [2026-12-28] ingest | Messa online per Edoardo, GDPR ridimensionato
+
+- Andrea: per ora Hexis non si vende, va online perché Edoardo ci lavori ([fonte](sorgenti/2026-12-28-messa-online-per-edoardo.md)).
+- Corretta la voce GDPR in [domande-aperte](domande-aperte.md): il consulente serve prima della vendita; divisi i lavori tra «prima dei pazienti veri» e «prima della vendita».
+- Andrea ha poi confermato: pazienti veri da subito. Licenza BDA e MDR da verificare prima della messa online, non più prima della vendita.
+
+## [2026-12-28] ingest | BIA: BodyGram dà solo il PDF
+
+- Niente CSV: si riesce a esportare solo il PDF ([fonte](sorgenti/2026-12-28-bia-solo-pdf.md)). Il testo si legge e i valori si abbinano per posizione: 15 su 15 nel file di prova.
+- Aggiornato [stato](stato.md). Da scegliere come importare.
+
+## [2026-12-28] query | BIA: progetto scritto
+
+- Scelte di Andrea: PDF più campi, pagina della visita, bozzetto approvato come base (piccolezze da dire a inizio sviluppo).
+- Scritto il [progetto](../docs/superpowers/specs/2026-12-28-bia-e-pagina-visita-design.md), approvato da Andrea, e il [piano](../docs/superpowers/plans/2026-12-28-bia-e-pagina-visita.md). In attesa da Edoardo: altri PDF, tra cui uno di una donna.
+
+## [2026-12-28] lint | Terzo giro con due agenti
+
+- Provati flussi e aspetto; bug corretti, nove proposte da decidere: [documento](../docs/ui-review-2026-12-28-terzo-giro.md).
+- Contratti API: le visite di un paziente archiviato sono in sola lettura anche per il server.
+- La BIA riparte dopo, con progetto e piano pronti.
+
+## [2026-12-28] handoff | Terzo giro chiuso, BIA pronta a partire
+
+- Bug dei due agenti corretti; proposte da scegliere. BIA: progetto approvato, piano scritto. Punto di ripresa in [stato](stato.md).

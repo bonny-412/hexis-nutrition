@@ -6,7 +6,7 @@ import { cerca as cercaPiani, type PianoAlimentareRigaLista } from '@/api/pianiA
 import { Button } from '@/components/ui/button'
 import { useMomento } from '@/composables/useAdesso'
 import type { Andamento, AndamentoPaziente } from '@/utils/andamento'
-import { formattaDataBreve, formattaDataItalianaConMese } from '@/utils/data'
+import { conArticolo, formattaDataBreve, formattaDataItalianaConMese } from '@/utils/data'
 import { esitoVariazione, type EsitoVariazione, type ParametroClinico } from '@/utils/obiettivo'
 import { formattaNumero } from '@/utils/visita'
 import PercorsoCurva from './PercorsoCurva.vue'
@@ -80,7 +80,7 @@ function frase(delta: number, m: DefinizioneMisura): string {
 /** «del 9 nov», ma «dell'8 nov» e «dell'11 nov». */
 function delGiorno(iso: string): string {
   const data = formattaDataBreve(iso)
-  return /^(8|11) /.test(data) ? `dell'${data}` : `del ${data}`
+  return conArticolo('del', data)
 }
 
 const indicatori = computed(() =>
@@ -136,7 +136,7 @@ onMounted(async () => {
       <div v-if="caricamento" class="mt-1 mb-4 h-10 w-36 rounded bg-(--hover) motion-safe:animate-pulse" role="status"><span class="sr-only">Caricamento dell'andamento</span></div>
       <template v-else>
         <p class="font-heading text-[34px] leading-tight text-(--fg) tabular-nums">{{ inPrimoPiano.valore }}</p>
-        <p v-if="inPrimoPiano.data" class="text-xs text-(--fg3)">Visita del {{ inPrimoPiano.data }}</p>
+        <p v-if="inPrimoPiano.data" class="text-xs text-(--fg3)">Visita {{ conArticolo('del', inPrimoPiano.data) }}</p>
         <p class="text-sm text-(--fg2)" data-test="variazione">
           <template v-if="inPrimoPiano.variazione">
             <span class="font-semibold" :class="inPrimoPiano.classeGiudizio">{{ inPrimoPiano.variazione }}</span> rispetto alla visita {{ delGiorno(inPrimoPiano.precedente!) }}
@@ -201,7 +201,7 @@ onMounted(async () => {
         <span v-if="caricamento" class="mt-2 h-6 w-16 rounded bg-white/20 motion-safe:animate-pulse" />
         <template v-else>
           <span class="font-heading text-2xl leading-tight @min-[48rem]:text-3xl">{{ m.valore }}</span>
-          <span v-if="m.data" class="text-xs font-normal text-(--on-hero-2)" :data-test="m.id === 'massaMagra' ? 'data-massa-magra' : 'data-massa-grassa'">Visita del {{ m.data }}</span>
+          <span v-if="m.data" class="text-xs font-normal text-(--on-hero-2)" :data-test="m.id === 'massaMagra' ? 'data-massa-magra' : 'data-massa-grassa'">Visita {{ conArticolo('del', m.data) }}</span>
           <span v-if="m.delta" class="mt-0.5 inline-flex items-center gap-0.5 text-xs leading-5 font-medium" :class="m.classeDelta">
             <ArrowDown v-if="m.delta.verso < 0" :size="12" class="size-3" aria-label="In calo" />
             <ArrowUp v-else-if="m.delta.verso > 0" :size="12" class="size-3" aria-label="In aumento" />

@@ -76,15 +76,15 @@ export type ChiavePlica = keyof Pick<Plicometria,
   'plicaPettoraleMm' | 'plicaAscellareMm' | 'plicaTricipitaleMm' | 'plicaBicipitaleMm' | 'plicaSottoscapolareMm'
   | 'plicaSoprailiacaMm' | 'plicaAddominaleMm' | 'plicaCosciaMm' | 'plicaPolpaccioMm'>
 
-/** Etichette delle pliche, nell'ordine in cui vanno mostrate. Solo quelle del protocollo usato sono valorizzate. */
+/** Etichette delle pliche, nell'ordine del modulo della plicometria. Solo quelle del protocollo usato sono valorizzate. */
 export const ETICHETTE_PLICHE: Record<ChiavePlica, string> = {
+  plicaPettoraleMm: 'Pettorale',
+  plicaAscellareMm: 'Ascellare',
   plicaTricipitaleMm: 'Tricipite',
   plicaBicipitaleMm: 'Bicipite',
   plicaSottoscapolareMm: 'Sottoscapolare',
-  plicaSoprailiacaMm: 'Sovrailiaca',
+  plicaSoprailiacaMm: 'Soprailiaca',
   plicaAddominaleMm: 'Addominale',
-  plicaPettoraleMm: 'Pettorale',
-  plicaAscellareMm: 'Ascellare',
   plicaCosciaMm: 'Coscia',
   plicaPolpaccioMm: 'Polpaccio',
 }

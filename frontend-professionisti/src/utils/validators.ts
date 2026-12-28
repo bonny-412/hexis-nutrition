@@ -171,17 +171,20 @@ export function erroreAltezza(valore: string): string | undefined {
     if (!valore.trim()) return "L'altezza è obbligatoria."
     if (!REGEX_NUMERO_INTERO.test(valore)) return 'Inserisci un numero intero (es. 178).'
     if (Number(valore) < 50) return "L'altezza deve essere almeno 50 cm."
+    if (Number(valore) > 300) return "L'altezza può essere al massimo 300 cm."
     return undefined
 }
 
 export function errorePeso(valore: string): string | undefined {
     if (!valore.trim()) return 'Il peso è obbligatorio.'
     if (!REGEX_NUMERO_DECIMALE_ITALIANO.test(valore)) return 'Inserisci un numero valido (es. 78,50).'
+    if (numeroItaliano(valore) <= 0) return 'Il peso deve essere maggiore di 0 kg.'
     return undefined
 }
 
 export function erroreCirconferenza(valore: string): string | undefined {
     if (valore && !REGEX_NUMERO_DECIMALE_ITALIANO.test(valore)) return 'Inserisci un numero valido (es. 95,50).'
+    if (valore && numeroItaliano(valore) <= 0) return 'La misura deve essere maggiore di 0 cm.'
     return undefined
 }
 

@@ -6,7 +6,7 @@ import type { PianoConNote } from '@/utils/pianoAlimentare'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { X } from '@lucide/vue'
-import { formattaDataItalianaConMese } from '@/utils/data'
+import { conArticolo, formattaDataItalianaConMese } from '@/utils/data'
 import { ETICHETTE_OBIETTIVO, formattaNumero, haCirconferenze } from '@/utils/visita'
 import PlicometriaCard from './PlicometriaCard.vue'
 import CirconferenzeCard from './CirconferenzeCard.vue'
@@ -54,7 +54,7 @@ const conCirconferenze = computed(() => haCirconferenze(props.visita))
 function periodoPiano(piano: PianoAlimentareRigaLista): string {
   const inizio = piano.dataInizio
   const fine = piano.dataFine
-  if (!fine) return `dal ${formattaDataItalianaConMese(inizio)}`
+  if (!fine) return conArticolo('dal', formattaDataItalianaConMese(inizio))
   const inizioTesto = inizio.slice(0, 4) === fine.slice(0, 4)
     ? formattaDataItalianaConMese(inizio).replace(/\s\d{4}$/, '')
     : formattaDataItalianaConMese(inizio)

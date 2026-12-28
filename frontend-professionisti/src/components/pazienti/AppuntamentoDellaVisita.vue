@@ -5,7 +5,7 @@ import { CalendarCheck, CalendarX, Link, RotateCw, Unlink } from '@lucide/vue'
 import type { Appuntamento } from '@/api/agenda'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { formattaDataItalianaConMese } from '@/utils/data'
+import { conArticolo, formattaDataItalianaConMese } from '@/utils/data'
 
 /** Riga di "Nuova visita" che dice quale appuntamento si conclude salvando, e permette di scollegarlo. */
 const props = defineProps<{
@@ -21,7 +21,7 @@ const scollegato = defineModel<boolean>('scollegato', { required: true })
 const proposto = computed(() => props.candidati.find((a) => a.id === props.idProposto))
 
 function quando(a: Appuntamento): string {
-  return `delle ${a.oraInizio}${a.data === props.dataVisita ? '' : ` del ${formattaDataItalianaConMese(a.data)}`}`
+  return `delle ${a.oraInizio}${a.data === props.dataVisita ? '' : ` ${conArticolo('del', formattaDataItalianaConMese(a.data))}`}`
 }
 const nome = (a: Appuntamento) => (a.tipo === 'VIDEOCONSULTO' ? 'il videoconsulto' : 'la visita in studio')
 /** Senza i dettagli (agenda non raggiungibile, appuntamento di un altro giorno) si resta sul generico. */

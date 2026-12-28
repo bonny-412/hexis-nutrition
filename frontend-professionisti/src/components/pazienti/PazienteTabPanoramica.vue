@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { Paziente, Visita } from '@/api/pazienti'
 import type { AndamentoPaziente } from '@/utils/andamento'
-import { formattaDataItalianaConMese } from '@/utils/data'
+import { conArticolo, formattaDataItalianaConMese } from '@/utils/data'
 import { haCirconferenze } from '@/utils/visita'
 import { Stethoscope, ClipboardPlus, Pencil } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -101,7 +101,7 @@ const misureMancanti = computed(() => {
         >
           <div class="min-w-0 flex-1 basis-64 space-y-1">
             <p class="text-sm font-semibold text-(--fg)">
-              Nella visita del {{ formattaDataItalianaConMese(ultimaVisita!.dataVisita) }} {{ misureMancanti }}.
+              Nella visita {{ conArticolo('del', formattaDataItalianaConMese(ultimaVisita!.dataVisita)) }} {{ misureMancanti }}.
             </p>
             <p v-if="visite.length === 1" class="text-sm text-(--fg3)">I grafici dell'andamento compaiono dalla seconda visita.</p>
             <p class="text-xs text-(--fg3)">

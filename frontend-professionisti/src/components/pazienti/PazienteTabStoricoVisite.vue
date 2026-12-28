@@ -16,7 +16,7 @@ import {
 import { ETICHETTE_OBIETTIVO, formattaNumero } from '@/utils/visita'
 // Verde/rosso secondo l'obiettivo della visita, come nel Confronto e nella striscia in alto (decisione del 2026-11-25).
 import { CLASSE_ESITO, esitoVariazione } from '@/utils/obiettivo'
-import { formattaDataItalianaConMese } from '@/utils/data'
+import { conArticolo, formattaDataItalianaConMese } from '@/utils/data'
 import { ChevronDown, ClipboardPlus, Pencil, Stethoscope, Trash2, X } from '@lucide/vue'
 import StatoVuoto from '@/components/StatoVuoto.vue'
 import MisureVisita from './MisureVisita.vue'
@@ -272,7 +272,7 @@ const righe = computed<RigaStorico[]>(() =>
   <AlertDialog v-model:open="dialogEliminaAperto">
     <AlertDialogContent>
       <AlertDialogHeader>
-        <AlertDialogTitle>Eliminare la visita del {{ visitaDaEliminare ? formattaDataItalianaConMese(visitaDaEliminare.dataVisita) : '' }}?</AlertDialogTitle>
+        <AlertDialogTitle>Eliminare la visita {{ visitaDaEliminare ? conArticolo('del', formattaDataItalianaConMese(visitaDaEliminare.dataVisita)) : '' }}?</AlertDialogTitle>
         <AlertDialogDescription>
           L'operazione è irreversibile: tutti i dati registrati per questa visita (misurazioni, plicometria, circonferenze) andranno persi.
         </AlertDialogDescription>

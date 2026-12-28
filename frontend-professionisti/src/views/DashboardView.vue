@@ -23,7 +23,7 @@ import { ETICHETTE_OBIETTIVO } from '@/utils/visita'
 import { useAuthStore } from '@/stores/auth'
 import { aggiungiGiorni, intervalloVisibile, minutiDaOra } from '@/utils/agenda'
 import { daConcludere, eVisitaAttiva, nomePaziente, percorsoAvviaVisita } from '@/utils/agendaStile'
-import { formattaDataItalianaConMese } from '@/utils/data'
+import { conArticolo, formattaDataItalianaConMese } from '@/utils/data'
 import { TONI_STATO } from '@/utils/toniStato'
 import { riepilogoOggi } from '@/utils/riepilogoOggi'
 import { AREA_PAZIENTE_ATTIVA } from '@/config/funzioni'
@@ -191,7 +191,7 @@ function pianoPaziente(id: string | null): { testo: string; classi: string } | n
   if (!p) return null
   if (p.pianoStato === 'BOZZA') return { testo: 'Piano in bozza', classi: TONI_STATO.daFare }
   if (p.pianoStato === 'ATTIVO') {
-    return { testo: p.pianoDataFine ? `Piano fino al ${formattaDataItalianaConMese(p.pianoDataFine).slice(0, 6)}` : 'Piano attivo', classi: TONI_STATO.attivo }
+    return { testo: p.pianoDataFine ? `Piano fino ${conArticolo('al', formattaDataItalianaConMese(p.pianoDataFine).slice(0, 6))}` : 'Piano attivo', classi: TONI_STATO.attivo }
   }
   return { testo: 'Nessun piano attivo', classi: TONI_STATO.neutro }
 }

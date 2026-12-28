@@ -21,7 +21,7 @@ import {
   AlertDialogCancel,
   AlertDialogAction,
 } from '@/components/ui/alert-dialog'
-import { Plus, Trash2, X } from '@lucide/vue'
+import { LogOut, Plus, Trash2, X } from '@lucide/vue'
 import { formattaDataItalianaConMese } from '@/utils/data'
 
 const props = defineProps<{
@@ -81,6 +81,13 @@ function focalizzaTesto(evento: Event) {
   campo.focus()
 }
 
+// Chiudere con una nota scritta e non aggiunta la perderebbe: prima si chiede.
+const uscitaAperta = ref(false)
+function onAperto(valore: boolean) {
+  if (!valore && testo.value.trim()) uscitaAperta.value = true
+  else emit('update:open', valore)
+}
+
 async function aggiungi() {
   if (!testo.value.trim() || !data.value || salvataggioInCorso.value) return
   salvataggioInCorso.value = true
@@ -117,7 +124,7 @@ async function confermaElimina() {
 </script>
 
 <template>
-  <Sheet :open="open" @update:open="(v) => emit('update:open', v)">
+  <Sheet :open="open" @update:open="onAperto">
     <SheetContent
       side="right" class="w-full sm:max-w-100 overflow-y-auto" data-test="pannello-note"
       @open-auto-focus="focalizzaTesto"
@@ -176,6 +183,19 @@ async function confermaElimina() {
       </div>
     </SheetContent>
   </Sheet>
+
+  <AlertDialog v-model:open="uscitaAperta">
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>Uscire senza salvare?</AlertDialogTitle>
+        <AlertDialogDescription>La nota che hai scritto non è stata aggiunta e andrà persa.</AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel variant="neutral"><X /> Annulla</AlertDialogCancel>
+        <AlertDialogAction data-test="esci-senza-nota" variant="destructive" @click="emit('update:open', false)"><LogOut /> Esci senza salvare</AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
 
   <AlertDialog :open="notaDaEliminare !== null" @update:open="(v) => { if (!v) notaDaEliminare = null }">
     <AlertDialogContent>

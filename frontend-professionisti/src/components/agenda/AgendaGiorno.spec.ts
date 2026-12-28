@@ -259,8 +259,9 @@ describe('AgendaGiorno', () => {
 
   it('lascia a destra solo il posto dei pulsanti che si vedono', () => {
     const classi = monta(visite()).get('[data-test="agenda-evento-b"]').classes()
-    expect(classi).toEqual(expect.arrayContaining(['pr-11', '@[9rem]:pr-20', '@[20rem]:pr-44']))
-    expect(classi).not.toContain('pr-20')
+    expect(classi).toEqual(expect.arrayContaining(['@[9rem]:pr-20', '@[20rem]:pr-44']))
+    // Nel riquadro stretto «Avvia» non c'è: tutto il posto è del nome.
+    expect(classi).not.toContain('pr-11')
   })
 
   it('in un impegno di 15 minuti niente menu, e «Avvia visita» resta dentro il riquadro', () => {

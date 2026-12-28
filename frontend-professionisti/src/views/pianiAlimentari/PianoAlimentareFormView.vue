@@ -44,7 +44,7 @@ import {
   filtraDecimaleItaliano, filtraKcal, kcalPerCampo, numeroItalianoOpzionale, bloccaTastoNonNumerico, bloccaTastoNonIntero,
   erroreDataInizioPiano, erroreDataFinePiano, erroreObiettivoKcal, erroreGrammiPorzione,
 } from '@/utils/validators'
-import { formattaDataItalianaConMese, fraseUltimoSalvataggio } from '@/utils/data'
+import { conArticolo, formattaDataItalianaConMese, fraseUltimoSalvataggio } from '@/utils/data'
 import { ArrowLeft, ArrowLeftRight, CalendarRange, CircleCheck, Copy, CopyCheck, LogOut, MoreHorizontal, Pencil, Plus, Printer, Repeat, SearchX, StickyNote, Trash2, X } from '@lucide/vue'
 import PianoNoteSheet from '@/components/pianiAlimentari/PianoNoteSheet.vue'
 import PianoStampa from '@/components/pianiAlimentari/PianoStampa.vue'
@@ -362,7 +362,7 @@ watch(pazienteSelezionato, async (paziente) => {
 const sottotitoloVisita = computed(() => {
   const visita = ultimaVisitaSelezionato.value
   if (!visita) return null
-  return `Ultima visita: ${ETICHETTE_OBIETTIVO[visita.obiettivo]} del ${formattaDataItalianaConMese(visita.dataVisita)}`
+  return `Ultima visita: ${ETICHETTE_OBIETTIVO[visita.obiettivo]} ${conArticolo('del', formattaDataItalianaConMese(visita.dataVisita))}`
 })
 
 // Il tipo di piano si indica nel sottotitolo solo quando non è modificabile: con il selettore
@@ -774,6 +774,16 @@ const coerenzaMacroGiorno = computed(() => {
   return { daMacro, incoerente }
 })
 
+const confermaMacroAperta = ref(false)
+/** Come «Copia negli altri giorni»: si chiede solo se si sostituisce qualcosa di diverso. */
+function chiediMacroATuttiIGiorni() {
+  const corrente = macroDelGiornoSelezionato.value
+  if (!corrente) return
+  const valori = (g: GiornoMacroLocale) => [g.kcalTarget, g.proteineTarget, g.carboidratiTarget, g.grassiTarget, g.nota ?? '']
+  const sovrascrive = giorniMacroLocali.value.some((g) => valori(g).some(Boolean) && valori(g).join('|') !== valori(corrente).join('|'))
+  if (sovrascrive) confermaMacroAperta.value = true
+  else applicaMacroATuttiIGiorni()
+}
 function applicaMacroATuttiIGiorni() {
   const corrente = macroDelGiornoSelezionato.value
   if (!corrente) return
@@ -827,13 +837,9 @@ const settimana = computed<GiornoDelPiano[]>(() =>
     if (modalitaAttiva.value !== 'MACRO') return { ...g, ...totaliGiorno(g.chiave) }
     const target = giorniMacroLocali.value.find((m) => m.giornoSettimana === g.chiave)
     const numero = (valore?: string) => numeroItalianoOpzionale(valore ?? '') || 0
-    return {
-      ...g,
-      kcal: numero(target?.kcalTarget),
-      proteine: numero(target?.proteineTarget),
-      carboidrati: numero(target?.carboidratiTarget),
-      grassi: numero(target?.grassiTarget),
-    }
+    const [proteine, carboidrati, grassi] = [target?.proteineTarget, target?.carboidratiTarget, target?.grassiTarget].map(numero) as [number, number, number]
+    // Senza kcal scritte valgono quelle dei macro: con i grammi compilati il giorno non è vuoto.
+    return { ...g, kcal: numero(target?.kcalTarget) || proteine * 4 + carboidrati * 4 + grassi * 9, proteine, carboidrati, grassi }
   }),
 )
 
@@ -1304,7 +1310,7 @@ async function richiediAttivazione() {
 
 function periodoPiano(p: { dataInizio: string; dataFine: string | null }) {
   const dal = formattaDataItalianaConMese(p.dataInizio)
-  return p.dataFine ? `dal ${dal} al ${formattaDataItalianaConMese(p.dataFine)}` : `dal ${dal}`
+  return p.dataFine ? `${conArticolo('dal', dal)} ${conArticolo('al', formattaDataItalianaConMese(p.dataFine))}` : conArticolo('dal', dal)
 }
 
 async function confermaAttivazione() {
@@ -1483,7 +1489,7 @@ function stampaPdf() {
               @click="richiediAttivazione"
             >
               <CircleCheck />
-              {{ inizioFuturo ? `Attivabile dal ${formattaDataItalianaConMese(piano.dataInizio)}` : 'Attiva piano' }}
+              {{ inizioFuturo ? `Attivabile ${conArticolo('dal', formattaDataItalianaConMese(piano.dataInizio))}` : 'Attiva piano' }}
             </Button>
             <DropdownMenu v-if="piano">
               <DropdownMenuTrigger as-child>
@@ -1652,7 +1658,7 @@ function stampaPdf() {
                       :maxlength="LIMITI_CAMPI.nomePasto"
                       :readonly="solaLettura"
                       aria-label="Nome dell'esempio"
-                      class="w-auto max-w-full min-w-0 field-sizing-content border-0 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent p-0 text-sm! font-semibold text-(--fg) focus-visible:ring-0"
+                      class="w-auto max-w-full min-w-0 field-sizing-content border-0 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent p-0 text-sm! font-semibold text-(--fg) rounded-sm focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) focus-visible:outline-solid"
                     />
                     <Pencil v-if="!solaLettura" :size="12" class="shrink-0 text-(--fg4)" />
                   </div>
@@ -1731,7 +1737,7 @@ function stampaPdf() {
                     @update:model-value="(v) => (esempio.nota = String(v).trim() ? String(v) : null)"
                     rows="1"
                     placeholder="Sostituti, varianti…"
-                    class="min-h-0 resize-none border-0 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent p-0 text-xs italic text-(--fg2) shadow-none focus-visible:ring-0"
+                    class="min-h-0 resize-none border-0 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent p-0 text-xs italic text-(--fg2) shadow-none rounded-sm focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) focus-visible:outline-solid"
                   />
                 </div>
 
@@ -1784,7 +1790,7 @@ function stampaPdf() {
               variant="ghost-primary"
               size="sm"
               data-test="applica-a-tutti"
-              @click="applicaMacroATuttiIGiorni"
+              @click="chiediMacroATuttiIGiorni"
             >
               <CopyCheck />
               Applica a tutti i giorni
@@ -1903,7 +1909,7 @@ function stampaPdf() {
                   :maxlength="LIMITI_CAMPI.nomePasto"
                   :readonly="solaLettura"
                   aria-label="Nome del pasto"
-                  class="w-auto max-w-full min-w-0 field-sizing-content border-0 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent p-0 font-heading text-sm! font-semibold text-(--fg) focus-visible:ring-0"
+                  class="w-auto max-w-full min-w-0 field-sizing-content border-0 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent p-0 font-heading text-sm! font-semibold text-(--fg) rounded-sm focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) focus-visible:outline-solid"
                 />
                 <Pencil v-if="!solaLettura" :size="12" class="shrink-0 text-(--fg4)" />
               </div>
@@ -2072,7 +2078,7 @@ function stampaPdf() {
                 @update:model-value="(v) => (pasto.nota = String(v).trim() ? String(v) : null)"
                 rows="1"
                 placeholder="Cottura, preferenze, sostituti…"
-                class="min-h-0 resize-none border-0 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent p-0 text-xs italic text-(--fg2) shadow-none focus-visible:ring-0"
+                class="min-h-0 resize-none border-0 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent p-0 text-xs italic text-(--fg2) shadow-none rounded-sm focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) focus-visible:outline-solid"
               />
             </div>
           </div>
@@ -2206,6 +2212,24 @@ function stampaPdf() {
           <AlertDialogAction data-test="conferma-cambio-modalita" variant="destructive" @click="confermaCambioModalita">
             <Repeat />
             Cambia modalità
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+
+    <AlertDialog v-model:open="confermaMacroAperta">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Applicare a tutti i giorni?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Alcuni giorni hanno già valori o note diversi: verranno sostituiti con quelli di {{ etichettaGiorno.toLowerCase() }}.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel variant="neutral"><X /> Annulla</AlertDialogCancel>
+          <AlertDialogAction data-test="conferma-applica-a-tutti" variant="destructive" @click="applicaMacroATuttiIGiorni">
+            <CopyCheck />
+            Applica e sostituisci
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

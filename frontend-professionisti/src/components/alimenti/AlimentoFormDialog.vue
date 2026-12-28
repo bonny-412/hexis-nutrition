@@ -378,7 +378,7 @@ const titolo = computed(() => (modo.value === 'create' ? 'Nuovo alimento' : nome
             <div class="grid gap-2.5 sm:grid-cols-2">
               <div v-for="campo in CAMPI_NUTRIENTI" :key="campo.chiave" class="flex flex-col gap-1.5">
                 <Label :for="campo.id" class="text-xs text-(--fg2)">{{ campo.etichetta }}{{ campo.obbligatorio ? '*' : '' }}</Label>
-                <div class="flex items-center gap-1.5 rounded-md border border-(--bd2) px-2" :class="{ 'border-(--danger)': errori[campo.chiave] }">
+                <div class="flex h-(--comando) items-center gap-1.5 rounded-lg border px-2 transition-colors has-[input:focus-visible]:ring-3" :class="errori[campo.chiave] ? 'border-(--danger) ring-3 ring-destructive/20' : 'border-(--bd2) has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-ring/50'">
                   <Input
                     :id="campo.id"
                     :model-value="valori[campo.chiave]"
@@ -388,7 +388,7 @@ const titolo = computed(() => (modo.value === 'create' ? 'Nuovo alimento' : nome
                     :disabled="soloLettura"
                     :aria-invalid="!!errori[campo.chiave]"
                     :aria-describedby="errori[campo.chiave] ? `${campo.id}-errore` : undefined"
-                    class="border-0 px-0 shadow-none focus-visible:ring-0"
+                    class="h-full border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 aria-invalid:ring-0 disabled:bg-transparent dark:bg-transparent dark:disabled:bg-transparent"
                   />
                   <span class="text-xs text-(--fg3)">{{ campo.unita }}</span>
                 </div>

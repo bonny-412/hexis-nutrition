@@ -3,7 +3,7 @@ import { computed, useTemplateRef } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import type { PianoAlimentareRigaLista } from '@/api/pianiAlimentari'
 import { MAX_PUNTI_GRAFICO, suAnniDiversi, type Andamento } from '@/utils/andamento'
-import { formattaDataBreve, formattaDataItalianaConMese, isoATimestamp, timestampAIso } from '@/utils/data'
+import { conArticolo, formattaDataBreve, formattaDataItalianaConMese, isoATimestamp, timestampAIso } from '@/utils/data'
 import { formattaNumero } from '@/utils/visita'
 
 // Una misura nel tempo dentro la fascia del paziente: le ultime visite, oggi, la prossima visita e, sotto lo
@@ -110,8 +110,8 @@ const nastri = computed(() =>
     const inizio = Math.max(da, asse.value.da)
     const fine = Math.min(a, asse.value.a)
     if (fine <= inizio) return []
-    const dal = formattaDataItalianaConMese(piano.dataInizio)
-    const periodo = Number.isFinite(a) ? `dal ${dal} al ${formattaDataItalianaConMese(timestampAIso(a))}` : `dal ${dal}`
+    const dal = conArticolo('dal', formattaDataItalianaConMese(piano.dataInizio))
+    const periodo = Number.isFinite(a) ? `${dal} ${conArticolo('al', formattaDataItalianaConMese(timestampAIso(a)))}` : dal
     return [{
       piano,
       attivo: piano.stato === 'ATTIVO',
@@ -137,7 +137,9 @@ const date = computed(() => {
   for (const t of candidate) {
     const x = percento(t)
     if (tenute.some((d) => (Math.abs(d.x - x) * larghezza.value) / 100 < minima)) continue
-    tenute.push({ t, x, testo: formattaDataBreve(t, conAnno) })
+    // Quasi sotto la linea di oggi si leggerebbe come la data di oggi.
+    const accantoAOggi = t === prossima.value?.t && xOggi.value !== null && (Math.abs(xOggi.value - x) * larghezza.value) / 100 < minima / 2
+    tenute.push({ t, x, testo: accantoAOggi ? `visita ${formattaDataBreve(t, conAnno)}` : formattaDataBreve(t, conAnno) })
   }
   return tenute
 })

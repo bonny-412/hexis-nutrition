@@ -33,7 +33,7 @@ const delegatedProps = reactiveOmit(props, 'class', 'toastOptions')
       '--gray12': 'var(--popover-foreground)',
       '--success-bg': 'var(--mint)',
       '--success-border': 'var(--sage)',
-      '--success-text': 'var(--green)',
+      '--success-text': 'var(--green-d)',
       '--error-bg': 'color-mix(in oklab, var(--danger) 12%, var(--surf))',
       '--error-border': 'color-mix(in oklab, var(--danger) 35%, var(--surf))',
       '--error-text': 'var(--danger)',

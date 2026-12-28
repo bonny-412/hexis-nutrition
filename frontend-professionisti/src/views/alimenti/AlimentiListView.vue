@@ -11,7 +11,7 @@ import AlimentoFormDialog from '@/components/alimenti/AlimentoFormDialog.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
-import { Apple, ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, FilterX, Plus, SearchX } from '@lucide/vue'
+import { Apple, ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, FilterX, Plus, SearchX, X } from '@lucide/vue'
 import StatoVuoto from '@/components/StatoVuoto.vue'
 import ErroreLista from '@/components/liste/ErroreLista.vue'
 import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
@@ -130,6 +130,13 @@ function iconaOrdinamento(campo: CampoOrdinamento) {
   return direzione.value === 'asc' ? ArrowUp : ArrowDown
 }
 
+const campoRicerca = ref<InstanceType<typeof Input>>()
+/** Dallo stato vuoto: il pulsante premuto sparisce, quindi il cursore torna nella ricerca. */
+function ripartiDallaRicerca() {
+  pulisciFiltri()
+  campoRicerca.value?.$el?.focus()
+}
+
 function pulisciFiltri() {
   clearTimeout(debounceHandle)
   ricercaInput.value = ''
@@ -199,7 +206,7 @@ const conteggioTesto = computed(() => {
 
     <section class="mb-3.5">
       <div class="flex flex-wrap items-center gap-2.5">
-        <Input v-model="ricercaInput" type="search" autocomplete="off" aria-label="Cerca alimento o categoria" placeholder="Cerca alimento o categoria…" class="min-w-70 flex-1 bg-(--surf) dark:bg-(--surf)" />
+        <Input ref="campoRicerca" v-model="ricercaInput" type="search" autocomplete="off" aria-label="Cerca alimento o categoria" placeholder="Cerca alimento o categoria…" class="min-w-70 flex-1 bg-(--surf) dark:bg-(--surf)" />
         <div class="flex flex-wrap gap-1.5">
           <Button
             v-for="chip in chipFonte"
@@ -318,8 +325,11 @@ const conteggioTesto = computed(() => {
         </div>
       </template>
 
+      <StatoVuoto v-else-if="ricercaEffettiva.trim() && fonte === 'TUTTI'" :icona="SearchX" class="wrap-anywhere" :titolo="`Nessun alimento per «${ricercaEffettiva.trim()}»`" testo="Controlla come è scritto o prova con meno lettere." livello="h2">
+        <Button type="button" variant="neutral" @click="ripartiDallaRicerca"><X /> Cancella ricerca</Button>
+      </StatoVuoto>
       <StatoVuoto v-else-if="filtriAttivi" :icona="SearchX" titolo="Nessun alimento trovato" testo="Prova a modificare la ricerca o i filtri." livello="h2">
-        <Button type="button" variant="neutral" @click="pulisciFiltri"><FilterX /> Pulisci filtri</Button>
+        <Button type="button" variant="neutral" @click="ripartiDallaRicerca"><FilterX /> Pulisci filtri</Button>
       </StatoVuoto>
       <StatoVuoto v-else :icona="Apple" titolo="Nessun alimento trovato" testo="Puoi aggiungere un alimento personalizzato." livello="h2">
         <Button type="button" @click="apriCreazione"><Plus /> Nuovo alimento</Button>

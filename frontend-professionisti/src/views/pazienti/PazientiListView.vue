@@ -1,6 +1,12 @@
+<script lang="ts">
+/** Dove si era nell'elenco quando lo si è lasciato. */
+let posizione: Record<string, unknown> | null = null
+</script>
+
 <script setup lang="ts">
+import { useMediaQuery } from '@vueuse/core'
 import { useErroreConnessione } from '@/composables/useErroreConnessione'
-import { ref, computed, watch, onMounted, onUnmounted, reactive } from 'vue'
+import { ref, computed, watch, onBeforeUnmount, onMounted, onUnmounted, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { AcceptableValue } from 'reka-ui'
 import { toast } from 'vue-sonner'
@@ -28,7 +34,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, FilterX, Se
 import StatoVuoto from '@/components/StatoVuoto.vue'
 import ErroreLista from '@/components/liste/ErroreLista.vue'
 import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
-import { formattaDataItalianaConMese, isoATimestamp } from '@/utils/data'
+import { conArticolo, formattaDataItalianaConMese, isoATimestamp } from '@/utils/data'
 import { ETICHETTE_OBIETTIVO } from '@/utils/visita'
 import { scadenzaVicina } from '@/utils/pianoAlimentare'
 import { classiAvatarPaziente, inizialiPaziente } from '@/utils/paziente'
@@ -107,6 +113,7 @@ function pianoInScadenza(paziente: Paziente): boolean {
   return scadenzaVicina(paziente.pianoStato, paziente.pianoDataFine)
 }
 
+const telefono = useMediaQuery('(max-width: 639.98px)')
 const ricercaInput = ref('')
 const campoRicerca = ref<{ $el: HTMLElement } | null>(null)
 const ricercaEffettiva = ref('')
@@ -132,6 +139,7 @@ let debounceHandle: ReturnType<typeof setTimeout> | undefined
 watch(ricercaInput, (valore) => {
   clearTimeout(debounceHandle)
   debounceHandle = setTimeout(() => {
+    if (valore === ricercaEffettiva.value) return
     ricercaEffettiva.value = valore
     pagina.value = 0
   }, 300)
@@ -199,6 +207,18 @@ watch(() => route.query.statoAccount, (statoQuery) => {
   mostraArchiviati.value = false
   pagina.value = 0
 }, { immediate: true })
+
+// Tornando da una scheda si ritrovano pagina, ricerca e filtri. In memoria e non nell'indirizzo: la ricerca può
+// contenere il nome di un paziente. Arrivando da un'altra pagina l'elenco riparte da capo.
+const DA_RICORDARE = { ricercaInput, ricercaEffettiva, statoAccount, obiettivo, dataUltimaVisitaDa, dataUltimaVisitaA, prossimaVisitaEntro, mostraArchiviati, filtriAvanzatiAperti, ordinaPer, direzione, pagina }
+const daScheda = [window.history.state?.back, window.history.state?.forward].some((p) => typeof p === 'string' && p.startsWith('/pazienti/'))
+if (posizione && daScheda && !route.query.ricerca && !route.query.statoAccount) {
+  for (const [chiave, valore] of Object.entries(posizione)) (DA_RICORDARE as Record<string, { value: unknown }>)[chiave]!.value = valore
+}
+posizione = null
+onBeforeUnmount(() => {
+  posizione = Object.fromEntries(Object.entries(DA_RICORDARE).map(([chiave, r]) => [chiave, r.value]))
+})
 
 watch(
   [ricercaEffettiva, statoAccount, obiettivo, dataUltimaVisitaDa, dataUltimaVisitaA, prossimaVisitaEntro, mostraArchiviati, pagina, ordinaPer, direzione],
@@ -370,7 +390,7 @@ const conteggioTesto = computed(() => {
           v-model="ricercaInput"
           type="search"
           aria-label="Cerca per nome, email o codice fiscale"
-          autocomplete="off" placeholder="Cerca per nome, email o codice fiscale…"
+          autocomplete="off" :placeholder="telefono ? 'Cerca un paziente…' : 'Cerca per nome, email o codice fiscale…'"
           class="min-w-40 flex-1 sm:min-w-70 bg-(--surf) dark:bg-(--surf)"
         />
         <PulsanteFiltri v-model:aperto="filtriAvanzatiAperti" :attivi="filtriAvanzatiAttivi" />
@@ -583,7 +603,7 @@ const conteggioTesto = computed(() => {
                 <TableCell class="max-xl:whitespace-normal">
                   <template v-if="paziente.obiettivoUltimaVisita">
                     <div class="font-semibold text-(--fg)">{{ ETICHETTE_OBIETTIVO[paziente.obiettivoUltimaVisita] }}</div>
-                    <div v-if="paziente.dataInizioObiettivo" class="text-xs text-(--fg3)">dal {{ formattaDataItalianaConMese(paziente.dataInizioObiettivo) }}</div>
+                    <div v-if="paziente.dataInizioObiettivo" class="text-xs text-(--fg3)">{{ conArticolo('dal', formattaDataItalianaConMese(paziente.dataInizioObiettivo)) }}</div>
                   </template>
                   <span v-else class="text-(--fg3)">—</span>
                 </TableCell>
@@ -632,7 +652,7 @@ const conteggioTesto = computed(() => {
         </div>
       </template>
 
-      <StatoVuoto v-else-if="!filtriAttivi" :icona="Users" titolo="Nessun paziente presente" :testo="AREA_PAZIENTE_ATTIVA ? 'Inizia aggiungendo il primo paziente per consultare la sua scheda o invitarlo.' : 'Inizia aggiungendo il primo paziente per consultare la sua scheda.'" livello="h2">
+      <StatoVuoto v-else-if="!filtriAttivi" :icona="Users" titolo="Nessun paziente presente" :testo="AREA_PAZIENTE_ATTIVA ? 'Inizia aggiungendo il primo paziente per consultare la sua scheda o invitarlo.' : 'Inizia aggiungendo il primo paziente per consultare la sua scheda. Quelli archiviati sono nei filtri.'" livello="h2">
         <Button as-child class="active:not-aria-[haspopup]:translate-y-0.5"><router-link to="/pazienti/nuovo"><UserPlus /> Nuovo paziente</router-link></Button>
       </StatoVuoto>
       <StatoVuoto v-else-if="soloRicerca" :icona="SearchX" class="wrap-anywhere" :titolo="`Nessun paziente per «${ricercaEffettiva.trim()}»`" testo="Controlla come è scritto o prova con meno lettere." livello="h2">

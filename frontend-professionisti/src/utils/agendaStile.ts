@@ -2,7 +2,7 @@ import type { Component } from 'vue'
 import { Lock, StickyNote, Video } from '@lucide/vue'
 import type { Appuntamento } from '@/api/agenda'
 import { aggiungiGiorni, minutiDaOra } from '@/utils/agenda'
-import { formattaDataBreve } from '@/utils/data'
+import { conArticolo, formattaDataBreve } from '@/utils/data'
 
 /** Aspetto e testi degli eventi dell'agenda, condivisi tra le viste (Giorno, Settimana, Mese). */
 
@@ -153,7 +153,7 @@ function orarioEtichetta(a: Appuntamento): string | null {
     const fine = a.dataFine ?? a.data
     const piuGiorni = fine !== a.data
     if (a.giornataIntera) {
-      return piuGiorni ? `dal ${formattaDataBreve(a.data)} al ${formattaDataBreve(fine)}` : 'Tutto il giorno'
+      return piuGiorni ? `${conArticolo('dal', formattaDataBreve(a.data))} ${conArticolo('al', formattaDataBreve(fine))}` : 'Tutto il giorno'
     }
     return piuGiorni
       ? `${formattaDataBreve(a.data)} ${a.oraInizio}–${formattaDataBreve(fine)} ${a.oraFine}`

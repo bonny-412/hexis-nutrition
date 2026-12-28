@@ -39,8 +39,8 @@ import {
 } from '@/components/ui/alert-dialog'
 import StatoVuoto from '@/components/StatoVuoto.vue'
 import ErroreLista from '@/components/liste/ErroreLista.vue'
-import { ArrowLeft, History, LogOut, Pencil, SearchX } from '@lucide/vue'
-import { formattaDataItalianaConMese } from '@/utils/data'
+import { Archive, ArrowLeft, History, LogOut, Pencil, SearchX } from '@lucide/vue'
+import { conArticolo, formattaDataItalianaConMese } from '@/utils/data'
 import { oggiIso } from '@/utils/agenda'
 import { formattaNumero } from '@/utils/visita'
 
@@ -185,7 +185,7 @@ const sottotitolo = computed(() => {
   const base = `${paziente.value.nome} ${paziente.value.cognome}`
   // In modifica la visita di riferimento è quella aperta: "ultima visita" la confondeva con il riepilogo della precedente.
   if (modalitaModifica.value) {
-    return visitaEsistente.value ? `${base} · visita del ${formattaDataItalianaConMese(visitaEsistente.value.dataVisita)}` : base
+    return visitaEsistente.value ? `${base} · visita ${conArticolo('del', formattaDataItalianaConMese(visitaEsistente.value.dataVisita))}` : base
   }
   if (!ultimaVisita.value) return base
   return `${base} · ultima visita ${formattaDataItalianaConMese(ultimaVisita.value.dataVisita)} con peso ${formattaNumero(ultimaVisita.value.pesoKg)} kg`
@@ -273,7 +273,9 @@ async function onSubmit() {
     router.push(`/pazienti/${paziente.value.id}`)
   } catch (errore) {
     const collegato = appuntamentoId.value
+    // Un 400 può riguardare anche un valore della visita: l'appuntamento c'entra solo se è il server a nominarlo.
     const nonValido = !!collegato && errore instanceof ApiError && (errore.status === 400 || errore.status === 404)
+      && /appuntamento/i.test(errore.message)
     // Trovato dalla data e nel frattempo annullato o concluso altrove: basta ricontrollare l'agenda e salvare di nuovo.
     if (nonValido && !appuntamento.daAgenda.value) await appuntamento.ricarica()
     if (nonValido && !appuntamento.daAgenda.value && !candidati.value.some((a) => a.id === collegato)) {
@@ -324,6 +326,11 @@ async function onSubmit() {
       <!-- Se non esiste, riprovare non serve: resta il link per tornare indietro. -->
       <StatoVuoto v-if="nonTrovato" :icona="SearchX" :titolo="erroreCaricamento" livello="h2" role="status" />
       <ErroreLista v-else :messaggio="erroreCaricamento" @riprova="caricaConPazienteNoto(pazienteIdRoute!)" />
+    </div>
+
+    <!-- Ci si arriva dalla cronologia o dall'indirizzo: la scheda non ha i pulsanti e il server rifiuterebbe. -->
+    <div v-else-if="paziente?.archiviato" class="rounded-2xl border border-(--bd) bg-(--surf)" data-test="paziente-archiviato">
+      <StatoVuoto :icona="Archive" titolo="Il paziente è archiviato" testo="Ripristinalo dalla sua scheda per registrare o modificare le visite." livello="h2" role="status" />
     </div>
 
     <CaricamentoLista v-else-if="caricamento" schede etichetta="Caricamento dei dati della visita" :righe="2" />

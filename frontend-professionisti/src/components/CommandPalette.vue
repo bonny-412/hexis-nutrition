@@ -221,7 +221,7 @@ function vediTuttiRisultati() {
           </Button>
         </div>
 
-        <div :id="idRisultati" ref="listaRisultati" role="listbox" aria-label="Risultati di ricerca" class="max-h-80 overflow-y-auto p-2" @pointermove="evidenziaConPuntatore">
+        <div :id="idRisultati" ref="listaRisultati" role="listbox" aria-label="Risultati di ricerca" class="max-h-[min(26rem,60dvh)] overflow-y-auto p-2" @pointermove="evidenziaConPuntatore">
           <div v-if="azioniFiltrate.length > 0" role="group" aria-label="Azioni">
             <div aria-hidden="true" class="px-2.5 pb-1 pt-2 text-xs font-medium text-(--fg3)">Azioni</div>
             <button

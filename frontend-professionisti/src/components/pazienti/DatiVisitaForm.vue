@@ -137,13 +137,18 @@ function conFiltro(
   valida?: (valore: string) => string | undefined,
 ) {
   return async (valore: string | number) => {
-    const filtrato = filtro(String(valore))
+    // Un meno incollato resta visibile e blocca: toglierlo cambierebbe il valore di nascosto.
+    const negativo = String(valore).trim().startsWith('-')
+    const filtrato = `${negativo ? '-' : ''}${filtro(String(valore))}`
     if (filtrato === rif.value) {
       rif.value = `${filtrato}${MARCATORE_INVISIBILE}`
       await nextTick()
     }
     rif.value = filtrato
-    if (chiave && valida) pulisciErroreSeCorretto(chiave, valida, filtrato)
+    if (chiave && valida) {
+      if (negativo) errori.value = { ...errori.value, [chiave]: valida(filtrato) ?? 'Inserisci un numero positivo.' }
+      else pulisciErroreSeCorretto(chiave, valida, filtrato)
+    }
   }
 }
 

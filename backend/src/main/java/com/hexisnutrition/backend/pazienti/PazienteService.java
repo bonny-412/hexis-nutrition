@@ -382,7 +382,7 @@ public class PazienteService {
         if (appuntamentoId != null) {
             bloccaAgenda(professionistaId);
         }
-        Paziente paziente = dettaglio(professionistaId, pazienteId);
+        Paziente paziente = nonArchiviato(professionistaId, pazienteId);
 
         Appuntamento appuntamento = null;
         if (appuntamentoId != null) {
@@ -421,7 +421,7 @@ public class PazienteService {
 
     @Transactional
     public VisitaResponse aggiornaVisita(UUID professionistaId, UUID pazienteId, UUID visitaId, VisitaRequest request) {
-        Paziente paziente = dettaglio(professionistaId, pazienteId);
+        Paziente paziente = nonArchiviato(professionistaId, pazienteId);
         Visita visita = visitaDelPaziente(pazienteId, visitaId);
 
         visita.setDataVisita(request.dataVisita());
@@ -453,9 +453,18 @@ public class PazienteService {
         return VisitaResponse.da(visita, plicometriaRepository.findByVisitaId(visita.getId()).orElse(null));
     }
 
+    /** Come piani, inviti e appuntamenti: le visite di un paziente archiviato si leggono soltanto. */
+    private Paziente nonArchiviato(UUID professionistaId, UUID pazienteId) {
+        Paziente paziente = dettaglio(professionistaId, pazienteId);
+        if (paziente.isArchiviato()) {
+            throw new PazienteArchiviatoException();
+        }
+        return paziente;
+    }
+
     @Transactional
     public void eliminaVisita(UUID professionistaId, UUID pazienteId, UUID visitaId) {
-        dettaglio(professionistaId, pazienteId);
+        nonArchiviato(professionistaId, pazienteId);
         Visita visita = visitaDelPaziente(pazienteId, visitaId);
         plicometriaRepository.deleteByVisitaId(visita.getId());
         visitaRepository.delete(visita);

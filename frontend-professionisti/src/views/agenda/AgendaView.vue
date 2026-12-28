@@ -51,6 +51,7 @@ const route = useRoute()
 const vista = ref<VistaAgenda>(
   typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches ? 'GIORNO' : 'SETTIMANA',
 )
+const vistaIniziale = vista.value
 const riferimento = ref(oggiIso())
 const visibili = ref<ReadonlySet<TipoVisibile>>(new Set(TIPI_VISIBILI))
 const appuntamenti = ref<Appuntamento[]>([])
@@ -192,6 +193,20 @@ const TIPI_DA_QUERY: Record<string, TipoAppuntamento> = {
   blocco: 'BLOCCO',
 }
 
+/**
+ * Giorno e vista stanno nell'indirizzo, così ricaricando o tornando indietro si ritrovano. Oggi e la vista iniziale
+ * non si scrivono: riaprendo domani si riparte da domani. Le richieste già eseguite (`nuovo`, `evento`) si tolgono.
+ */
+function aggiornaIndirizzo() {
+  if (route.path !== '/agenda') return
+  const { nuovo, pazienteId, ritorno, evento, data, vista: vistaScritta, ...resto } = route.query
+  const nuovaData = riferimento.value === oggiIso() ? undefined : riferimento.value
+  const nuovaVista = vista.value === vistaIniziale ? undefined : vista.value.toLowerCase()
+  if (data === nuovaData && vistaScritta === nuovaVista && !nuovo && !pazienteId && !ritorno && !evento) return
+  void router.replace({ query: { ...resto, data: nuovaData, vista: nuovaVista } })
+}
+watch([vista, riferimento], aggiornaIndirizzo)
+
 // `?nuovo=visita|promemoria|blocco[&pazienteId=<uuid>[&ritorno=scheda]]`: apre il dialog e poi rimuove la query.
 watch(
   () => route.query.nuovo,
@@ -201,7 +216,7 @@ watch(
     const id = typeof route.query.pazienteId === 'string' && REGEX_UUID.test(route.query.pazienteId) ? route.query.pazienteId : null
     apriCreazione(tipo, id)
     if (route.query.ritorno === 'scheda') schedaDiRitorno.value = id
-    router.replace({ query: { ...route.query, nuovo: undefined, pazienteId: undefined, ritorno: undefined } })
+    aggiornaIndirizzo()
   },
   { immediate: true },
 )
@@ -215,16 +230,22 @@ watch(
 )
 
 // `?evento=<id>&data=YYYY-MM-DD` (dal clic su una notifica): mostra quel giorno e apre il dettaglio dell'evento.
-const REGEX_DATA = /^\d{4}-\d{2}-\d{2}$/
+const VISTE: Record<string, VistaAgenda> = { giorno: 'GIORNO', settimana: 'SETTIMANA', mese: 'MESE' }
+/** Una data scritta male o che non esiste (2027-13-45) si ignora. */
+function dataDaQuery(valore: unknown): string | null {
+  if (typeof valore !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valore)) return null
+  const giorno = new Date(`${valore}T00:00:00Z`)
+  return !Number.isNaN(giorno.getTime()) && giorno.toISOString().slice(0, 10) === valore ? valore : null
+}
 const eventoDaAprire = ref<string | null>(null)
 watch(
   () => route.query.evento,
   (evento) => {
     if (typeof evento !== 'string' || !REGEX_UUID.test(evento)) return
-    const dataEvento = typeof route.query.data === 'string' && REGEX_DATA.test(route.query.data) ? route.query.data : null
+    const dataEvento = dataDaQuery(route.query.data)
     eventoDaAprire.value = evento
     if (dataEvento) riferimento.value = dataEvento
-    router.replace({ query: { ...route.query, evento: undefined, data: undefined } })
+    aggiornaIndirizzo()
     // Se era già in elenco (stesso intervallo) il watch su `appuntamenti` non scatta: controllo subito.
     apriEventoInAttesa()
   },
@@ -232,14 +253,14 @@ watch(
 )
 
 // `?data=YYYY-MM-DD` da solo (es. dalla pillola "Prossima visita" della scheda paziente): mostra quel giorno.
-// Con `&vista=giorno` (dalla striscia della Dashboard) apre anche la vista Giorno su quella data.
+// Con `&vista=giorno|settimana|mese` (dalla striscia della Dashboard, o tornando indietro) apre anche quella vista.
 watch(
-  () => route.query.data,
-  (data) => {
-    if (route.query.evento || typeof data !== 'string' || !REGEX_DATA.test(data)) return
-    riferimento.value = data
-    if (route.query.vista === 'giorno') vista.value = 'GIORNO'
-    router.replace({ query: { ...route.query, data: undefined, vista: undefined } })
+  () => [route.query.data, route.query.vista],
+  ([data, vistaScritta]) => {
+    if (route.path !== '/agenda' || route.query.evento || route.query.nuovo) return
+    riferimento.value = dataDaQuery(data) ?? riferimento.value
+    vista.value = (typeof vistaScritta === 'string' && VISTE[vistaScritta]) || vista.value
+    aggiornaIndirizzo()
   },
   { immediate: true },
 )
