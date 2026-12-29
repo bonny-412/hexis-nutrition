@@ -3,7 +3,8 @@ import { ApiError, apiRequest } from './client'
 export type ModalitaPiano = 'PASTI' | 'MACRO' | 'ESEMPI'
 /** CONCLUSO = piano terminato a mano o con data di fine passata: per il professionista sono la stessa cosa. */
 export type StatoPiano = 'BOZZA' | 'ATTIVO' | 'CONCLUSO'
-export type FormulaBmr = 'KATCH_MCARDLE' | 'MIFFLIN_ST_JEOR'
+/** BODYGRAM: metabolismo basale letto dalla BIA, non calcolato da noi. */
+export type FormulaBmr = 'BODYGRAM' | 'KATCH_MCARDLE' | 'MIFFLIN_ST_JEOR'
 export type GiornoSettimana = 'LUNEDI' | 'MARTEDI' | 'MERCOLEDI' | 'GIOVEDI' | 'VENERDI' | 'SABATO' | 'DOMENICA'
 export type TipoPasto = 'COLAZIONE' | 'SPUNTINO_MATTINA' | 'PRANZO' | 'SPUNTINO_POMERIGGIO' | 'CENA' | 'ALTRO'
 

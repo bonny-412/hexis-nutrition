@@ -31,6 +31,7 @@ public record VisitaRequest(
         @Positive @Digits(integer = 4, fraction = 2) BigDecimal circonferenzaPolpaccioDominanteCm,
         @Size(max = 5000) String note,
         ObiettivoVisita obiettivo,
-        @Valid PlicometriaRequest plicometria
+        @Valid PlicometriaRequest plicometria,
+        @Valid BiaRequest bia
 ) {
 }

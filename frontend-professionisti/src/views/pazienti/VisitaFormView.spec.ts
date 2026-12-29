@@ -26,6 +26,7 @@ function creaRouter() {
       { path: '/pazienti/visite/nuova', name: 'visita-nuova-senza-paziente', component: VisitaFormView },
       { path: '/pazienti/:id', name: 'paziente-dettaglio', component: { template: '<div/>' } },
       { path: '/pazienti/:id/visite/nuova', name: 'visita-nuova', component: VisitaFormView },
+      { path: '/pazienti/:id/visite/:visitaId', name: 'visita-dettaglio', component: { template: '<div/>' } },
       { path: '/pazienti/:id/visite/:visitaId/modifica', name: 'visita-modifica', component: VisitaFormView },
       { path: '/alimenti', name: 'alimenti', component: { template: '<div/>' } },
       { path: '/piani-alimentari', name: 'piani-alimentari', component: { template: '<div/>' } },
@@ -58,6 +59,7 @@ function visitaEsempio(overrides: Partial<Visita> = {}): Visita {
     note: null,
     obiettivo: 'MANTENIMENTO',
     plicometria: null,
+    bia: null, tdee: null,
     ...overrides,
   }
 }
@@ -265,5 +267,73 @@ describe('VisitaFormView', () => {
     const { wrapper } = await monta('/pazienti/1/visite/nuova')
 
     expect(wrapper.text()).toContain('Paziente non trovato.')
+  })
+
+  it('con la BIA di un’altra persona non salva finché non si conferma', async () => {
+    vi.mocked(pazientiApi.dettaglio).mockResolvedValue(pazienteEsempio())
+    vi.mocked(pazientiApi.visite).mockResolvedValue([])
+    vi.mocked(pazientiApi.creaVisita).mockReset().mockResolvedValue(visitaEsempio())
+    const router = creaRouter()
+    router.push('/pazienti/1/visite/nuova')
+    await router.isReady()
+    const wrapper = mount(VisitaFormView, { global: { plugins: [router, createTestingPinia()] }, attachTo: document.body })
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text().includes('Bioimpedenziometria'))!.trigger('click')
+    const input = wrapper.find('input[type="file"]')
+    const testo = 'Name;Surname;ExamDate;Weight;Height;Rz;Xc;BirthDate\nAnna;Neri;01/03/26;80;180;500;60;1985-05-05'
+    Object.defineProperty(input.element, 'files', { value: [new File([testo], 'esame.csv')], configurable: true })
+    await input.trigger('change')
+    await vi.waitFor(() => expect(wrapper.find('[data-test="bia-compilata"]').exists()).toBe(true))
+
+    const premi = async (etichetta: string) => {
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+      ;[...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === etichetta)!.click()
+      await flushPromises()
+    }
+    await premi('Controlla')
+    expect(pazientiApi.creaVisita).not.toHaveBeenCalled()
+
+    await premi('Salva comunque')
+    const corpo = vi.mocked(pazientiApi.creaVisita).mock.calls[0][1]
+    expect(corpo.bia).toMatchObject({ origine: 'CSV', rzOhm: 500, xcOhm: 60 })
+    expect(JSON.stringify(corpo)).not.toMatch(/Anna|Neri|1985/)
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['?da=visita', '/pazienti/1/visite/v1', 'Torna alla visita'],
+    ['', '/pazienti/1', 'Torna al paziente'],
+  ])('dopo la modifica aperta con «%s» torna a %s', async (query, destinazione, etichetta) => {
+    vi.mocked(pazientiApi.dettaglio).mockResolvedValue(pazienteEsempio())
+    vi.mocked(pazientiApi.visite).mockResolvedValue([visitaEsempio()])
+    vi.mocked(pazientiApi.dettaglioVisita).mockResolvedValue(visitaEsempio())
+    vi.mocked(pazientiApi.aggiornaVisita).mockResolvedValue(visitaEsempio())
+    const salvata = await monta(`/pazienti/1/visite/v1/modifica${query}`)
+    await salvata.wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(salvata.router.currentRoute.value.fullPath).toBe(destinazione)
+
+    const annullata = await monta(`/pazienti/1/visite/v1/modifica${query}`)
+    const link = annullata.wrapper.get('[data-test="link-indietro"]')
+    expect(link.text()).toBe(etichetta)
+    await link.trigger('click')
+    await flushPromises()
+    expect(annullata.router.currentRoute.value.fullPath).toBe(destinazione)
+  })
+
+  it('il riepilogo della visita precedente riporta i valori principali della BIA', async () => {
+    const bia = {
+      origine: 'CSV', dataEsame: null, pesoEsameKg: 80, altezzaEsameCm: 178, rzOhm: 452, xcOhm: 55, angoloFase: 6.9, massaGrassaKg: 16, massaMagraKg: null,
+      massaMuscoloScheletricaKg: null, acquaTotaleL: null, acquaExtracellulareL: null, metabolismoBasaleKcal: 1740,
+      tessutoMagroBracciaKg: null, tessutoMagroGambeKg: null, idratazionePerc: null, indiceNutrizionale: null,
+    } as const
+    vi.mocked(pazientiApi.dettaglio).mockResolvedValue(pazienteEsempio())
+    vi.mocked(pazientiApi.visite).mockResolvedValue([visitaEsempio({ bia })])
+    const { wrapper } = await monta('/pazienti/1/visite/nuova')
+    await wrapper.get('[data-test="apri-riepilogo"]').trigger('click')
+    const blocco = wrapper.findAll('[data-test="blocco-visita"]').find((b) => b.text().startsWith('BIA'))!
+    expect(blocco.text()).toMatch(/16,0 kg\s*20,0% del peso/)
+    expect(blocco.findAll('dt').map((d) => d.text())).toEqual(['Massa grassa', 'Angolo di fase'])
   })
 })

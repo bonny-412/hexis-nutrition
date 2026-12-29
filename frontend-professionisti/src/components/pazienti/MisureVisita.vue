@@ -14,7 +14,7 @@ import {
 
 // Le misure di una visita dello Storico: colonne separate da linee, senza riquadri dentro il riquadro
 // della visita (proposta P4, approvata il 26/12/2026). Le colonne senza dati non si mostrano.
-const props = defineProps<{ visita: Visita }>()
+const props = defineProps<{ visita: Visita; /** Nella pagina della visita quello che manca non si elenca. */ senzaMancanze?: boolean }>()
 
 interface Colonna {
   titolo: string
@@ -61,7 +61,7 @@ const colonne = computed<Colonna[]>(() => {
 const mancanze = computed(() => [
   props.visita.plicometria ? null : 'Nessuna plicometria registrata.',
   conCirconferenze.value ? null : 'Nessuna circonferenza registrata.',
-  'BIA non disponibile.',
+  props.visita.bia ? null : 'Nessuna BIA registrata.',
 ].filter(Boolean).join(' '))
 
 const CLASSE_COLONNA =
@@ -111,6 +111,6 @@ const CLASSE_COLONNA =
     </div>
 
     <p v-if="conCirconferenze && testoNonRilevate(visita)" class="mb-1 text-xs text-(--fg3)">{{ testoNonRilevate(visita) }}</p>
-    <p class="text-xs text-(--fg3)">{{ mancanze }}</p>
+    <p v-if="mancanze && !senzaMancanze" class="text-xs text-(--fg3)">{{ mancanze }}</p>
   </div>
 </template>

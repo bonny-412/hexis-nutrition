@@ -33,6 +33,7 @@ function visita(overrides: Partial<Visita> = {}): Visita {
     note: null,
     obiettivo: 'MANTENIMENTO',
     plicometria: null,
+    bia: null, tdee: null,
     ...overrides,
   }
 }
@@ -44,6 +45,12 @@ const PLICOMETRIA: NonNullable<Visita['plicometria']> = {
   percentualeGrassoCorporeo: 18.2, massaGrassaKg: 14.1, massaMagraKg: 63.4, fmi: 4.4, ffmi: 20.1,
 }
 const CIRCONFERENZE: Visita['circonferenze'] = { ...visita().circonferenze, vitaCm: 84 }
+
+const BIA: NonNullable<Visita['bia']> = {
+  origine: 'CSV', dataEsame: '2026-06-01', pesoEsameKg: 80, altezzaEsameCm: 178, rzOhm: 452, xcOhm: 55, angoloFase: 6.9, massaGrassaKg: 16, massaMagraKg: 64,
+  massaMuscoloScheletricaKg: null, acquaTotaleL: 47.7, acquaExtracellulareL: 18.7, metabolismoBasaleKcal: 1740,
+  tessutoMagroBracciaKg: null, tessutoMagroGambeKg: null, idratazionePerc: null, indiceNutrizionale: null,
+}
 
 function monta(
   visite: Visita[],
@@ -120,9 +127,24 @@ describe('PazienteTabPanoramica', () => {
     expect(conNota.text()).toContain('Lieve intolleranza al lattosio.')
   })
 
-  it('senza misure mancanti la BIA resta una riga a sé, non una card', () => {
+  it('senza BIA non ne parla', () => {
     const wrapper = monta([visita({ plicometria: PLICOMETRIA, circonferenze: CIRCONFERENZE })])
-    expect(wrapper.text()).toContain('la bioimpedenziometria non è ancora supportata')
+    expect(wrapper.text()).not.toMatch(/BIA|bioimpedenziometria/i)
+  })
+
+  it('mostra il grafico con tutti gli esami e i valori dell\'ultimo, anche se l\'ultima visita non ha la BIA', () => {
+    const wrapper = monta([
+      visita({ id: 'a', dataVisita: '2026-05-01', bia: { ...BIA, massaGrassaKg: 18 } }),
+      visita({ id: 'b', dataVisita: '2026-06-01', bia: BIA }),
+      visita({ id: 'c', dataVisita: '2026-07-01' }),
+    ])
+    const card = wrapper.get('[data-test="visita-bia"]')
+    expect(card.text()).toContain('Ultimo esame, visita del 1 giugno 2026')
+    expect(card.text()).toContain('16,0 kg')
+    expect(card.text()).not.toContain('18,0 kg')
+    expect(card.findAll('[data-test="bia-punto"]')).toHaveLength(2)
+    expect(card.findComponent(RouterLinkStub).props('to')).toBe('/pazienti/1/visite/b')
+    expect(wrapper.get('[data-test="misure-mancanti"]').text()).not.toMatch(/BIA/)
   })
 
   it('mostra i dati reali di plicometria dell\'ultima visita quando presenti', () => {
@@ -167,8 +189,7 @@ describe('PazienteTabPanoramica', () => {
       expect(wrapper.findAll('[data-test="misure-mancanti"]')).toHaveLength(1)
       expect(riquadro(wrapper).text()).toContain('Nella visita del 01 giu 2026 mancano plicometria e circonferenze.')
       expect(riquadro(wrapper).text()).toContain('I grafici dell\'andamento compaiono dalla seconda visita.')
-      expect(riquadro(wrapper).text()).toContain('la bioimpedenziometria non è ancora supportata')
-      expect(wrapper.text().match(/bioimpedenziometria/g)).toHaveLength(1)
+      expect(wrapper.text()).not.toMatch(/BIA|bioimpedenziometria/i)
       expect(riquadro(wrapper).findComponent(RouterLinkStub).props('to')).toBe('/pazienti/1/visite/v9/modifica')
       expect(wrapper.find('[data-test="andamento-una-visita"]').exists()).toBe(false)
       expect(wrapper.find('[data-test="card-plicometria"]').exists()).toBe(false)

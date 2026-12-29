@@ -1,5 +1,7 @@
 package com.hexisnutrition.backend.pazienti;
 
+import com.hexisnutrition.backend.pianialimentari.FormulaBmr;
+import com.hexisnutrition.backend.pianialimentari.SuggerimentoTdee;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -92,6 +94,16 @@ public class Visita {
 
     @Column(name = "mamc_cm")
     private BigDecimal mamcCm;
+
+    @Column(name = "bmr_kcal")
+    private BigDecimal bmrKcal;
+
+    @Column(name = "tdee_kcal")
+    private BigDecimal tdeeKcal;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "formula_bmr")
+    private FormulaBmr formulaBmr;
 
     @Column(name = "creato_il", nullable = false)
     private Instant creatoIl = Instant.now();
@@ -309,6 +321,25 @@ public class Visita {
 
     public void setWhtr(BigDecimal whtr) {
         this.whtr = whtr;
+    }
+
+    public BigDecimal getBmrKcal() {
+        return bmrKcal;
+    }
+
+    public BigDecimal getTdeeKcal() {
+        return tdeeKcal;
+    }
+
+    public FormulaBmr getFormulaBmr() {
+        return formulaBmr;
+    }
+
+    /** I tre valori vanno sempre insieme; {@code null} li toglie. */
+    public void setTdee(SuggerimentoTdee tdee) {
+        this.bmrKcal = tdee != null ? tdee.bmr() : null;
+        this.tdeeKcal = tdee != null ? tdee.tdee() : null;
+        this.formulaBmr = tdee != null ? tdee.formulaUsata() : null;
     }
 
     public BigDecimal getMamcCm() {

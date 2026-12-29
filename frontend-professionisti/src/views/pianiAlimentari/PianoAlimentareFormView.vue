@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ORIGINE_TDEE } from '@/utils/pianoAlimentare'
 import { LIMITI_CAMPI } from '@/config/limitiCampi'
 import ContatoreCaratteri from '@/components/form/ContatoreCaratteri.vue'
 import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
@@ -33,7 +34,7 @@ import { dettaglio as dettaglioPaziente, visite, type Paziente, type Visita } fr
 import { ETICHETTE_OBIETTIVO } from '@/utils/visita'
 import {
   crea, dettaglio, aggiorna, attiva as attivaApi, ConflittoPianoError, elimina as eliminaApi, cerca as cercaPiani, noteDelPiano,
-  type PianoAlimentare, type NotaPiano, type StatoPiano, type ModalitaPiano, type GiornoSettimana, type TipoPasto,
+  type FormulaBmr, type PianoAlimentare, type NotaPiano, type StatoPiano, type ModalitaPiano, type GiornoSettimana, type TipoPasto,
 } from '@/api/pianiAlimentari'
 import { ApiError, ErroreRete } from '@/api/client'
 import ErroreLista from '@/components/liste/ErroreLista.vue'
@@ -73,11 +74,11 @@ const ETICHETTA_MODALITA: Record<ModalitaPiano, string> = {
   ESEMPI: 'Esempi intercambiabili',
 }
 
-// Stima locale delle calorie giornaliere suggerite, prima ancora che il piano esista sul
-// server: stessa formula di CalcolatoreTdee.java (Katch-McArdle se si conosce la massa magra
+// Calorie giornaliere suggerite prima ancora che il piano esista sul server: il TDEE salvato con
+// l'ultima visita, come fa il backend. Le visite più vecchie non ce l'hanno: per quelle, stessa
+// formula di CalcolatoreTdee.java (Katch-McArdle se si conosce la massa magra
 // dell'ultima visita, altrimenti Mifflin-St Jeor su peso/altezza/età). Una volta salvato il
 // piano, il valore mostrato è invece quello calcolato dal backend (fonte di verità).
-type FormulaBmr = 'KATCH_MCARDLE' | 'MIFFLIN_ST_JEOR'
 const OBIETTIVI_ESCLUSI_SUGGERIMENTO: Visita['obiettivo'][] = ['PATOLOGIA_CLINICA', 'GRAVIDANZA_ALLATTAMENTO']
 const FATTORI_ATTIVITA: Record<NonNullable<Paziente['stileDiVita']>, number> = {
   SEDENTARIO: 1.2, POCO_ATTIVO: 1.375, ATTIVO: 1.55, MOLTO_ATTIVO: 1.725, ESTREMAMENTE_ATTIVO: 1.9,
@@ -97,6 +98,11 @@ function calcolaEtaAnni(dataNascita: string, dataVisita: string): number {
 
 function calcolaSuggerimentoTdee(paziente: Paziente, visita: Visita): { kcal: number; formula: FormulaBmr; sottoSoglia: boolean } | null {
   if (!paziente.dataNascita || OBIETTIVI_ESCLUSI_SUGGERIMENTO.includes(visita.obiettivo)) return null
+  const sogliaMinima = paziente.sesso === 'F' ? 1200 : 1500
+  if (visita.tdee) {
+    const kcal = Math.round(visita.tdee.tdeeKcal)
+    return { kcal, formula: visita.tdee.formula, sottoSoglia: kcal < sogliaMinima }
+  }
 
   let bmr: number
   let formula: FormulaBmr
@@ -111,7 +117,6 @@ function calcolaSuggerimentoTdee(paziente: Paziente, visita: Visita): { kcal: nu
   }
   const fattoreAttivita = paziente.stileDiVita ? FATTORI_ATTIVITA[paziente.stileDiVita] : FATTORE_ATTIVITA_DEFAULT
   const kcal = Math.round(bmr * fattoreAttivita)
-  const sogliaMinima = paziente.sesso === 'F' ? 1200 : 1500
   return { kcal, formula, sottoSoglia: kcal < sogliaMinima }
 }
 
@@ -386,19 +391,18 @@ const suggerimentoObiettivo = computed(() => {
   return calcolaSuggerimentoTdee(pazienteSelezionato.value, ultimaVisitaSelezionato.value)
 })
 
-const titleObiettivoKcal = computed(() => {
-  if (suggerimentoObiettivo.value) {
-    const nomeFormula = suggerimentoObiettivo.value.formula === 'KATCH_MCARDLE' ? 'Katch-McArdle' : 'Mifflin-St Jeor'
-    let testo = `Suggerimento calcolato con la formula ${nomeFormula}.`
-    if (suggerimentoObiettivo.value.sottoSoglia) {
-      testo += ' Il valore suggerito è sotto la soglia minima indicativa: valutare con attenzione.'
-    }
-    return testo
+/** Da dove vengono le kcal proposte, scritto sotto il campo; il numero solo se nel campo ce n'è un altro. */
+const notaObiettivoKcal = computed(() => {
+  const suggerimento = suggerimentoObiettivo.value
+  if (suggerimento) {
+    const kcal = String(Math.round(suggerimento.kcal))
+    const origine = ORIGINE_TDEE[suggerimento.formula]
+    const testo = obiettivoKcalInput.value === kcal ? `Calcolate ${origine}.` : `Suggerite ${kcal}, ${origine}.`
+    return suggerimento.sottoSoglia ? `${testo} È sotto la soglia minima indicativa.` : testo
   }
-  if (!piano.value && !ultimaVisitaSelezionato.value) {
-    return 'Il paziente non ha ancora una visita registrata: imposta il valore a mano.'
-  }
-  return "Nessun suggerimento automatico disponibile per l'obiettivo di questa visita: imposta il valore a mano."
+  if (!piano.value && !pazienteSelezionato.value) return ''
+  if (!piano.value && !ultimaVisitaSelezionato.value) return 'Nessuna visita registrata: scrivile a mano.'
+  return 'Nessun suggerimento per questo obiettivo: scrivile a mano.'
 })
 
 interface RigaLocale {
@@ -1608,14 +1612,7 @@ function stampaPdf() {
             </template>
             <template v-else>
             <div class="flex min-w-0 flex-col gap-1 @min-[36rem]:flex-row @min-[36rem]:flex-wrap @min-[36rem]:items-center @min-[36rem]:gap-x-2 @min-[36rem]:[&>p]:w-0 @min-[36rem]:[&>p]:min-w-full">
-              <span class="flex items-center gap-1.5 text-xs font-medium">
-                <label for="obiettivo-kcal">Kcal al giorno*</label>
-                <span
-                  data-test="obiettivo-kcal-info"
-                  :title="titleObiettivoKcal"
-                  class="flex size-4 cursor-help items-center justify-center rounded-full bg-(--surf) text-[11px] font-bold text-(--green-d)"
-                >i</span>
-              </span>
+              <label for="obiettivo-kcal" class="text-xs font-medium">Kcal al giorno*</label>
               <span class="flex items-center gap-2">
                 <Input
                   id="obiettivo-kcal"
@@ -1623,12 +1620,13 @@ function stampaPdf() {
                   type="text" inputmode="numeric" class="w-20 border-(--sage) bg-(--surf) text-base font-semibold text-(--fg)"
                   :model-value="obiettivoKcalInput"
                   :placeholder="suggerimentoObiettivo ? String(Math.round(suggerimentoObiettivo.kcal)) : undefined"
-                  :aria-invalid="!!errori.obiettivoKcal" :aria-describedby="errori.obiettivoKcal ? 'piano-errore-obiettivoKcal' : undefined"
+                  :aria-invalid="!!errori.obiettivoKcal" :aria-describedby="errori.obiettivoKcal ? 'piano-errore-obiettivoKcal' : 'piano-nota-obiettivoKcal'"
                   @keydown="bloccaTastoNonIntero"
                   @update:model-value="onObiettivoKcalInput"
                 />
               </span>
               <p id="piano-errore-obiettivoKcal" v-if="errori.obiettivoKcal" data-errore class="text-xs font-medium text-(--danger)">{{ errori.obiettivoKcal }}</p>
+              <p v-else-if="notaObiettivoKcal" id="piano-nota-obiettivoKcal" data-test="obiettivo-kcal-info" class="text-xs text-(--fg2)">{{ notaObiettivoKcal }}</p>
             </div>
 
             <div class="flex min-w-0 flex-col gap-1 @min-[36rem]:flex-row @min-[36rem]:flex-wrap @min-[36rem]:items-center @min-[36rem]:gap-x-2 @min-[36rem]:[&>p]:w-0 @min-[36rem]:[&>p]:min-w-full" :class="!piano && 'col-span-2'">

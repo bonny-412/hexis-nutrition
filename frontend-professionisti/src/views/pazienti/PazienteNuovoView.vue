@@ -214,6 +214,7 @@ async function onSubmit() {
     scorriAlPrimoErrore()
     return
   }
+  if (!(await datiVisitaForm.value!.confermaPersona())) return
 
   inCorso.value = true
   try {
@@ -381,7 +382,7 @@ async function onSubmit() {
       </div>
 
       <div class="rounded-2xl border border-(--bd) bg-(--surf) p-5">
-        <DatiVisitaForm ref="datiVisitaForm" :sesso="sesso" />
+        <DatiVisitaForm ref="datiVisitaForm" :sesso="sesso" :paziente="{ nome, cognome, dataNascita }" />
       </div>
 
       <BarraAzioniForm

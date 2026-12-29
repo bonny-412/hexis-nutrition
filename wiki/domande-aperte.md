@@ -3,7 +3,7 @@ title: Domande aperte
 tags: [domande-aperte]
 stato: stabile
 creato: 2026-08-08
-aggiornato: 2026-12-28
+aggiornato: 2026-12-29
 fonti: [sorgenti/2026-12-28-messa-online-per-edoardo.md, sorgenti/2026-11-27-collaudo-bug.md, docs/superpowers/specs/2026-11-27-blocco-su-piu-giorni-design.md, sorgenti/2026-11-27-webapp-mac-e-privacy.md, sorgenti/2026-11-27-da-fare-dominio-docker-admin.md, sorgenti/2026-11-27-da-fare-gdpr-log-email.md, sorgenti/2026-11-26-richieste-di-edoardo.md, sorgenti/2026-11-26-accordo-con-edoardo.md, sorgenti/2026-08-08-scope-e-stack-iniziali.md, sorgenti/2026-08-08-brainstorming-fondamenta-e-scope-funzionale.md, sorgenti/2026-08-09-migrazione-a-repo-unico.md, log.md#2026-08-31-handoff--bug-fix-controlli-pazientenuovoview--ux-maiuscola-errori-live, log.md#2026-09-01-handoff--pagina-nuovo-paziente-eta-componente-visita-e-data-nascita-obbligatoria]
 ---
 
@@ -25,8 +25,9 @@ fonti: [sorgenti/2026-12-28-messa-online-per-edoardo.md, sorgenti/2026-11-27-col
 - **Verifiche legali prima della vendita** (2026-11-17): (1) la licenza della banca dati BDA-IEO consente l'uso in un prodotto commerciale? (2) i calcoli clinici (plicometria, indici) fanno rientrare Hexis nel regolamento europeo sui dispositivi medici (MDR)? (3) adempimenti GDPR per dati sanitari e ruoli di titolare e responsabile del trattamento. Nessuna è stata verificata. *Aggiornato 2026-12-28*: Edoardo userà Hexis per lavoro con pazienti veri prima della vendita, quindi (1) e (2) vanno verificate prima della messa online: potrebbero valere anche senza vendere.
 - **Accordo con Edoardo** (2026-11-17, aggiornato il 2026-11-27): concordati **30 €/h** e **100 h** per la prima parte, e il primo rilascio solo per l'area del professionista. Ancora da chiarire: cosa copre "la prima parte" (il fatto finora o tutto fino alla messa online); se il lavoro successivo si paga sempre a 30 €/h; quota o partecipazione alle vendite; proprietà del codice; manutenzione e assistenza; tempi di pagamento; uscita di uno dei due. Vedi [stato](stato.md), sessioni del 17 e del 27 novembre 2026.
 - **Messa online dell'area professionista** (2026-11-27): ora è il prossimo traguardo. Il 28 dicembre 2026 Andrea ha precisato lo scopo: l'app va online perché Edoardo ci lavori, senza venderla per ora. Provider, dominio, GDPR e collaudo sono le domande sul deploy già elencate sopra, diventate prioritarie.
-- **Comportamenti notati nel giro di design** (2026-12-22): il Confronto visite parte dalla prima visita, meglio dalle ultime due? «Cerca ovunque» trova solo pazienti e azioni: rinominarlo o estenderlo? La BIA accetta un file che poi non viene salvato: togliere il riquadro finché non è pronta?
-- **La BIA nello Storico visite** (2026-12-26, sollevata da Andrea): con più misure e la BIA la visita aperta non sarà troppo piena? Una quinta colonna non ci sta. Proposta: una fascia sotto le altre con i pochi valori principali, il resto da aprire; sul telefono gruppi chiusi. Da decidere quando si saprà quali dati fornisce.
+- **Comportamenti notati nel giro di design** (2026-12-22): il Confronto visite parte dalla prima visita, meglio dalle ultime due? «Cerca ovunque» trova solo pazienti e azioni: rinominarlo o estenderlo? La BIA accetta un file che poi non viene salvato: togliere il riquadro finché non è pronta? *Aggiornato 2026-12-29*: risolti il Confronto (parte dalle ultime due visite) e la BIA (il file si legge e si salva).
+- **La BIA nello Storico visite**: risolta il 2026-12-29. Quattro valori in una fascia in fondo alla visita aperta, il resto nella [pagina della visita](../docs/superpowers/specs/2026-12-28-bia-e-pagina-visita-design.md).
+- **BIA, da chiedere a Edoardo** (2026-12-29): (1) un esame ha risultati diversi tra il PDF del Mac e il CSV (massa grassa 18,1 % e 15,0 %): usa due configurazioni di BodyGram? (2) va bene che il TDEE parta dal metabolismo basale di BodyGram? Può scostarsi di oltre 1000 kcal dalla formula di prima. (3) gli serve confrontare tre o più visite insieme, o stampare il confronto per il paziente?
 
 ## Da fare per la messa online, da discutere (2026-11-27)
 

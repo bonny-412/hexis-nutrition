@@ -158,11 +158,46 @@ describe('PianoAlimentareFormView', () => {
     await wrapper.vm.$nextTick()
 
     // Il suggerimento (kcal) è mostrato come placeholder dell'input; formula e avviso soglia
-    // sono nel title dell'icona informativa, non come testo visibile (vedi titleObiettivoKcal).
+    // sono scritti sotto il campo.
     const campoObiettivo = wrapper.find('[data-test="obiettivo-kcal-input"]').element as HTMLInputElement
     expect(campoObiettivo.placeholder).toBe('1100')
-    const infoObiettivo = wrapper.find('[data-test="obiettivo-kcal-info"]').element as HTMLElement
-    expect(infoObiettivo.title).toContain('sotto la soglia')
+    expect(wrapper.find('[data-test="obiettivo-kcal-info"]').text()).toContain('sotto la soglia')
+  })
+
+  describe('calorie suggerite in un piano nuovo', () => {
+    const paziente = { id: 'p1', nome: 'Mario', cognome: 'Rossi', dataNascita: '1990-01-01', sesso: 'M', stileDiVita: 'SEDENTARIO', archiviato: false }
+    const visita = { id: 'v1', dataVisita: '2026-03-01', altezzaCm: 180, pesoKg: 80, obiettivo: 'MANTENIMENTO', plicometria: null, bia: null }
+
+    async function apriNuovo(tdee: unknown) {
+      vi.mocked(apiPazienti.dettaglio).mockResolvedValue(paziente as never)
+      vi.mocked(apiPazienti.visite).mockResolvedValue([{ ...visita, tdee }] as never)
+      vi.mocked(api.cerca).mockResolvedValue({ contenuto: [] } as never)
+      const router = await creaRouter('/piani-alimentari/nuovo?pazienteId=p1')
+      const wrapper = mount(PianoAlimentareFormView, { global: { plugins: [router, createTestingPinia()] } })
+      await flushPromises()
+      return {
+        valore: (wrapper.find('[data-test="obiettivo-kcal-input"]').element as HTMLInputElement).value,
+        spiegazione: wrapper.find('[data-test="obiettivo-kcal-info"]').text(),
+      }
+    }
+
+    it('parte dal TDEE salvato nella visita e dice da dove viene', async () => {
+      const { valore, spiegazione } = await apriNuovo({ bmrKcal: 2000, tdeeKcal: 3100.4, formula: 'BODYGRAM' })
+      expect(valore).toBe('3100')
+      expect(spiegazione).toContain('metabolismo basale di BodyGram')
+      expect(spiegazione).not.toContain('sotto la soglia')
+    })
+
+    it('avvisa se il TDEE salvato è sotto la soglia', async () => {
+      const { spiegazione } = await apriNuovo({ bmrKcal: 900, tdeeKcal: 1395, formula: 'BODYGRAM' })
+      expect(spiegazione).toContain('sotto la soglia')
+    })
+
+    it('lo calcola come prima se la visita non ce l’ha', async () => {
+      const { valore, spiegazione } = await apriNuovo(null)
+      expect(valore).toBe('2100')
+      expect(spiegazione).toContain('Mifflin-St Jeor')
+    })
   })
 
   // "Attiva piano"/"Elimina" sono ora voci del menu "Altre opzioni" (icona), non più bottoni

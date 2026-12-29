@@ -1683,3 +1683,68 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 
 - Sessione chiusa. Si riparte dalla risposta di Edoardo sull'iter di una visita: vedi «Prossimo passo consigliato» in [stato](stato.md).
 - In staging, da committare: nove proposte, Impostazioni a gruppi, test nuovi, note della BIA. Nessun codice della BIA.
+
+## [2026-12-29] ingest | BIA: si usa il CSV
+
+- Edoardo allega il CSV del paziente ([fonte](sorgenti/2026-12-29-edoardo-sceglie-il-csv.md)): circa 250 byte per esame, la dimensione non è un problema.
+- Aggiornati [stato](stato.md), progetto e piano BIA. Da riscrivere le parti sul PDF.
+
+## [2026-12-29] ingest | PDF dal Mac: curve diverse
+
+- [Fonte](sorgenti/2026-12-29-pdf-dal-mac-e-curve-diverse.md): il testo non si estrae, quindi il CSV resta la scelta giusta.
+- **Contraddizione**: le ellissi non sono uguali per tutti gli uomini, come risultava il 28 dicembre. Corretti [stato](stato.md), progetto e piano BIA.
+
+## [2026-12-29] query | BIA: progetto e piano riscritti per il CSV
+
+- Andrea: grafico senza curve, per ora. Tolti PDF, riferimenti, massa cellulare e idratazione; aggiunta la scelta dell'esame. Approvati da Andrea lo stesso giorno.
+- Andrea: il PDF veniva dall'app sul Mac, non da Safari. Serve un CSV esportato da quell'app.
+
+## [2026-12-29] query | BIA, task 1: database e API
+
+- Migrazione V46 e campo `bia` nelle visite: aggiornati [modello dati](modello-dati.md) e [contratti API](api-contracts.md). 17 test nuovi, scritti prima del codice.
+
+## [2026-12-29] ingest | BIA in pausa: servono tutti i dati del PDF
+
+- [Fonte](sorgenti/2026-12-29-servono-tutti-i-dati-del-pdf.md): **contraddice la scelta del CSV**. Avviso messo in [stato](stato.md), progetto e piano. Si aspetta un PDF salvato dal browser del Mac.
+- Provato il metodo del progetto Java di Andrea (PDFBox): legge tutto il PDF della webapp, non quello dell'app sul Mac.
+
+## [2026-12-29] ingest | CSV e PDF dall'app per Windows
+
+- [Fonte](sorgenti/2026-12-29-csv-e-pdf-dall-app.md): CSV identico a quello della webapp. Le ellissi dipendono dal paziente. Aggiornato [stato](stato.md).
+
+## [2026-12-29] ingest | BIA: CSV confermato, task 2 fatto
+
+- [Fonte](sorgenti/2026-12-29-csv-confermato-e-valori-diversi.md). Lettura del CSV e quattro campi in più (V47); tolta la pausa da progetto e piano. TDEE da decidere.
+- Trovato un esame con risultati diversi tra PDF e CSV: da chiarire con Edoardo.
+
+## [2026-12-29] ingest | TDEE nella visita, da BodyGram
+
+- [Fonte](sorgenti/2026-12-29-tdee-da-bodygram.md). V48, il piano riprende il TDEE salvato. Aggiornati stato, modello dati, contratti API, progetto e piano.
+
+## [2026-12-29] handoff | BIA nel form della visita
+
+- Task 3 fatto e provato dal vivo; aggiornati [stato](stato.md) e piano. Prossimo: task 4, calcoli e grafico.
+
+## [2026-12-29] handoff | Grafico della BIA e pagina della visita
+
+- Task 4 e 5 fatti e provati dal vivo; aggiornati [stato](stato.md) e piano. Prossimo: task 6, le altre schermate.
+
+## [2026-12-29] handoff | BIA in Storico, Panoramica, Confronto e riepilogo
+
+- Task 6 fatto e provato dal vivo; aggiornati [stato](stato.md), [domande aperte](domande-aperte.md) e piano. Prossimo: task 7, controllo finale.
+
+## [2026-12-29] handoff | Giro con due agenti sulla BIA
+
+- Bug e UI corretti e riprovati dal vivo; aggiornati [stato](stato.md), [modello dati](modello-dati.md), [contratti API](api-contracts.md) e piano.
+
+## [2026-12-29] handoff | Differenze della BIA nel dettaglio della visita
+
+- Aggiunte sotto ogni valore, non nel form; aggiornato [stato](stato.md). Aperto: il posto del Confronto.
+
+## [2026-12-29] handoff | Confronto più corto e prova con i CSV veri
+
+- Confronto riordinato, resta nella scheda; percorso intero provato con quattro CSV veri, solo in locale. Aggiornati [stato](stato.md) e progetto.
+
+## [2026-12-29] handoff | BIA finita, prossimo passo la messa online
+
+- Riassunto di chiusura in [stato](stato.md), tre domande per Edoardo in [domande aperte](domande-aperte.md).

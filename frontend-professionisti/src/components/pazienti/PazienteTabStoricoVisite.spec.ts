@@ -40,8 +40,15 @@ function visita(overrides: Partial<Visita> = {}): Visita {
     note: null,
     obiettivo: 'MANTENIMENTO',
     plicometria: null,
+    bia: null, tdee: null,
     ...overrides,
   }
+}
+
+const BIA: NonNullable<Visita['bia']> = {
+  origine: 'CSV', dataEsame: '2026-06-01', pesoEsameKg: 80, altezzaEsameCm: 178, rzOhm: 452, xcOhm: 55, angoloFase: 6.9, massaGrassaKg: 16, massaMagraKg: 64,
+  massaMuscoloScheletricaKg: null, acquaTotaleL: 47.7, acquaExtracellulareL: 18.7, metabolismoBasaleKcal: 1740,
+  tessutoMagroBracciaKg: null, tessutoMagroGambeKg: null, idratazionePerc: null, indiceNutrizionale: null,
 }
 
 function riga(v: Visita, posizione: number, deltaPesoKg: number | null = null, deltaPercentualeGrasso: number | null = null): VisitaStorico {
@@ -124,7 +131,7 @@ describe('PazienteTabStoricoVisite', () => {
     const dettaglio = wrapper.get('[data-test="storico-dettaglio"]')
     expect(dettaglio.text()).toContain('Prima visita, nessuna allergia nota.')
     expect(dettaglio.text()).toContain('Composizione')
-    expect(dettaglio.text()).toContain('BIA non disponibile')
+    expect(dettaglio.text()).toContain('Nessuna BIA registrata.')
     expect(dettaglio.text()).toContain('Dalla plicometria')
     expect(dettaglio.text()).toContain('18,20%')
     expect(dettaglio.text()).toContain('Circonferenze')
@@ -163,9 +170,9 @@ describe('PazienteTabStoricoVisite', () => {
   it('collega "Modifica visita" alla pagina di modifica', async () => {
     const wrapper = await monta([riga(visita({ id: 'v1' }), 0)])
 
-    const link = wrapper.find('a')
-    expect(link.text()).toBe('Modifica visita')
+    const link = wrapper.findAll('a').find((a) => a.text() === 'Modifica visita')!
     expect(link.attributes('href')).toBe('/pazienti/p1/visite/v1/modifica')
+    expect(wrapper.findAll('a').find((a) => a.text() === 'Apri visita')!.attributes('href')).toBe('/pazienti/p1/visite/v1')
   })
 
   it('mostra un bordo evidenziato al passaggio del mouse sulla card', async () => {
@@ -222,5 +229,15 @@ describe('PazienteTabStoricoVisite', () => {
     expect(toast.error).toHaveBeenCalled()
     expect(wrapper.emitted('eliminata')).toBeUndefined()
     wrapper.unmount()
+  })
+
+  it('nel dettaglio mostra i quattro valori principali della BIA, solo se c\'è', async () => {
+    const wrapper = await monta([riga(visita({ id: 'v2', bia: BIA }), 0), riga(visita({ id: 'v1' }), 1)])
+    const breve = wrapper.get('[data-test="bia-breve"]')
+    expect(breve.findAll('dt').map((d) => d.text())).toEqual(['Massa grassa', 'Massa magra', 'Acqua totale', 'Angolo di fase'])
+    expect(breve.text()).toContain('20,0% del peso')
+    expect(wrapper.text()).not.toContain('Nessuna BIA')
+    await wrapper.findAll('[data-test="storico-riga"]')[1].trigger('click')
+    expect(wrapper.find('[data-test="bia-breve"]').exists()).toBe(false)
   })
 })

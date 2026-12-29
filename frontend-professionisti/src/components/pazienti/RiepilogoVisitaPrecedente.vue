@@ -6,6 +6,7 @@ import type { PianoConNote } from '@/utils/pianoAlimentare'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { X } from '@lucide/vue'
+import { valoriBiaPrincipali } from '@/utils/bia'
 import { conArticolo, formattaDataItalianaConMese } from '@/utils/data'
 import { ETICHETTE_OBIETTIVO, formattaNumero, haCirconferenze } from '@/utils/visita'
 import PlicometriaCard from './PlicometriaCard.vue'
@@ -30,7 +31,7 @@ const ETICHETTE_STILE_DI_VITA: Record<NonNullable<Paziente['stileDiVita']>, stri
   ESTREMAMENTE_ATTIVO: 'Estremamente attivo',
 }
 
-interface Riga { etichetta: string; valore: string }
+interface Riga { etichetta: string; valore: string; perc?: string | null }
 interface Blocco { titolo: string; righe: Riga[] }
 
 const blocchi = computed<Blocco[]>(() => {
@@ -45,6 +46,7 @@ const blocchi = computed<Blocco[]>(() => {
 
   return [
     { titolo: 'Generali', righe: generali },
+    { titolo: 'BIA', righe: valoriBiaPrincipali(v) },
   ].filter((blocco) => blocco.righe.length > 0)
 })
 
@@ -97,9 +99,11 @@ function periodoPiano(piano: PianoAlimentareRigaLista): string {
         <div v-for="blocco in blocchi" :key="blocco.titolo" data-test="blocco-visita" class="rounded-xl bg-(--soft) p-3">
           <p class="mb-1.5 text-xs font-medium text-(--fg3)">{{ blocco.titolo }}</p>
           <dl class="flex flex-col gap-1">
-            <div v-for="riga in blocco.righe" :key="riga.etichetta" class="flex items-baseline justify-between gap-3 text-xs">
-              <dt class="text-(--fg3)">{{ riga.etichetta }}</dt>
-              <dd class="text-right font-semibold text-(--fg)">{{ riga.valore }}</dd>
+            <div v-for="riga in blocco.righe" :key="riga.etichetta" class="flex items-baseline justify-between gap-3 text-sm">
+              <dt class="text-(--fg2)">{{ riga.etichetta }}</dt>
+              <dd class="text-right font-semibold tabular-nums text-(--fg)">
+                {{ riga.valore }} <span v-if="riga.perc" class="ml-1 text-xs font-normal text-(--fg3)">{{ riga.perc }}</span>
+              </dd>
             </div>
           </dl>
         </div>

@@ -13,6 +13,8 @@ import com.hexisnutrition.backend.inviti.TipoToken;
 import com.hexisnutrition.backend.inviti.TokenAzione;
 import com.hexisnutrition.backend.inviti.TokenAzioneRepository;
 import com.hexisnutrition.backend.inviti.TokenNonValidoException;
+import com.hexisnutrition.backend.pianialimentari.CalcolatoreTdee;
+import com.hexisnutrition.backend.pianialimentari.FormulaBmr;
 import com.hexisnutrition.backend.pianialimentari.PianoAlimentare;
 import com.hexisnutrition.backend.pianialimentari.PianoAlimentareRepository;
 import com.hexisnutrition.backend.professionisti.ProfessionistaRepository;
@@ -66,8 +68,10 @@ public class PazienteService {
     private final PasswordEncoder passwordEncoder;
     private final PlicometriaService plicometriaService;
     private final PlicometriaRepository plicometriaRepository;
+    private final BiaRepository biaRepository;
     private final AppuntamentoRepository appuntamentoRepository;
     private final GoogleCalendarAllineamento googleAllineamento;
+    private final CalcolatoreTdee calcolatoreTdee;
 
     public PazienteService(PazienteRepository pazienteRepository,
                             VisitaRepository visitaRepository,
@@ -78,8 +82,11 @@ public class PazienteService {
                             PasswordEncoder passwordEncoder,
                             PlicometriaService plicometriaService,
                             PlicometriaRepository plicometriaRepository,
+                            BiaRepository biaRepository,
                             AppuntamentoRepository appuntamentoRepository,
-                            GoogleCalendarAllineamento googleAllineamento) {
+                            GoogleCalendarAllineamento googleAllineamento,
+                            CalcolatoreTdee calcolatoreTdee) {
+        this.calcolatoreTdee = calcolatoreTdee;
         this.googleAllineamento = googleAllineamento;
         this.appuntamentoRepository = appuntamentoRepository;
         this.pazienteRepository = pazienteRepository;
@@ -91,6 +98,7 @@ public class PazienteService {
         this.passwordEncoder = passwordEncoder;
         this.plicometriaService = plicometriaService;
         this.plicometriaRepository = plicometriaRepository;
+        this.biaRepository = biaRepository;
     }
 
     @Transactional
@@ -113,6 +121,8 @@ public class PazienteService {
         VisitaCalcoli.applica(visita);
         visitaRepository.save(visita);
         plicometriaService.elabora(paziente, visita, v.plicometria());
+        salvaBia(visita, v.bia());
+        calcolaTdee(paziente, visita);
 
         return paziente;
     }
@@ -128,6 +138,8 @@ public class PazienteService {
         Paziente paziente = dettaglio(professionistaId, pazienteId);
         boolean nomeCambiato = !Objects.equals(paziente.getNome(), request.nome())
                 || !Objects.equals(paziente.getCognome(), request.cognome());
+        boolean tdeeDaCorreggere = paziente.getSesso() != request.sesso()
+                || !Objects.equals(paziente.getDataNascita(), request.dataNascita());
         paziente.setNome(request.nome());
         paziente.setCognome(request.cognome());
         paziente.setCodiceFiscale(request.codiceFiscale());
@@ -142,6 +154,11 @@ public class PazienteService {
         paziente.setStileDiVita(request.stileDiVita());
         paziente.setNote(request.note());
         Paziente salvato = pazienteRepository.save(paziente);
+        if (tdeeDaCorreggere) {
+            visitaRepository.findAllByPazienteId(pazienteId).stream()
+                    .filter(v -> v.getFormulaBmr() == FormulaBmr.MIFFLIN_ST_JEOR)
+                    .forEach(v -> v.setTdee(calcolatoreTdee.correggi(salvato, v)));
+        }
         if (nomeCambiato) {
             googleAllineamento.segnaTutti(professionistaId, appuntamentoRepository
                     .idDaOggiNonAnnullatiDelPaziente(pazienteId, AgendaTempo.adesso().toLocalDate()));
@@ -314,8 +331,10 @@ public class PazienteService {
 
     public List<VisitaResponse> visite(UUID professionistaId, UUID pazienteId) {
         dettaglio(professionistaId, pazienteId);
-        return visitaRepository.findAllByPazienteIdOrderByDataVisitaAscCreatoIlAsc(pazienteId).stream()
-                .map(v -> VisitaResponse.da(v, plicometriaRepository.findByVisitaId(v.getId()).orElse(null)))
+        List<Visita> visite = visitaRepository.findAllByPazienteIdOrderByDataVisitaAscCreatoIlAsc(pazienteId);
+        Map<UUID, Bia> bia = biaPerVisita(visite);
+        return visite.stream()
+                .map(v -> VisitaResponse.da(v, plicometriaRepository.findByVisitaId(v.getId()).orElse(null), bia.get(v.getId())))
                 .toList();
     }
 
@@ -327,6 +346,7 @@ public class PazienteService {
         List<Visita> visite = risultati.getContent();
         Map<UUID, Plicometria> plicometrie = new HashMap<>();
         visite.forEach(v -> plicometriaRepository.findByVisitaId(v.getId()).ifPresent(p -> plicometrie.put(v.getId(), p)));
+        Map<UUID, Bia> bia = biaPerVisita(visite);
 
         Visita precedenteDellUltima = visite.isEmpty() ? null
                 : visitaRepository.precedentiDi(pazienteId, visite.get(visite.size() - 1).getDataVisita(),
@@ -346,7 +366,7 @@ public class PazienteService {
             BigDecimal deltaGrasso = plicometria != null && plicometriaPrecedente != null
                     ? plicometria.getPercentualeGrasso().subtract(plicometriaPrecedente.getPercentualeGrasso())
                     : null;
-            contenuto.add(new VisitaStoricoResponse(VisitaResponse.da(visita, plicometria),
+            contenuto.add(new VisitaStoricoResponse(VisitaResponse.da(visita, plicometria, bia.get(visita.getId())),
                     risultati.getNumber() * risultati.getSize() + i, deltaPeso, deltaGrasso));
         }
         return new VisiteStoricoPaginaResponse(contenuto, risultati.getNumber(), risultati.getSize(),
@@ -364,7 +384,35 @@ public class PazienteService {
     public VisitaResponse visitaSingola(UUID professionistaId, UUID pazienteId, UUID visitaId) {
         dettaglio(professionistaId, pazienteId);
         Visita visita = visitaDelPaziente(pazienteId, visitaId);
-        return VisitaResponse.da(visita, plicometriaRepository.findByVisitaId(visita.getId()).orElse(null));
+        return risposta(visita);
+    }
+
+    private VisitaResponse risposta(Visita visita) {
+        return VisitaResponse.da(visita,
+                plicometriaRepository.findByVisitaId(visita.getId()).orElse(null),
+                biaRepository.findByVisitaId(visita.getId()).orElse(null));
+    }
+
+    /** BIA delle visite passate, in un'unica query. */
+    private Map<UUID, Bia> biaPerVisita(List<Visita> visite) {
+        if (visite.isEmpty()) {
+            return Map.of();
+        }
+        return biaRepository.findByVisitaIdIn(visite.stream().map(Visita::getId).toList()).stream()
+                .collect(Collectors.toMap(Bia::getVisitaId, Function.identity()));
+    }
+
+    /** Da chiamare dopo aver salvato plicometria e BIA, da cui il calcolo dipende. */
+    private void calcolaTdee(Paziente paziente, Visita visita) {
+        visita.setTdee(calcolatoreTdee.calcola(paziente, visita,
+                plicometriaRepository.findByVisitaId(visita.getId()).orElse(null),
+                biaRepository.findByVisitaId(visita.getId()).orElse(null)).orElse(null));
+    }
+
+    private void salvaBia(Visita visita, BiaRequest request) {
+        if (request != null) {
+            biaRepository.save(new Bia(visita.getId(), request));
+        }
     }
 
     private static void applicaParteDominante(Visita visita, VisitaRequest richiesta) {
@@ -412,6 +460,8 @@ public class PazienteService {
         VisitaCalcoli.applica(visita);
         visitaRepository.save(visita);
         plicometriaService.elabora(paziente, visita, request.plicometria());
+        salvaBia(visita, request.bia());
+        calcolaTdee(paziente, visita);
         visitaRepository.save(visita);
 
         if (appuntamento != null) {
@@ -419,7 +469,7 @@ public class PazienteService {
             appuntamentoRepository.save(appuntamento);
         }
 
-        return VisitaResponse.da(visita, plicometriaRepository.findByVisitaId(visita.getId()).orElse(null));
+        return risposta(visita);
     }
 
     @Transactional
@@ -448,12 +498,15 @@ public class PazienteService {
         VisitaCalcoli.applica(visita);
 
         plicometriaRepository.deleteByVisitaId(visita.getId());
+        biaRepository.deleteByVisitaId(visita.getId());
         plicometriaRepository.flush();
         visitaRepository.save(visita);
         plicometriaService.elabora(paziente, visita, request.plicometria());
+        salvaBia(visita, request.bia());
+        calcolaTdee(paziente, visita);
         visitaRepository.save(visita);
 
-        return VisitaResponse.da(visita, plicometriaRepository.findByVisitaId(visita.getId()).orElse(null));
+        return risposta(visita);
     }
 
     /** Come piani, inviti e appuntamenti: le visite di un paziente archiviato si leggono soltanto. */
@@ -470,6 +523,7 @@ public class PazienteService {
         nonArchiviato(professionistaId, pazienteId);
         Visita visita = visitaDelPaziente(pazienteId, visitaId);
         plicometriaRepository.deleteByVisitaId(visita.getId());
+        biaRepository.deleteByVisitaId(visita.getId());
         visitaRepository.delete(visita);
     }
 

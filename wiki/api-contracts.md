@@ -3,7 +3,7 @@ title: Contratti API
 tags: [api]
 stato: in-discussione
 creato: 2026-08-08
-aggiornato: 2026-12-28
+aggiornato: 2026-12-29
 fonti: [docs/superpowers/specs/2026-11-27-blocco-su-piu-giorni-design.md, docs/superpowers/specs/2026-11-10-agenda-design.md, decisioni/0007-appuntamenti-e-visite-registrate.md, sorgenti/2026-08-08-scope-e-stack-iniziali.md, sorgenti/2026-08-08-brainstorming-fondamenta-e-scope-funzionale.md, sorgenti/2026-08-09-migrazione-a-repo-unico.md, log.md#2026-09-03-handoff--modifica-anagrafica-paziente-e-creazionemodifica-visita, decisioni/0005-alimenti-bda-e-custom.md, docs/superpowers/specs/2026-09-12-piano-alimentare-design.md]
 ---
 
@@ -36,6 +36,10 @@ Endpoint del sotto-progetto "Fondamenta" (vedi [decisioni/0002](decisioni/0002-a
 | POST | `/inviti/{token}/attiva` | pubblico (con token) | Il paziente imposta la password e attiva l'account; 400 se token non valido, 409 se l'email è già in uso da un account attivo |
 
 `POST /pazienti` richiede un oggetto `visita` obbligatorio nel body (altezza e peso obbligatori, le circonferenze sono opzionali, il blocco `plicometria` è opzionale e annidato dentro `visita`) — creato in transazione con l'anagrafica. `sesso` del paziente è obbligatorio (`M`/`F`/`ALTRO`) dal 2026-09-01; la plicometria è disponibile solo per `M`/`F`. Dettagli campo per campo in `VisitaRequest` e `PlicometriaRequest` (`backend/src/main/java/com/hexisnutrition/backend/pazienti/`).
+
+**`bia` nella visita** (2026-12-29): campo annidato e facoltativo in ogni richiesta con una visita (`POST /pazienti`, `POST` e `PUT /pazienti/{id}/visite`) e in ogni risposta con una visita (`null` se manca), con gli stessi nomi: `origine` (`CSV`/`MANUALE`), `rzOhm`, `xcOhm` obbligatori; `dataEsame`, `pesoEsameKg`, `altezzaEsameCm`, `angoloFase`, `massaGrassaKg`, `massaMagraKg`, `massaMuscoloScheletricaKg`, `acquaTotaleL`, `acquaExtracellulareL`, `metabolismoBasaleKcal`, `tessutoMagroBracciaKg`, `tessutoMagroGambeKg`, `idratazionePerc`, `indiceNutrizionale` facoltativi. Come la plicometria, un `PUT` senza `bia` la toglie. 400 per valori a zero o oltre i limiti, più di un decimale (due per il peso), esame nel futuro o acqua extracellulare maggiore della totale. Limiti in `BiaRequest`. `metabolismoBasaleKcal` va da 300 a 15000.
+
+**`tdee` nella visita** (2026-12-29): solo in risposta, `{bmrKcal, tdeeKcal, formula}` o `null`; lo calcola il server a ogni salvataggio, un valore inviato si ignora. `formula`: `BODYGRAM` (metabolismo basale della BIA), `KATCH_MCARDLE`, `MIFFLIN_ST_JEOR`; `BODYGRAM` può comparire anche in `formulaBmrUsata` del piano, che parte dal TDEE salvato nell'ultima visita. Cambia anche con `PUT /pazienti/{id}` se si correggono sesso o data di nascita (solo `MIFFLIN_ST_JEOR`).
 
 Dal 2026-09-03: `note` opzionale (testo libero) sia sul paziente sia sulla visita; `obiettivo` opzionale sulla visita (`DIMAGRIMENTO`/`AUMENTO_PESO`/`IPERTROFIA`/`RICOMPOSIZIONE`/`MANTENIMENTO`/`PREPARAZIONE_SPORTIVA`/`EDUCATIVO`/`PATOLOGIA_CLINICA`/`GRAVIDANZA_ALLATTAMENTO` — questi ultimi due aggiunti il 2026-09-05, default `MANTENIMENTO` se omesso). Nessuna validazione lato server su `note` (stesso gap noto degli altri campi testuali liberi); il frontend applica un limite solo lato client: 500 caratteri sulle note della visita, 2000 sul paziente (in UI "Storia paziente" dal 2026-10-22, stesso campo `note`).
 

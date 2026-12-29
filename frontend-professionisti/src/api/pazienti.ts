@@ -1,3 +1,4 @@
+import type { FormulaBmr } from './pianiAlimentari'
 import { apiRequest } from './client'
 
 export interface Paziente {
@@ -89,6 +90,30 @@ export interface Plicometria {
   ffmi: number
 }
 
+/** Bioimpedenziometria di una visita: valori come li dà BodyGram, stessa forma in lettura e in scrittura. */
+export interface Bia {
+  origine: 'CSV' | 'MANUALE'
+  /** AAAA-MM-GG. Data, peso e altezza dell'esame mancano se la BIA è scritta a mano. */
+  dataEsame: string | null
+  pesoEsameKg: number | null
+  altezzaEsameCm: number | null
+  rzOhm: number
+  xcOhm: number
+  angoloFase: number | null
+  massaGrassaKg: number | null
+  massaMagraKg: number | null
+  massaMuscoloScheletricaKg: number | null
+  acquaTotaleL: number | null
+  acquaExtracellulareL: number | null
+  metabolismoBasaleKcal: number | null
+  /** a-LST e l-LST del referto. */
+  tessutoMagroBracciaKg: number | null
+  tessutoMagroGambeKg: number | null
+  /** Idratazione tissutale e indice nutrizionale (CHI): non sono nel CSV, si scrivono a mano. */
+  idratazionePerc: number | null
+  indiceNutrizionale: number | null
+}
+
 export interface Visita {
   id: string
   dataVisita: string
@@ -103,6 +128,9 @@ export interface Visita {
   note: string | null
   obiettivo: 'DIMAGRIMENTO' | 'AUMENTO_PESO' | 'IPERTROFIA' | 'RICOMPOSIZIONE' | 'MANTENIMENTO' | 'PREPARAZIONE_SPORTIVA' | 'EDUCATIVO' | 'PATOLOGIA_CLINICA' | 'GRAVIDANZA_ALLATTAMENTO'
   plicometria: Plicometria | null
+  bia: Bia | null
+  /** Salvato con la visita. Nullo nelle visite più vecchie e per gli obiettivi senza calorie suggerite. */
+  tdee: { bmrKcal: number; tdeeKcal: number; formula: FormulaBmr } | null
 }
 
 export interface CreaPlicometriaRequest {
@@ -139,6 +167,7 @@ export interface CreaVisitaRequest {
   note?: string
   obiettivo?: 'DIMAGRIMENTO' | 'AUMENTO_PESO' | 'IPERTROFIA' | 'RICOMPOSIZIONE' | 'MANTENIMENTO' | 'PREPARAZIONE_SPORTIVA' | 'EDUCATIVO' | 'PATOLOGIA_CLINICA' | 'GRAVIDANZA_ALLATTAMENTO'
   plicometria?: CreaPlicometriaRequest
+  bia?: Bia
 }
 
 export interface CreaPazienteRequest {

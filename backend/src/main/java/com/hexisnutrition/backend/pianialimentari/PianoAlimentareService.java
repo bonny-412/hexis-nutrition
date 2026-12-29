@@ -90,7 +90,7 @@ public class PianoAlimentareService {
         if (visitaOpt.isPresent()) {
             Visita visita = visitaOpt.get();
             Plicometria plicometria = plicometriaRepository.findByVisitaId(visita.getId()).orElse(null);
-            Optional<SuggerimentoTdee> suggerimento = calcolatoreTdee.calcola(paziente, visita, plicometria);
+            Optional<SuggerimentoTdee> suggerimento = calcolatoreTdee.perPiano(paziente, visita, plicometria);
             suggerimento.ifPresent(s -> {
                 piano.setObiettivoKcalSuggerito(s.calorieSuggerite());
                 piano.setBmrCalcolato(s.bmr());

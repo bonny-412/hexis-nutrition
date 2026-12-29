@@ -38,6 +38,7 @@ function visita(dataVisita: string, pesoKg: number, grasso: number | null = null
       plicaSottoscapolareMm: null, plicaSoprailiacaMm: null, plicaAddominaleMm: null, plicaCosciaMm: null, plicaPolpaccioMm: null,
       percentualeGrassoCorporeo: grasso, massaGrassaKg: (pesoKg * grasso) / 100, massaMagraKg: pesoKg * (1 - grasso / 100), fmi: 4.4, ffmi: 20.1,
     },
+    bia: null, tdee: null,
   }
 }
 const DUE_VISITE = [visita('2026-11-01', 80, 20), visita('2026-12-01', 78, 18)]

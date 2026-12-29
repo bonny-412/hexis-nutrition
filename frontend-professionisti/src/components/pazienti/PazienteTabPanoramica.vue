@@ -7,6 +7,7 @@ import { haCirconferenze } from '@/utils/visita'
 import { Stethoscope, ClipboardPlus, Pencil } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import StatoVuoto from '@/components/StatoVuoto.vue'
+import BiaVisita from './BiaVisita.vue'
 import ComposizioneChart from './ComposizioneChart.vue'
 import CirconferenzeCard from './CirconferenzeCard.vue'
 import PlicometriaCard from './PlicometriaCard.vue'
@@ -25,6 +26,9 @@ const emit = defineEmits<{ modifica: [] }>()
 const ultimaVisita = computed<Visita | null>(() =>
   props.visite.length > 0 ? props.visite[props.visite.length - 1] : null,
 )
+
+/** L'ultimo esame, anche se la visita più recente non ha la BIA: la card dice di quale visita è. */
+const ultimaBia = computed(() => props.visite.findLast((v) => v.bia))
 
 const didascaliaUltimaVisita = computed(() =>
   ultimaVisita.value ? `Ultima visita, ${formattaDataItalianaConMese(ultimaVisita.value.dataVisita)}` : undefined,
@@ -74,7 +78,7 @@ const misureMancanti = computed(() => {
         <!-- Con una sola visita un grafico è un punto isolato: i valori sono già nella riga di indicatori in alto.
              Se mancano anche delle misure, la frase sta nel riquadro unico in fondo. -->
         <p
-          v-if="visite.length === 1 && !misureMancanti"
+          v-if="visite.length === 1 && !misureMancanti && !ultimaBia"
           data-test="andamento-una-visita"
           class="rounded-2xl border border-dashed border-(--bd2) px-5 py-3 text-sm text-(--fg3)"
         >
@@ -82,6 +86,14 @@ const misureMancanti = computed(() => {
         </p>
         <!-- Peso e BMI sono nella fascia in alto (PercorsoPaziente), con i piani sullo stesso asse. -->
         <ComposizioneChart v-if="conComposizione" :grasso="andamento.percentualeGrassoCorporeo" :magra="andamento.massaMagra" />
+
+        <BiaVisita
+          v-if="ultimaBia"
+          :visita="ultimaBia"
+          :visite="visite"
+          :indirizzo-visita="`/pazienti/${paziente.id}/visite/${ultimaBia.id}`"
+          class="rounded-2xl border border-(--bd) bg-(--surf) p-5"
+        />
 
         <div
           v-if="haPlicometria || conCirconferenze"
@@ -103,10 +115,7 @@ const misureMancanti = computed(() => {
             <p class="text-sm font-semibold text-(--fg)">
               Nella visita {{ conArticolo('del', formattaDataItalianaConMese(ultimaVisita!.dataVisita)) }} {{ misureMancanti }}.
             </p>
-            <p v-if="visite.length === 1" class="text-sm text-(--fg3)">I grafici dell'andamento compaiono dalla seconda visita.</p>
-            <p class="text-xs text-(--fg3)">
-              <span class="font-semibold text-(--fg2)">BIA</span> · la bioimpedenziometria non è ancora supportata.
-            </p>
+            <p v-if="visite.length === 1 && !ultimaBia" class="text-sm text-(--fg3)">I grafici dell'andamento compaiono dalla seconda visita.</p>
           </div>
           <Button v-if="!paziente.archiviato" as-child variant="neutral" size="sm">
             <router-link :to="`/pazienti/${paziente.id}/visite/${ultimaVisita!.id}/modifica`">
@@ -114,10 +123,6 @@ const misureMancanti = computed(() => {
             </router-link>
           </Button>
         </div>
-        <!-- La BIA non è ancora supportata: una riga, non una card vuota accanto ai dati veri. -->
-        <p v-else class="rounded-xl border border-dashed border-(--bd2) px-4 py-2.5 text-xs text-(--fg3)">
-          <span class="font-semibold text-(--fg2)">BIA</span> · la bioimpedenziometria non è ancora supportata.
-        </p>
       </div>
     </div>
 

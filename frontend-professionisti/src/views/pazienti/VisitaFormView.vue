@@ -205,15 +205,18 @@ const pazienteIdConosciuto = computed(() => pazienteIdRoute ?? paziente.value?.i
 // destinazione reale non è la dashboard ma la pagina chiamante: l'etichetta deve dirlo in modo
 // generico ("Torna indietro"), altrimenti mentirebbe su dove porta il click.
 const haCronologia = !!router.options.history.state.back
-const linkIndietro = computed(() => (pazienteIdConosciuto.value ? `/pazienti/${pazienteIdConosciuto.value}` : '/'))
+// Aperta dalla pagina della visita (`?da=visita`): si torna lì, non alla scheda.
+const paginaVisita = visitaId && route.query.da === 'visita' ? `/pazienti/${pazienteIdRoute}/visite/${visitaId}` : null
+const linkIndietro = computed(() => paginaVisita ?? (pazienteIdConosciuto.value ? `/pazienti/${pazienteIdConosciuto.value}` : '/'))
 const testoLinkIndietro = computed(() => {
+  if (paginaVisita) return 'Torna alla visita'
   if (pazienteIdConosciuto.value) return 'Torna al paziente'
   return haCronologia ? 'Torna indietro' : 'Torna alla dashboard'
 })
 
 function tornaIndietro() {
   if (pazienteIdConosciuto.value) {
-    router.push(`/pazienti/${pazienteIdConosciuto.value}`)
+    router.push(linkIndietro.value)
   } else if (router.options.history.state.back) {
     router.back()
   } else {
@@ -242,6 +245,7 @@ async function onSubmit() {
     scorriAlPrimoErrore()
     return
   }
+  if (!(await datiVisitaForm.value!.confermaPersona())) return
 
   inCorso.value = true
   try {
@@ -270,7 +274,7 @@ async function onSubmit() {
       } else toast.success(collegato ? 'Visita registrata e appuntamento concluso.' : 'Visita registrata.')
     }
     consentiUscita()
-    router.push(`/pazienti/${paziente.value.id}`)
+    router.push(paginaVisita ?? `/pazienti/${paziente.value.id}`)
   } catch (errore) {
     const collegato = appuntamentoId.value
     // Un 400 può riguardare anche un valore della visita: l'appuntamento c'entra solo se è il server a nominarlo.
@@ -351,6 +355,7 @@ async function onSubmit() {
           <DatiVisitaForm
             ref="datiVisitaForm"
             :sesso="paziente.sesso"
+            :paziente="paziente"
             :dati-iniziali="visitaEsistente"
             :data-suggerita="dataAppuntamento"
             :altezza-suggerita-cm="ultimaVisita?.altezzaCm"

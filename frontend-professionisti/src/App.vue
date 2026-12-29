@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Toaster } from '@/components/ui/sonner'
 import CorniceAvvio from '@/components/CorniceAvvio.vue'
@@ -17,6 +17,17 @@ const riprovaInCorso = ref(false)
 const erroreConnessione = ref(false)
 
 watch(() => route.fullPath, () => { erroreConnessione.value = false })
+
+/**
+ * I form della visita condividono un componente e leggono l'indirizzo una volta sola: senza una chiave, passando da
+ * «Modifica visita» a «Nuova visita» resterebbero i dati della prima, e «Salva» la sovrascriverebbe.
+ * Le altre pagine non ne hanno bisogno, e l'editor dei piani conta sul restare la stessa istanza.
+ */
+const chiaveVista = computed(() => {
+  const nome = String(route.name ?? '')
+  if (nome === 'visita-dettaglio') return `visita-${String(route.params.id)}`
+  return nome.startsWith('visita-') ? route.path : undefined
+})
 
 async function riprova() {
   if (riprovaInCorso.value) return
@@ -38,7 +49,7 @@ onMounted(() => {
 
 <template>
   <ErroreConnessioneView v-if="erroreConnessione" :in-corso="riprovaInCorso" @riprova="riprova" />
-  <router-view v-else-if="!avvio" />
+  <router-view v-else-if="!avvio" :key="chiaveVista" />
   <CorniceAvvio v-else />
   <SessioneScadutaDialog />
   <AvvisoCodiceRecuperoDialog />

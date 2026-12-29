@@ -20,6 +20,7 @@ function visita(overrides: Partial<Visita> = {}): Visita {
     note: null,
     obiettivo: 'MANTENIMENTO',
     plicometria: null,
+    bia: null, tdee: null,
     ...overrides,
   }
 }

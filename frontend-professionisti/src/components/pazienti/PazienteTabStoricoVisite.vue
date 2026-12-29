@@ -16,8 +16,9 @@ import {
 import { ETICHETTE_OBIETTIVO, formattaNumero } from '@/utils/visita'
 // Verde/rosso secondo l'obiettivo della visita, come nel Confronto e nella striscia in alto (decisione del 2026-11-25).
 import { CLASSE_ESITO, esitoVariazione } from '@/utils/obiettivo'
+import { valoriBiaPrincipali } from '@/utils/bia'
 import { conArticolo, formattaDataItalianaConMese } from '@/utils/data'
-import { ChevronDown, ClipboardPlus, Pencil, Stethoscope, Trash2, X } from '@lucide/vue'
+import { ChevronDown, ClipboardPlus, FileText, Pencil, Stethoscope, Trash2, X } from '@lucide/vue'
 import StatoVuoto from '@/components/StatoVuoto.vue'
 import MisureVisita from './MisureVisita.vue'
 import type { Visita } from '@/api/pazienti'
@@ -198,7 +199,7 @@ const righe = computed<RigaStorico[]>(() =>
                 class="text-xs font-bold"
                 :class="CLASSE_ESITO[esitoVariazione(riga.visita.obiettivo, 'peso', riga.deltaPeso)]"
               >
-                {{ riga.deltaPeso > 0 ? '+' : '' }}{{ formattaNumero(riga.deltaPeso) }} kg
+                {{ riga.deltaPeso > 0 ? '+' : riga.deltaPeso < 0 ? '−' : '' }}{{ formattaNumero(Math.abs(riga.deltaPeso)) }} kg
               </span>
               <span v-else class="text-xs text-(--fg3)">Prima visita</span>
             </span>
@@ -220,7 +221,7 @@ const righe = computed<RigaStorico[]>(() =>
                     class="font-bold"
                     :class="CLASSE_ESITO[esitoVariazione(riga.visita.obiettivo, 'percentualeGrasso', riga.deltaMg)]"
                   >
-                    {{ riga.deltaMg > 0 ? '+' : '' }}{{ formattaNumero(riga.deltaMg) }} pt
+                    {{ riga.deltaMg > 0 ? '+' : riga.deltaMg < 0 ? '−' : '' }}{{ formattaNumero(Math.abs(riga.deltaMg)) }} pt
                   </span>
                 </span>
               </template>
@@ -236,13 +237,17 @@ const righe = computed<RigaStorico[]>(() =>
         </button>
 
         <div v-if="idAperto === riga.visita.id" data-test="storico-dettaglio" class="border-t border-(--div) px-5 pb-5 pt-4">
-          <div v-if="riga.visita.note || !archiviato" class="mb-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div class="mb-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
             <p v-if="riga.visita.note" class="max-w-[70ch] min-w-0 flex-[1_1_16rem] text-sm leading-relaxed wrap-anywhere whitespace-pre-line text-(--fg)">{{ riga.visita.note }}</p>
-            <div v-if="!archiviato" class="ml-auto flex gap-2 max-sm:ml-0">
+            <div class="ml-auto flex flex-wrap gap-2 max-sm:ml-0">
               <Button as-child variant="neutral" size="sm">
+                <router-link :to="`/pazienti/${pazienteId}/visite/${riga.visita.id}`"><FileText :size="16" />Apri visita</router-link>
+              </Button>
+              <Button v-if="!archiviato" as-child variant="neutral" size="sm">
                 <router-link :to="`/pazienti/${pazienteId}/visite/${riga.visita.id}/modifica`"><Pencil :size="16" />Modifica visita</router-link>
               </Button>
               <Button
+                v-if="!archiviato"
                 type="button"
                 variant="destructive-neutral"
                 size="sm"
@@ -256,6 +261,19 @@ const righe = computed<RigaStorico[]>(() =>
           </div>
 
           <MisureVisita :visita="riga.visita" />
+
+          <!-- Solo i valori principali: il resto è nella pagina della visita. -->
+          <section v-if="riga.visita.bia" class="mt-4 border-t border-(--div) pt-4" data-test="bia-breve">
+            <h4 class="font-heading text-base text-(--fg)">BIA</h4>
+            <dl class="mt-2 grid grid-cols-2 gap-x-6 gap-y-3 text-sm @min-[46rem]:grid-cols-4">
+              <div v-for="v in valoriBiaPrincipali(riga.visita)" :key="v.chiave" class="min-w-0">
+                <dt class="text-(--fg2)">{{ v.etichetta }}</dt>
+                <dd class="font-semibold tabular-nums text-(--fg)">
+                  {{ v.valore }} <span v-if="v.perc" class="block text-xs font-normal text-(--fg3) @min-[58rem]:inline">{{ v.perc }}</span>
+                </dd>
+              </div>
+            </dl>
+          </section>
         </div>
       </div>
     </div>
@@ -274,7 +292,7 @@ const righe = computed<RigaStorico[]>(() =>
       <AlertDialogHeader>
         <AlertDialogTitle>Eliminare la visita {{ visitaDaEliminare ? conArticolo('del', formattaDataItalianaConMese(visitaDaEliminare.dataVisita)) : '' }}?</AlertDialogTitle>
         <AlertDialogDescription>
-          L'operazione è irreversibile: tutti i dati registrati per questa visita (misurazioni, plicometria, circonferenze) andranno persi.
+          L'operazione è irreversibile: tutti i dati registrati per questa visita (misurazioni, BIA, plicometria, circonferenze) andranno persi.
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>

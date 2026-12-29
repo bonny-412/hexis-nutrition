@@ -1,9 +1,16 @@
-import type { NotaPiano, PianoAlimentareRigaLista } from '@/api/pianiAlimentari'
+import type { FormulaBmr, NotaPiano, PianoAlimentareRigaLista } from '@/api/pianiAlimentari'
 import { isoATimestamp } from '@/utils/data'
 
 export interface PianoConNote {
   piano: PianoAlimentareRigaLista
   note: NotaPiano[]
+}
+
+/** Da dove viene il fabbisogno stimato: completa «calcolato …». */
+export const ORIGINE_TDEE: Record<FormulaBmr, string> = {
+  BODYGRAM: 'dal metabolismo basale di BodyGram',
+  KATCH_MCARDLE: 'con la formula Katch-McArdle',
+  MIFFLIN_ST_JEOR: 'con la formula Mifflin-St Jeor',
 }
 
 const MS_PER_GIORNO = 24 * 60 * 60 * 1000

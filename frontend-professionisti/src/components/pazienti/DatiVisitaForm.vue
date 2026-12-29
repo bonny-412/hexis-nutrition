@@ -47,6 +47,8 @@ const props = defineProps<{
   altezzaSuggeritaCm?: number | null
   obiettivoSuggerito?: Visita['obiettivo'] | null
   parteDominanteSuggerita?: Visita['parteDominante']
+  /** Per riconoscere il file BIA di un'altra persona. */
+  paziente?: { nome: string; cognome: string; dataNascita: string | null }
 }>()
 
 function valoreIniziale(valore: number | null | undefined): string {
@@ -118,6 +120,7 @@ const errori = ref<Record<string, string>>({})
 const accordionAperto = ref('')
 const accordionPlicometriaAperto = ref('')
 const plicometriaForm = ref<InstanceType<typeof PlicometriaForm>>()
+const biaForm = ref<InstanceType<typeof BiaCaricamento>>()
 
 // --- GESTIONE FILTRI SU INPUT (LOGICA VUE UI) ---
 const MARCATORE_INVISIBILE = '​'
@@ -158,6 +161,26 @@ function onDataVisitaChange(valore: string) {
 }
 const onAltezzaInput = conFiltro(altezzaCm, (v) => filtraSoloCifre(v, 3), 'altezzaCm', erroreAltezza)
 const onPesoInput = conFiltro(pesoKg, filtraDecimaleItaliano, 'pesoKg', errorePeso)
+
+// --- BIA ---
+const misureVisita = computed(() => ({
+  dataVisita: dataVisita.value,
+  altezzaCm: erroreAltezza(altezzaCm.value) ? null : numeroItaliano(altezzaCm.value),
+  pesoKg: errorePeso(pesoKg.value) ? null : numeroItaliano(pesoKg.value),
+}))
+// Peso e altezza messi dall'esame: finché nessuno li tocca, o se sono vuoti, seguono l'esame scelto, altrimenti restano come sono.
+let pesoDaBia = ''
+let altezzaDaBia = ''
+function onMisureBia(misure: { pesoKg?: number; altezzaCm?: number }) {
+  if (!pesoKg.value || pesoKg.value === pesoDaBia) {
+    pesoKg.value = pesoDaBia = valoreIniziale(misure.pesoKg)
+    pulisciErroreSeCorretto('pesoKg', errorePeso, pesoKg.value)
+  }
+  if (!altezzaCm.value || altezzaCm.value === altezzaDaBia) {
+    altezzaCm.value = altezzaDaBia = misure.altezzaCm ? String(Math.round(misure.altezzaCm)) : ''
+    pulisciErroreSeCorretto('altezzaCm', erroreAltezza, altezzaCm.value)
+  }
+}
 
 // --- BMI (calcolato live da altezza e peso) ---
 const bmi = computed(() => {
@@ -223,7 +246,9 @@ function valida(): boolean {
     accordionPlicometriaAperto.value = 'plicometria'
   }
 
-  return Object.keys(nuoviErrori).length === 0 && plicometriaValida
+  const biaValida = biaForm.value?.valida() ?? true
+
+  return Object.keys(nuoviErrori).length === 0 && plicometriaValida && biaValida
 }
 
 function ottieniDati(): CreaVisitaRequest {
@@ -247,6 +272,7 @@ function ottieniDati(): CreaVisitaRequest {
     note: note.value || undefined,
     obiettivo: obiettivo.value,
     plicometria: plicometriaForm.value?.ottieniDati(),
+    bia: biaForm.value?.ottieniDati(),
   }
 }
 
@@ -270,7 +296,8 @@ function valorizzato(): boolean {
     circonferenzaPolpaccioDominante.value !== '' ||
     note.value !== '' ||
     obiettivo.value !== 'MANTENIMENTO' ||
-    (plicometriaForm.value?.valorizzato() ?? false)
+    (plicometriaForm.value?.valorizzato() ?? false) ||
+    (biaForm.value?.valorizzato() ?? false)
   )
 }
 
@@ -287,7 +314,7 @@ const firma = () => JSON.stringify([
 ])
 const firmaIniziale = firma()
 function modificato(): boolean {
-  return firma() !== firmaIniziale || (plicometriaForm.value?.modificato() ?? false)
+  return firma() !== firmaIniziale || (plicometriaForm.value?.modificato() ?? false) || (biaForm.value?.modificato() ?? false)
 }
 
 defineExpose({
@@ -295,6 +322,8 @@ defineExpose({
   ottieniDati,
   valorizzato,
   modificato,
+  /** `false` se il file della BIA sembra di un'altra persona e si vuole controllare prima di salvare. */
+  confermaPersona: () => biaForm.value?.confermaPersona() ?? Promise.resolve(true),
   /** Data scelta nel form, reattiva: da questa dipende l'appuntamento da concludere. */
   dataVisita,
 })
@@ -368,7 +397,15 @@ defineExpose({
       <ContatoreCaratteri :valore="note" :max="LIMITI_CAMPI.noteVisita" sempre />
     </div>
 
-    <BiaCaricamento class="mt-5" />
+    <div class="mt-5">
+      <BiaCaricamento
+        ref="biaForm"
+        :dati-iniziali="props.datiIniziali?.bia"
+        :paziente="props.paziente"
+        :visita="misureVisita"
+        @misure="onMisureBia"
+      />
+    </div>
 
     <Accordion v-model="accordionPlicometriaAperto" type="single" collapsible>
       <AccordionItem value="plicometria" class="border-t border-(--div)">

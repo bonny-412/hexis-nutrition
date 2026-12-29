@@ -66,7 +66,8 @@ const erroreVisite = ref(false)
 const visiteInCaricamento = ref(true)
 
 // Tab attivo nella sezione clinica
-const tabAttivo = ref<TabId>('panoramica')
+// `?sezione=storico`: dalla pagina di una visita si torna alle visite.
+const tabAttivo = ref<TabId>(TAB_DEFS.find((t) => t.id === route.query.sezione)?.id ?? 'panoramica')
 
 function onCambiaTab(valore: string | number) {
   tabAttivo.value = valore as TabId

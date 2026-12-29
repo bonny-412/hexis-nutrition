@@ -67,6 +67,14 @@ export function formattaDataItalianaConMese(dataIso: string): string {
     return `${giorno} ${nomeMese} ${anno}`
 }
 
+const MESI_ITALIANI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre']
+
+/** «14 dicembre 2026» da una data ISO, senza `Date` per lo stesso motivo di sopra. */
+export function dataPerEsteso(dataIso: string): string {
+    const [anno, mese, giorno] = dataIso.split('-')
+    return `${Number(giorno)} ${MESI_ITALIANI[Number(mese) - 1]} ${anno}`
+}
+
 /** «dal 12 lug 2026» ma «dall'11 lug 2026», «dell'8 ago»: la preposizione dipende da come si legge il giorno. */
 export function conArticolo(preposizione: 'dal' | 'Dal' | 'al' | 'del', data: string): string {
     return /^(8|11) /.test(data) ? `${preposizione}l'${data}` : `${preposizione} ${data}`

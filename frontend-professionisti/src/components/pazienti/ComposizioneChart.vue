@@ -62,7 +62,7 @@ function formattaTickData(tick: number | Date): string {
 function variazione(valore: number | null): string {
   if (valore === null || tuttiTimestamp.value.length < 2) return ''
   const arrotondata = +valore.toFixed(1)
-  return ` (${arrotondata > 0 ? '+' : ''}${formattaNumero(arrotondata, 1)}%)`
+  return ` (${arrotondata > 0 ? '+' : arrotondata < 0 ? '−' : ''}${formattaNumero(Math.abs(arrotondata), 1)}%)`
 }
 /**
  * Etichetta solo sull'ultimo punto di ogni serie, con il valore reale e la variazione che la linea mostra.

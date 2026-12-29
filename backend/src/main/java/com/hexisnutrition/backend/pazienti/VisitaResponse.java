@@ -1,5 +1,7 @@
 package com.hexisnutrition.backend.pazienti;
 
+import com.hexisnutrition.backend.pianialimentari.FormulaBmr;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -17,9 +19,11 @@ public record VisitaResponse(
         String parteDominante,
         String note,
         String obiettivo,
-        PlicometriaResponse plicometria
+        PlicometriaResponse plicometria,
+        BiaResponse bia,
+        TdeeResponse tdee
 ) {
-    public static VisitaResponse da(Visita visita, Plicometria plicometria) {
+    public static VisitaResponse da(Visita visita, Plicometria plicometria, Bia bia) {
         return new VisitaResponse(
                 visita.getId(),
                 visita.getDataVisita(),
@@ -33,7 +37,13 @@ public record VisitaResponse(
                 visita.getParteDominante() != null ? visita.getParteDominante().name() : null,
                 visita.getNote(),
                 visita.getObiettivo().name(),
-                plicometria != null ? PlicometriaResponse.da(plicometria) : null);
+                plicometria != null ? PlicometriaResponse.da(plicometria) : null,
+                bia != null ? BiaResponse.da(bia) : null,
+                visita.getTdeeKcal() != null
+                        ? new TdeeResponse(visita.getBmrKcal(), visita.getTdeeKcal(), visita.getFormulaBmr()) : null);
+    }
+
+    public record TdeeResponse(BigDecimal bmrKcal, BigDecimal tdeeKcal, FormulaBmr formula) {
     }
 
     public record Circonferenze(

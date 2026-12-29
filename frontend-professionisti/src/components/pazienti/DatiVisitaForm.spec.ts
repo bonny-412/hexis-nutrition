@@ -99,6 +99,7 @@ describe('DatiVisitaForm', () => {
           note: 'Nota precedente',
           obiettivo: 'DIMAGRIMENTO',
           plicometria: null,
+          bia: null, tdee: null,
         },
       },
     })
@@ -141,6 +142,7 @@ describe('DatiVisitaForm', () => {
           note: null,
           obiettivo: 'DIMAGRIMENTO',
           plicometria: null,
+          bia: null, tdee: null,
         },
       },
     })
