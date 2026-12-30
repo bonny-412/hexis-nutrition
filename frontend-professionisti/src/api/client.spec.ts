@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import {
-  apiRequest, ApiError, configureApiClient, eErroreConnessione, ErroreRete, ErroreTimeout, TIMEOUT_MS,
+  apiDownload, apiRequest, ApiError, configureApiClient, eErroreConnessione, ErroreRete, ErroreTimeout, TIMEOUT_MS,
 } from './client'
 
 describe('apiRequest', () => {
@@ -183,5 +183,43 @@ describe('apiRequest', () => {
 
     expect(await richiesta).toMatchObject({ status: 401 })
     expect(onUnauthorized).not.toHaveBeenCalled()
+  })
+})
+
+describe('apiDownload', () => {
+  beforeEach(() => {
+    configureApiClient({ getToken: () => 'il-token', onUnauthorized: () => {} })
+    vi.stubGlobal('fetch', vi.fn())
+  })
+
+  it('restituisce il file e il nome dato dal server', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response('contenuto', {
+      status: 200, headers: { 'Content-Disposition': 'attachment; filename="dati-rossi.zip"' },
+    }))
+
+    const { blob, nomeFile } = await apiDownload('/file')
+
+    expect(await blob.text()).toBe('contenuto')
+    expect(nomeFile).toBe('dati-rossi.zip')
+    const init = vi.mocked(fetch).mock.calls[0][1]
+    expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer il-token')
+  })
+
+  it('senza Content-Disposition il nome è null', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response('x', { status: 200 }))
+    expect((await apiDownload('/file')).nomeFile).toBeNull()
+  })
+
+  it('401 con un token: sessione scaduta', async () => {
+    const onUnauthorized = vi.fn()
+    configureApiClient({ getToken: () => 'il-token', onUnauthorized })
+    vi.mocked(fetch).mockResolvedValue(new Response('', { status: 401 }))
+    await expect(apiDownload('/file')).rejects.toMatchObject({ status: 401 })
+    expect(onUnauthorized).toHaveBeenCalled()
+  })
+
+  it('un errore del server è un ApiError, non un file', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response('errore', { status: 500 }))
+    await expect(apiDownload('/file')).rejects.toBeInstanceOf(ApiError)
   })
 })

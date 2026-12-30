@@ -1,5 +1,6 @@
 package com.hexisnutrition.backend.agenda;
 
+import com.hexisnutrition.backend.googlecalendar.GoogleAvvisoRepository;
 import com.hexisnutrition.backend.googlecalendar.GoogleCalendarAllineamento;
 import com.hexisnutrition.backend.notifiche.NotificheService;
 import com.hexisnutrition.backend.pazienti.Paziente;
@@ -34,17 +35,20 @@ public class AgendaService {
 
     private final NotificheService notificheService;
     private final GoogleCalendarAllineamento googleAllineamento;
+    private final GoogleAvvisoRepository googleAvvisoRepository;
 
     public AgendaService(AppuntamentoRepository appuntamentoRepository,
                          PazienteRepository pazienteRepository,
                          PazienteService pazienteService,
                          NotificheService notificheService,
-                         GoogleCalendarAllineamento googleAllineamento) {
+                         GoogleCalendarAllineamento googleAllineamento,
+                         GoogleAvvisoRepository googleAvvisoRepository) {
         this.appuntamentoRepository = appuntamentoRepository;
         this.pazienteRepository = pazienteRepository;
         this.pazienteService = pazienteService;
         this.notificheService = notificheService;
         this.googleAllineamento = googleAllineamento;
+        this.googleAvvisoRepository = googleAvvisoRepository;
     }
 
     @Transactional(readOnly = true)
@@ -163,6 +167,7 @@ public class AgendaService {
             throw new AppuntamentoNonValidoException("Solo le visite programmate sono modificabili");
         }
         boolean eraBlocco = app.getTipo() == TipoAppuntamento.BLOCCO;
+        UUID vecchioPaziente = app.getPazienteId();
         LocalDate vecchiaData = app.getData();
         LocalTime vecchiaOraInizio = app.getOraInizio();
         LocalDate vecchiaDataFine = app.getDataFine();
@@ -180,9 +185,17 @@ public class AgendaService {
         // L'entità è già modificata ma l'eccezione fa rollback: nulla viene persistito.
         verificaSovrapposizione(professionistaId, app, confermaSovrapposizione || intervalloInvariato);
         Appuntamento salvato = appuntamentoRepository.save(app);
+        if (vecchioPaziente != null && !vecchioPaziente.equals(salvato.getPazienteId())) {
+            eliminaAvvisi(professionistaId, salvato.getId());
+        }
         notificheService.riallinea(salvato);
         googleAllineamento.segna(professionistaId, salvato.getId());
         return AppuntamentoResponse.da(salvato, paziente);
+    }
+
+    /** Gli avvisi citano il paziente: senza questo legame, eliminandolo non si troverebbero più. */
+    private void eliminaAvvisi(UUID professionistaId, UUID appuntamentoId) {
+        googleAvvisoRepository.eliminaDegliAppuntamenti(professionistaId, List.of(appuntamentoId));
     }
 
     @Transactional
@@ -220,6 +233,7 @@ public class AgendaService {
                 annullaVisita(app);
             }
         } else {
+            eliminaAvvisi(professionistaId, app.getId());
             appuntamentoRepository.delete(app);
         }
     }
@@ -327,6 +341,7 @@ public class AgendaService {
             throw new AppuntamentoNonValidoException("Le visite si annullano, non si eliminano");
         }
         googleAllineamento.segna(professionistaId, app.getId());
+        eliminaAvvisi(professionistaId, app.getId());
         appuntamentoRepository.delete(app);
     }
 

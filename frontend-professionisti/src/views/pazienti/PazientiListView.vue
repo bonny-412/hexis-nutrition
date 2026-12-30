@@ -210,7 +210,7 @@ watch(() => route.query.statoAccount, (statoQuery) => {
 // contenere il nome di un paziente. Arrivando da un'altra pagina l'elenco riparte da capo.
 const DA_RICORDARE = { ricercaInput, ricercaEffettiva, statoAccount, obiettivo, dataUltimaVisitaDa, dataUltimaVisitaA, prossimaVisitaEntro, senzaPiano, mostraArchiviati, filtriAvanzatiAperti, ordinaPer, direzione, pagina }
 const daScheda = [window.history.state?.back, window.history.state?.forward].some((p) => typeof p === 'string' && p.startsWith('/pazienti/'))
-if (posizione && daScheda && !route.query.ricerca && !route.query.statoAccount && !route.query.piano) {
+if (posizione && daScheda && !route.query.ricerca && !route.query.statoAccount && !route.query.piano && !route.query.archiviati) {
   for (const [chiave, valore] of Object.entries(posizione)) (DA_RICORDARE as Record<string, { value: unknown }>)[chiave]!.value = valore
 }
 posizione = null
@@ -227,6 +227,13 @@ if (route.query.piano === 'nessuno') {
   direzione.value = 'desc'
   filtriAvanzatiAperti.value = true
   void router.replace({ query: { ...route.query, piano: undefined, ultimaVisitaDa: undefined } })
+}
+
+// Dalla scheda di un paziente appena eliminato: si riparte dagli archiviati, senza la ricerca con il suo nome.
+if (route.query.archiviati === '1') {
+  mostraArchiviati.value = true
+  filtriAvanzatiAperti.value = true
+  void router.replace({ query: { ...route.query, archiviati: undefined } })
 }
 
 watch(
@@ -372,6 +379,12 @@ async function onDeArchivia(paziente: Paziente) {
   } catch {
     toast.error('Non è stato possibile completare l\'operazione.')
   }
+}
+
+async function onEliminato() {
+  // Era l'ultimo della pagina: quella pagina non esiste più. Cambiando `pagina` la lista si ricarica da sola.
+  if (pagina.value > 0 && paginaDati.value?.contenuto.length === 1) pagina.value--
+  else await carica()
 }
 
 const conElementi = computed(() => haElementiInElenco(errore.value, caricamentoIniziale.value, paginaDati.value))
@@ -537,6 +550,7 @@ const conteggioTesto = computed(() => {
                   senza-apri-cartella
                   @archivia="onArchivia"
                   @de-archivia="onDeArchivia"
+                  @eliminato="onEliminato"
                 />
               </div>
             </div>
@@ -669,6 +683,7 @@ const conteggioTesto = computed(() => {
                     :mostra-archiviati="mostraArchiviati"
                     @archivia="onArchivia"
                     @de-archivia="onDeArchivia"
+                    @eliminato="onEliminato"
                   />
                 </TableCell>
               </TableRow>

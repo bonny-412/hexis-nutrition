@@ -3,7 +3,7 @@ title: Glossario
 tags: [glossario]
 stato: in-discussione
 creato: 2026-08-08
-aggiornato: 2026-11-26
+aggiornato: 2026-12-30
 fonti: [sorgenti/2026-08-08-scope-e-stack-iniziali.md, sorgenti/2026-08-08-brainstorming-fondamenta-e-scope-funzionale.md]
 ---
 
@@ -32,6 +32,7 @@ Fissate il 2026-11-26 (terzo giro di revisione UI, [`docs/ui-review-2026-11-26-g
 | Aprire una bozza di piano | "Completa" | "Modifica" |
 | Copiare un piano | "Duplica piano" | "Rinnova", "Duplica come nuovo piano" |
 | Riportare un paziente archiviato | "Ripristina paziente" | "De-archivia" |
+| Lasciare archiviato un paziente segnalato in Dashboard | "Tieni" | "Conserva", "Ignora" |
 | Aprire un paziente | "Apri scheda paziente" (icona cartella nelle tabelle) | "Apri cartella" |
 | Cercare in una lista | segnaposto "Cerca …" | "Filtra per …" |
 | Conferme distruttive | verbo + oggetto: "Elimina visita", "Archivia paziente" (rosso: cancella i futuri appuntamenti) | "Conferma" |

@@ -3,7 +3,7 @@ title: Contratti API
 tags: [api]
 stato: in-discussione
 creato: 2026-08-08
-aggiornato: 2026-12-29
+aggiornato: 2026-12-30
 fonti: [docs/superpowers/specs/2026-11-27-blocco-su-piu-giorni-design.md, docs/superpowers/specs/2026-11-10-agenda-design.md, decisioni/0007-appuntamenti-e-visite-registrate.md, sorgenti/2026-08-08-scope-e-stack-iniziali.md, sorgenti/2026-08-08-brainstorming-fondamenta-e-scope-funzionale.md, sorgenti/2026-08-09-migrazione-a-repo-unico.md, log.md#2026-09-03-handoff--modifica-anagrafica-paziente-e-creazionemodifica-visita, decisioni/0005-alimenti-bda-e-custom.md, docs/superpowers/specs/2026-09-12-piano-alimentare-design.md]
 ---
 
@@ -33,6 +33,12 @@ Endpoint del sotto-progetto "Fondamenta" (vedi [decisioni/0002](decisioni/0002-a
 | POST | `/pazienti/{id}/invito` | PROFESSIONISTA | Genera token invito e invia email; 409 se il paziente è già ATTIVO, 400 se il paziente è archiviato |
 | POST | `/pazienti/{id}/archivia` | PROFESSIONISTA | Archivia (soft-delete logico) il paziente, 204; idempotente. Dal 2026-11-15 elimina anche le sue visite `PROGRAMMATA` e i suoi promemoria **da adesso in avanti** (vedi sezione Agenda) |
 | POST | `/pazienti/{id}/de-archivia` | PROFESSIONISTA | De-archivia il paziente, 204; idempotente |
+| GET | `/pazienti/archiviati-da-rivedere` | PROFESSIONISTA | Dal 2026-12-30. Archiviati da almeno un anno e non tenuti nell'ultimo anno, dal più vecchio: `[{id, nome, cognome, archiviatoIl}]` |
+| POST | `/pazienti/{id}/conserva` | PROFESSIONISTA | Dal 2026-12-30. «Tieni»: resta archiviato e si ripropone dopo un altro anno, 204. 409 se non è archiviato, 404 se non esiste o è di un altro professionista |
+| DELETE | `/pazienti/{id}/conserva` | PROFESSIONISTA | Dal 2026-12-30. Annulla «Tieni»: il paziente torna subito tra quelli da rivedere, 204. 409 e 404 come sopra |
+| GET | `/pazienti/{id}/eliminazione` | PROFESSIONISTA | Dal 2026-12-30. Cosa sparirebbe eliminando il paziente: `{visite, piani, appuntamenti, statoGoogle}`; `statoGoogle` è lo stato del collegamento (`ATTIVO`, `DA_RIFARE`, `SCOLLEGANDO`, `SOSPESO`) o `null`. 404 se è di un altro professionista |
+| DELETE | `/pazienti/{id}` | PROFESSIONISTA | Dal 2026-12-30. **Eliminazione definitiva**, 204. 409 se il paziente non è archiviato, 404 se non esiste o è di un altro professionista. Tutto o niente, vedi [modello-dati](modello-dati.md) |
+| GET | `/pazienti/{id}/esportazione` | PROFESSIONISTA | Dal 2026-12-30. ZIP con `dati.html` (pagina leggibile, senza script né risorse esterne) e `dati.json` (`versioneFormato: 1`), anche per un paziente attivo. Nome del file in `Content-Disposition`, esposto al browser dal CORS; `Cache-Control: no-store`. 404 se è di un altro professionista |
 | POST | `/inviti/{token}/attiva` | pubblico (con token) | Il paziente imposta la password e attiva l'account; 400 se token non valido, 409 se l'email è già in uso da un account attivo |
 
 `POST /pazienti` richiede un oggetto `visita` obbligatorio nel body (altezza e peso obbligatori, le circonferenze sono opzionali, il blocco `plicometria` è opzionale e annidato dentro `visita`) — creato in transazione con l'anagrafica. `sesso` del paziente è obbligatorio (`M`/`F`/`ALTRO`) dal 2026-09-01; la plicometria è disponibile solo per `M`/`F`. Dettagli campo per campo in `VisitaRequest` e `PlicometriaRequest` (`backend/src/main/java/com/hexisnutrition/backend/pazienti/`).

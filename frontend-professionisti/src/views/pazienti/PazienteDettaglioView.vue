@@ -2,7 +2,7 @@
 import { portaFuoco } from '@/utils/fuoco'
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import AppShell from '@/components/AppShell.vue'
 import StatoVuoto from '@/components/StatoVuoto.vue'
@@ -10,7 +10,7 @@ import ErroreLista from '@/components/liste/ErroreLista.vue'
 import { dettaglio, invita, deArchivia, visite as caricaVisite, type Paziente, type Visita } from '@/api/pazienti'
 import { ApiError } from '@/api/client'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -29,12 +29,15 @@ import PazienteTabPianiAlimentari from '@/components/pazienti/PazienteTabPianiAl
 import PercorsoPaziente from '@/components/pazienti/PercorsoPaziente.vue'
 import PazienteStatoAccount from '@/components/pazienti/PazienteStatoAccount.vue'
 import { AREA_PAZIENTE_ATTIVA } from '@/config/funzioni'
+import PazienteMenuAzioni from '@/components/pazienti/PazienteMenuAzioni.vue'
+import EliminaPazienteDialog from '@/components/pazienti/EliminaPazienteDialog.vue'
+import { esportaPaziente } from '@/utils/esportaPaziente'
 import ModificaPazienteDialog from '@/components/pazienti/ModificaPazienteDialog.vue'
 import { prepareAndamento, type AndamentoPaziente } from '@/utils/andamento'
 import { conArticolo, formattaDataItalianaConMese } from '@/utils/data'
 import { ETICHETTE_OBIETTIVO } from '@/utils/visita'
 import { inizialiPaziente } from '@/utils/paziente'
-import { Archive, ArchiveRestore, ArrowLeft, CalendarCheck, CalendarPlus, CalendarX2, ChevronRight, ClipboardPlus, MoreHorizontal, Pencil, SearchX, Utensils, X } from '@lucide/vue'
+import { Archive, ArchiveRestore, ArrowLeft, CalendarCheck, CalendarPlus, CalendarX2, ChevronRight, ClipboardPlus, Download, Pencil, SearchX, Trash2, Utensils, X } from '@lucide/vue'
 
 const TAB_DEFS = [
   { id: 'panoramica', label: 'Panoramica', breve: 'Panoramica' },
@@ -46,6 +49,7 @@ const TAB_DEFS = [
 type TabId = (typeof TAB_DEFS)[number]['id']
 
 const route = useRoute()
+const router = useRouter()
 /** Sul telefono la fascia verde dice solo chi è e cosa fare; indicatori e curva stanno in Panoramica. */
 const telefono = useMediaQuery('(max-width: 639.98px)')
 const schermoGrande = useMediaQuery('(min-width: 1024px)')
@@ -58,6 +62,7 @@ const nonTrovato = ref(false)
 const invitoInCorso = ref(false)
 const mostraModificaAnagrafica = ref(false)
 const confermaDeArchiviaAperta = ref(false)
+const eliminaAperta = ref(false)
 const deArchiviazioneInCorso = ref(false)
 
 // Stato Visite e Andamento
@@ -151,6 +156,11 @@ async function onDeArchivia() {
     deArchiviazioneInCorso.value = false
     confermaDeArchiviaAperta.value = false
   }
+}
+
+/** `replace`: con «Indietro» non si torna alla scheda di chi non c'è più. */
+function onEliminato() {
+  void router.replace('/pazienti?archiviati=1')
 }
 
 onMounted(() => {
@@ -328,27 +338,32 @@ const dettagliTestata = computed(() => {
               <span>Nuova visita</span>
             </router-link>
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger as-child>
-              <Button variant="hero" size="icon" class="sm:hidden" aria-label="Altre azioni" data-test="paziente-altre-azioni">
-                <MoreHorizontal :size="16" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" class="w-56 p-1.5">
-              <DropdownMenuItem as-child class="cursor-pointer gap-2 px-2.5 py-1.5">
-                <router-link :to="`/piani-alimentari/nuovo?pazienteId=${paziente.id}`"><Utensils :size="16" /> Nuovo piano</router-link>
-              </DropdownMenuItem>
-              <DropdownMenuItem as-child class="cursor-pointer gap-2 px-2.5 py-1.5">
-                <router-link :to="linkNuovoAppuntamento"><CalendarPlus :size="16" /> Nuovo appuntamento</router-link>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <PazienteMenuAzioni>
+            <DropdownMenuItem as-child class="cursor-pointer gap-2 px-2.5 py-1.5 sm:hidden">
+              <router-link :to="`/piani-alimentari/nuovo?pazienteId=${paziente.id}`"><Utensils :size="16" /> Nuovo piano</router-link>
+            </DropdownMenuItem>
+            <DropdownMenuItem as-child class="cursor-pointer gap-2 px-2.5 py-1.5 sm:hidden">
+              <router-link :to="linkNuovoAppuntamento"><CalendarPlus :size="16" /> Nuovo appuntamento</router-link>
+            </DropdownMenuItem>
+            <DropdownMenuItem class="cursor-pointer gap-2 px-2.5 py-1.5" data-test="paziente-esporta" @click="esportaPaziente(paziente.id)">
+              <Download :size="16" /> Esporta i dati
+            </DropdownMenuItem>
+          </PazienteMenuAzioni>
         </div>
         <div v-else class="flex flex-wrap items-center gap-2">
           <Button type="button" variant="hero" @click="confermaDeArchiviaAperta = true">
             <ArchiveRestore :size="16" />
             <span>Ripristina paziente</span>
           </Button>
+          <PazienteMenuAzioni>
+            <DropdownMenuItem class="cursor-pointer gap-2 px-2.5 py-1.5" data-test="paziente-esporta" @click="esportaPaziente(paziente.id)">
+              <Download :size="16" /> Esporta i dati
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" class="cursor-pointer gap-2 px-2.5 py-1.5" data-test="paziente-elimina" @click="eliminaAperta = true">
+              <Trash2 :size="16" /> Elimina definitivamente
+            </DropdownMenuItem>
+          </PazienteMenuAzioni>
         </div>
       </div>
 
@@ -448,6 +463,8 @@ const dettagliTestata = computed(() => {
     :paziente="paziente"
     @aggiornato="onPazienteAggiornato"
   />
+
+  <EliminaPazienteDialog v-if="paziente?.archiviato" v-model:open="eliminaAperta" :paziente="paziente" @eliminato="onEliminato" />
 
   <AlertDialog v-if="paziente" v-model:open="confermaDeArchiviaAperta">
     <AlertDialogContent>

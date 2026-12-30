@@ -7,6 +7,7 @@ import com.hexisnutrition.backend.agenda.AppuntamentoNonValidoException;
 import com.hexisnutrition.backend.agenda.AppuntamentoRepository;
 import com.hexisnutrition.backend.agenda.StatoAppuntamento;
 import com.hexisnutrition.backend.email.EmailSender;
+import com.hexisnutrition.backend.googlecalendar.GoogleAvvisoRepository;
 import com.hexisnutrition.backend.googlecalendar.GoogleCalendarAllineamento;
 import com.hexisnutrition.backend.inviti.EmailGiaInUsoException;
 import com.hexisnutrition.backend.inviti.TipoToken;
@@ -71,6 +72,7 @@ public class PazienteService {
     private final BiaRepository biaRepository;
     private final AppuntamentoRepository appuntamentoRepository;
     private final GoogleCalendarAllineamento googleAllineamento;
+    private final GoogleAvvisoRepository googleAvvisoRepository;
     private final CalcolatoreTdee calcolatoreTdee;
 
     public PazienteService(PazienteRepository pazienteRepository,
@@ -85,7 +87,9 @@ public class PazienteService {
                             BiaRepository biaRepository,
                             AppuntamentoRepository appuntamentoRepository,
                             GoogleCalendarAllineamento googleAllineamento,
+                            GoogleAvvisoRepository googleAvvisoRepository,
                             CalcolatoreTdee calcolatoreTdee) {
+        this.googleAvvisoRepository = googleAvvisoRepository;
         this.calcolatoreTdee = calcolatoreTdee;
         this.googleAllineamento = googleAllineamento;
         this.appuntamentoRepository = appuntamentoRepository;
@@ -559,6 +563,10 @@ public class PazienteService {
         LocalDateTime adesso = AgendaTempo.adesso();
         List<UUID> daEliminare = appuntamentoRepository
                 .idFuturiDelPaziente(pazienteId, adesso.toLocalDate(), adesso.toLocalTime());
+        if (!daEliminare.isEmpty()) {
+            // Contengono il nome del paziente e dopo non si potrebbero più collegare a lui.
+            googleAvvisoRepository.eliminaDegliAppuntamenti(professionistaId, daEliminare);
+        }
         googleAllineamento.segnaTutti(professionistaId, daEliminare);
         appuntamentoRepository.eliminaFuturiDelPaziente(pazienteId, adesso.toLocalDate(), adesso.toLocalTime());
     }
@@ -568,6 +576,36 @@ public class PazienteService {
         Paziente paziente = dettaglio(professionistaId, pazienteId);
         paziente.setArchiviato(false);
         pazienteRepository.save(paziente);
+    }
+
+    /** Chi è archiviato da almeno un anno. Nessuno viene eliminato da solo: decide il professionista. */
+    public List<Paziente> archiviatiDaRivedere(UUID professionistaId) {
+        return pazienteRepository.archiviatiDaRivedere(professionistaId,
+                AgendaTempo.adesso().minusYears(1).atZone(AgendaTempo.FUSO).toInstant());
+    }
+
+    /** «Tieni»: resta archiviato e si ripropone dopo un altro anno. */
+    @Transactional
+    public void conserva(UUID professionistaId, UUID pazienteId) {
+        Paziente paziente = archiviato(professionistaId, pazienteId);
+        paziente.conserva();
+        pazienteRepository.save(paziente);
+    }
+
+    /** Si è premuto «Tieni» per sbaglio: torna subito tra quelli da rivedere. */
+    @Transactional
+    public void annullaConserva(UUID professionistaId, UUID pazienteId) {
+        Paziente paziente = archiviato(professionistaId, pazienteId);
+        paziente.annullaConserva();
+        pazienteRepository.save(paziente);
+    }
+
+    private Paziente archiviato(UUID professionistaId, UUID pazienteId) {
+        Paziente paziente = dettaglio(professionistaId, pazienteId);
+        if (!paziente.isArchiviato()) {
+            throw new PazienteNonArchiviatoException("Il paziente non è archiviato.");
+        }
+        return paziente;
     }
 
     @Transactional

@@ -5,6 +5,8 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import { toast } from 'vue-sonner'
 import PazienteDettaglioView from './PazienteDettaglioView.vue'
 import * as pazientiApi from '@/api/pazienti'
+import EliminaPazienteDialog from '@/components/pazienti/EliminaPazienteDialog.vue'
+import { esportaPaziente } from '@/utils/esportaPaziente'
 import * as pianiApi from '@/api/pianiAlimentari'
 import { ApiError } from '@/api/client'
 import type { Visita } from '@/api/pazienti'
@@ -13,6 +15,7 @@ import type { Visita } from '@/api/pazienti'
 vi.mock('@/config/funzioni', () => ({ AREA_PAZIENTE_ATTIVA: true }))
 vi.mock('@/api/pazienti')
 vi.mock('@/api/pianiAlimentari')
+vi.mock('@/utils/esportaPaziente')
 vi.mock('vue-sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }))
@@ -391,6 +394,36 @@ describe('PazienteDettaglioView', () => {
       expect(titolo.classes()).toEqual(expect.arrayContaining(['min-w-0', 'wrap-break-word']))
       expect(titolo.element.parentElement!.className).not.toContain('flex-wrap')
       expect(wrapper.get('[aria-label="Modifica dati anagrafici"]').classes()).toContain('shrink-0')
+    })
+  })
+
+  describe('esporta ed elimina', () => {
+    async function apriMenu(wrapper: Awaited<ReturnType<typeof montaConPaziente>>) {
+      await wrapper.find('[data-test="paziente-altre-azioni"]').trigger('click')
+      await flushPromises()
+    }
+    const voce = (nome: string) => document.querySelector<HTMLElement>(`[data-test="${nome}"]`)
+
+    it.each([false, true])('archiviato %s: esporta sempre, elimina solo se archiviato', async (archiviato) => {
+      const wrapper = await montaConPaziente({ archiviato })
+      await flushPromises()
+      await apriMenu(wrapper)
+      expect(voce('paziente-elimina') !== null).toBe(archiviato)
+      voce('paziente-esporta')!.click()
+      await flushPromises()
+      expect(esportaPaziente).toHaveBeenCalledWith('1')
+      wrapper.unmount()
+    })
+
+    it('dopo l\'eliminazione va agli archiviati, senza lasciare la scheda nella cronologia', async () => {
+      const wrapper = await montaConPaziente({ archiviato: true })
+      await flushPromises()
+      const router = wrapper.vm.$router
+      const replace = vi.spyOn(router, 'replace')
+      wrapper.findComponent(EliminaPazienteDialog).vm.$emit('eliminato')
+      await flushPromises()
+      expect(replace).toHaveBeenCalledWith('/pazienti?archiviati=1')
+      wrapper.unmount()
     })
   })
 })

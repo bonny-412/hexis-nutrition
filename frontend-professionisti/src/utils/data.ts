@@ -76,8 +76,8 @@ export function dataPerEsteso(dataIso: string): string {
 }
 
 /** «dal 12 lug 2026» ma «dall'11 lug 2026», «dell'8 ago»: la preposizione dipende da come si legge il giorno. */
-export function conArticolo(preposizione: 'dal' | 'Dal' | 'al' | 'del', data: string): string {
-    return /^(8|11) /.test(data) ? `${preposizione}l'${data}` : `${preposizione} ${data}`
+export function conArticolo(preposizione: 'il' | 'dal' | 'Dal' | 'al' | 'del', data: string): string {
+    return /^(8|11) /.test(data) ? `${preposizione === 'il' ? '' : preposizione}l'${data}` : `${preposizione} ${data}`
 }
 
 export function calcolaEta(dataNascita: string): number | null {

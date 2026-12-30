@@ -28,4 +28,9 @@ public interface GoogleAvvisoRepository extends JpaRepository<GoogleAvviso, UUID
     @Modifying
     @Query("delete from GoogleAvviso a where a.lettoIl is not null and a.lettoIl < :limite")
     int eliminaLettiPrimaDi(@Param("limite") Instant limite);
+
+    /** Il testo di un avviso contiene il nome del paziente: sparisce insieme agli appuntamenti a cui si riferisce. */
+    @Modifying
+    @Query("delete from GoogleAvviso a where a.professionistaId = :professionistaId and a.appuntamentoId in :ids")
+    void eliminaDegliAppuntamenti(@Param("professionistaId") UUID professionistaId, @Param("ids") Collection<UUID> ids);
 }

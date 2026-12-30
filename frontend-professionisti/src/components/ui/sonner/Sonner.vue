@@ -41,6 +41,8 @@ const delegatedProps = reactiveOmit(props, 'class', 'toastOptions')
     :toast-options="props.toastOptions ?? {
       classes: {
         toast: 'rounded-xl',
+        // Lontano dalla × di chiusura, che sta nell'angolo.
+        actionButton: '!mr-6',
         closeButton: '!rounded-lg !border-none !bg-transparent !text-(--fg3) hover:!text-(--fg) !top-2 !right-2 !transform-none',
       },
     }"

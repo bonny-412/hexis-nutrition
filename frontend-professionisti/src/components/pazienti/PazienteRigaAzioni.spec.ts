@@ -1,8 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import PazienteRigaAzioni from './PazienteRigaAzioni.vue'
+import EliminaPazienteDialog from './EliminaPazienteDialog.vue'
+import { esportaPaziente } from '@/utils/esportaPaziente'
 import type { Paziente } from '@/api/pazienti'
+
+vi.mock('@/api/pazienti')
+vi.mock('@/utils/esportaPaziente')
 
 function creaRouter() {
   return createRouter({
@@ -86,5 +91,34 @@ describe('PazienteRigaAzioni', () => {
 
     expect(wrapper.emitted('deArchivia')).toEqual([[pazienteArchiviato]])
     wrapper.unmount()
+  })
+
+  it('«Esporta i dati» c\'è sempre e scarica', async () => {
+    for (const archiviati of [false, true]) {
+      vi.mocked(esportaPaziente).mockClear()
+      const wrapper = await montaComponente(pazienteEsempio, archiviati)
+      await apriMenu(wrapper)
+      document.querySelector<HTMLElement>('[data-test="menu-esporta"]')?.click()
+      await flushPromises()
+      expect(esportaPaziente).toHaveBeenCalledWith('1')
+      wrapper.unmount()
+    }
+  })
+
+  it('«Elimina definitivamente» c\'è solo tra gli archiviati, e apre la conferma', async () => {
+    const attivo = await montaComponente(pazienteEsempio)
+    await apriMenu(attivo)
+    expect(document.querySelector('[data-test="menu-elimina"]')).toBeNull()
+    attivo.unmount()
+
+    const archiviato = await montaComponente(pazienteEsempio, true)
+    await apriMenu(archiviato)
+    document.querySelector<HTMLElement>('[data-test="menu-elimina"]')?.click()
+    await flushPromises()
+    const dialogo = archiviato.findComponent(EliminaPazienteDialog)
+    expect(dialogo.props('open')).toBe(true)
+    dialogo.vm.$emit('eliminato')
+    expect(archiviato.emitted('eliminato')).toEqual([[pazienteEsempio]])
+    archiviato.unmount()
   })
 })

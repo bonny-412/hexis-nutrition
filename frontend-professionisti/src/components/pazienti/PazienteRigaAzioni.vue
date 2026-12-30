@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { Paziente } from '@/api/pazienti'
+import EliminaPazienteDialog from '@/components/pazienti/EliminaPazienteDialog.vue'
+import { esportaPaziente } from '@/utils/esportaPaziente'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -19,7 +21,7 @@ import {
   AlertDialogCancel,
   AlertDialogAction,
 } from '@/components/ui/alert-dialog'
-import { Archive, ArchiveRestore, CalendarPlus, ClipboardPlus, FolderOpen, MoreHorizontal, Utensils, X } from '@lucide/vue'
+import { Archive, ArchiveRestore, CalendarPlus, ClipboardPlus, Download, FolderOpen, MoreHorizontal, Trash2, Utensils, X } from '@lucide/vue'
 
 const props = defineProps<{
   paziente: Paziente
@@ -31,9 +33,11 @@ const props = defineProps<{
 const emit = defineEmits<{
   archivia: [paziente: Paziente]
   deArchivia: [paziente: Paziente]
+  eliminato: [paziente: Paziente]
 }>()
 
 const confermaAperta = ref(false)
+const eliminaAperta = ref(false)
 
 function apriConferma() {
   confermaAperta.value = true
@@ -83,7 +87,15 @@ function confermaAzione() {
             Nuovo piano
           </router-link>
         </DropdownMenuItem>
-        <DropdownMenuSeparator v-if="!mostraArchiviati" />
+        <DropdownMenuItem v-if="mostraArchiviati" data-test="menu-de-archivia" class="cursor-pointer" @click="apriConferma">
+          <ArchiveRestore />
+          Ripristina paziente
+        </DropdownMenuItem>
+        <DropdownMenuItem data-test="menu-esporta" class="cursor-pointer" @click="esportaPaziente(paziente.id)">
+          <Download />
+          Esporta i dati
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem
           v-if="!mostraArchiviati"
           data-test="menu-archivia"
@@ -94,12 +106,14 @@ function confermaAzione() {
           <Archive />
           Archivia paziente
         </DropdownMenuItem>
-        <DropdownMenuItem v-else data-test="menu-de-archivia" class="cursor-pointer" @click="apriConferma">
-          <ArchiveRestore />
-          Ripristina paziente
+        <DropdownMenuItem v-else data-test="menu-elimina" variant="destructive" class="cursor-pointer" @click="eliminaAperta = true">
+          <Trash2 />
+          Elimina definitivamente
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+
+    <EliminaPazienteDialog v-if="mostraArchiviati" v-model:open="eliminaAperta" :paziente="paziente" @eliminato="emit('eliminato', paziente)" />
 
     <AlertDialog v-model:open="confermaAperta">
       <AlertDialogContent>

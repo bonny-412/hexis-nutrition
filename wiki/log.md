@@ -1748,3 +1748,39 @@ Segnato da Andrea: accesso a due fattori, impostato da una pagina di impostazion
 ## [2026-12-29] handoff | BIA finita, prossimo passo la messa online
 
 - Riassunto di chiusura in [stato](stato.md), tre domande per Edoardo in [domande aperte](domande-aperte.md).
+
+## [2026-12-30] ingest | Eliminare ed esportare un paziente: progetto da approvare
+
+- Andrea parte da qui per la messa online e sceglie lo ZIP con pagina e JSON ([fonte](sorgenti/2026-12-30-elimina-ed-esporta-zip.md)). Scritto il [progetto](../docs/superpowers/specs/2026-12-30-elimina-ed-esporta-paziente-design.md), nessun codice. Aggiornati [stato](stato.md) e [domande aperte](domande-aperte.md).
+
+## [2026-12-30] ingest | Eliminare ed esportare: progetto approvato, piano scritto
+
+- Approvato «con i test» ([fonte](sorgenti/2026-12-30-elimina-ed-esporta-approvato.md)). Scritto il [piano](../docs/superpowers/plans/2026-12-30-elimina-ed-esporta-paziente.md). Trovato leggendo il codice: gli avvisi di Google restano dopo l'archiviazione, corretto nel progetto. Aggiornati [stato](stato.md) e [domande aperte](domande-aperte.md).
+
+## [2026-12-30] ingest | Pazienti archiviati da più di un anno, segnalati in Dashboard
+
+- Deciso: niente cancellazione automatica, decide Edoardo ([fonte](sorgenti/2026-12-30-archiviati-da-un-anno.md)). Da fare dopo il lavoro in corso, vedi [domande aperte](domande-aperte.md).
+
+## [2026-12-30] ingest | Dopo il salvataggio della visita, e visita precedente da nascondere
+
+- Segnati in [stato](stato.md) tra i prossimi lavori ([fonte](sorgenti/2026-12-30-dopo-il-salvataggio-della-visita.md)).
+
+## [2026-12-30] handoff | Eliminare ed esportare un paziente: fatto
+
+- Eliminazione definitiva dei pazienti archiviati ed esportazione in ZIP, backend e frontend, provate dal vivo su `hexis_test`. Archiviando si cancellano ora anche gli avvisi di Google con il nome del paziente. Corretto un errore di tipo in `AgendaView.spec.ts` che fermava `npm run build`. Aggiornati [contratti API](api-contracts.md), [modello dati](modello-dati.md), [domande aperte](domande-aperte.md) e [stato](stato.md). In staging, non committato.
+
+## [2026-12-30] handoff | Archiviati da più di un anno in Dashboard, pagina della visita
+
+- Approvato da Andrea «con i test» ([fonte](sorgenti/2026-12-30-archiviati-e-pagina-visita-approvato.md)), fatto e provato dal vivo. Migrazione V49. Aggiornati [contratti API](api-contracts.md), [modello dati](modello-dati.md), [glossario](glossario.md), [domande aperte](domande-aperte.md) e [stato](stato.md). Non committato.
+
+## [2026-12-30] handoff | Giro di un agente su archiviati e pagina della visita
+
+- Otto difetti (nessuno grave) corretti con test e rifatti dal vivo; `POST /pazienti/{id}/conserva` risponde 409 se il paziente non è archiviato. Fatte anche le sue cinque proposte, chieste da Andrea: vedi il progetto. Aggiornati [contratti API](api-contracts.md) e il [progetto](../docs/superpowers/specs/2026-12-30-archiviati-e-pagina-visita-design.md).
+
+## [2026-12-30] ingest | Dashboard, «Da fare» diviso in tre card
+
+- Scelto da Andrea sul bozzetto ([fonte](sorgenti/2026-12-30-dashboard-tre-card.md)), fatto e provato dal vivo. Aggiornati [ADR 0011](decisioni/0011-gerarchia-dei-riquadri.md), [stato](stato.md) e il [progetto](../docs/superpowers/specs/2026-12-30-archiviati-e-pagina-visita-design.md). Non committato.
+
+## [2026-12-30] handoff | Chiusura: tre lavori finiti, prossimo passo le domande aperte
+
+- Nessun codice nuovo. In [stato](stato.md) lo stato di fine giornata, i due commit da fare in ordine e una traccia delle [domande aperte](domande-aperte.md) divisa tra Andrea, Edoardo e verifiche esterne. Non committato.

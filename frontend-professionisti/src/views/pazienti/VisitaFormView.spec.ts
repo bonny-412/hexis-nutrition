@@ -175,7 +175,7 @@ describe('VisitaFormView', () => {
     expect((wrapper.find('#altezza').element as HTMLInputElement).value).toBe('172')
   })
 
-  it('invia la nuova visita e naviga al dettaglio del paziente', async () => {
+  it('invia la nuova visita e apre la pagina della visita', async () => {
     vi.mocked(pazientiApi.dettaglio).mockResolvedValue(pazienteEsempio())
     vi.mocked(pazientiApi.visite).mockResolvedValue([])
     vi.mocked(pazientiApi.creaVisita).mockResolvedValue(visitaEsempio())
@@ -189,6 +189,26 @@ describe('VisitaFormView', () => {
 
     expect(pazientiApi.creaVisita).toHaveBeenCalledWith('1', expect.objectContaining({ altezzaCm: 178, pesoKg: 82.5 }), undefined, expect.any(String))
     expect(toast.success).toHaveBeenCalled()
+    expect(router.currentRoute.value.fullPath).toBe('/pazienti/1/visite/v1')
+  })
+
+  // Giro del 30/12/2026: da un modulo vuoto si finiva per registrare la visita due volte.
+  it('dopo il salvataggio «Indietro» non riapre il modulo', async () => {
+    vi.mocked(pazientiApi.dettaglio).mockResolvedValue(pazienteEsempio())
+    vi.mocked(pazientiApi.visite).mockResolvedValue([])
+    vi.mocked(pazientiApi.creaVisita).mockResolvedValue(visitaEsempio())
+    const router = creaRouter()
+    await router.push('/pazienti/1')
+    await router.push('/pazienti/1/visite/nuova')
+    const wrapper = mount({ template: '<router-view />' }, { global: { plugins: [router, createTestingPinia()] } })
+    await flushPromises()
+    await wrapper.find('#altezza').setValue('178')
+    await wrapper.find('#peso').setValue('82,5')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/pazienti/1/visite/v1')
+    router.back()
+    await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe('/pazienti/1')
   })
 
@@ -215,7 +235,7 @@ describe('VisitaFormView', () => {
     expect(chiavi).toHaveLength(2)
     expect(chiavi[0]).toEqual(expect.any(String))
     expect(chiavi[1]).toBe(chiavi[0])
-    expect(router.currentRoute.value.fullPath).toBe('/pazienti/1')
+    expect(router.currentRoute.value.fullPath).toBe('/pazienti/1/visite/v1')
   })
 
   // Difetto D1 del secondo giro (26/12/2026): il primo tentativo era riuscito e il peso è stato corretto dopo.
@@ -231,7 +251,7 @@ describe('VisitaFormView', () => {
         'CREAZIONE_GIA_RIUSCITA',
       ))
     vi.mocked(pazientiApi.aggiornaVisita).mockReset()
-    vi.mocked(pazientiApi.aggiornaVisita).mockResolvedValue(visitaEsempio())
+    vi.mocked(pazientiApi.aggiornaVisita).mockResolvedValue(visitaEsempio({ id: 'gia-creata' }))
     const { wrapper, router } = await monta('/pazienti/1/visite/nuova')
     await wrapper.find('#altezza').setValue('178')
     await wrapper.find('#peso').setValue('68')
@@ -243,10 +263,10 @@ describe('VisitaFormView', () => {
     await flushPromises()
 
     expect(pazientiApi.aggiornaVisita).toHaveBeenCalledExactlyOnceWith('1', 'gia-creata', expect.objectContaining({ pesoKg: 86 }))
-    expect(router.currentRoute.value.fullPath).toBe('/pazienti/1')
+    expect(router.currentRoute.value.fullPath).toBe('/pazienti/1/visite/gia-creata')
   })
 
-  it('aggiorna la visita esistente e naviga al dettaglio del paziente', async () => {
+  it('aggiorna la visita esistente e apre la pagina della visita', async () => {
     vi.mocked(pazientiApi.dettaglio).mockResolvedValue(pazienteEsempio())
     vi.mocked(pazientiApi.visite).mockResolvedValue([])
     vi.mocked(pazientiApi.dettaglioVisita).mockResolvedValue(visitaEsempio())
@@ -258,7 +278,7 @@ describe('VisitaFormView', () => {
     await flushPromises()
 
     expect(pazientiApi.aggiornaVisita).toHaveBeenCalledWith('1', 'v1', expect.any(Object))
-    expect(router.currentRoute.value.fullPath).toBe('/pazienti/1')
+    expect(router.currentRoute.value.fullPath).toBe('/pazienti/1/visite/v1')
   })
 
   it('mostra un errore se il paziente non viene trovato', async () => {
@@ -304,7 +324,7 @@ describe('VisitaFormView', () => {
   it.each([
     ['?da=visita', '/pazienti/1/visite/v1', 'Torna alla visita'],
     ['', '/pazienti/1', 'Torna al paziente'],
-  ])('dopo la modifica aperta con «%s» torna a %s', async (query, destinazione, etichetta) => {
+  ])('dalla modifica aperta con «%s» il salvataggio apre la visita, il ritorno porta a %s', async (query, destinazione, etichetta) => {
     vi.mocked(pazientiApi.dettaglio).mockResolvedValue(pazienteEsempio())
     vi.mocked(pazientiApi.visite).mockResolvedValue([visitaEsempio()])
     vi.mocked(pazientiApi.dettaglioVisita).mockResolvedValue(visitaEsempio())
@@ -312,7 +332,7 @@ describe('VisitaFormView', () => {
     const salvata = await monta(`/pazienti/1/visite/v1/modifica${query}`)
     await salvata.wrapper.find('form').trigger('submit')
     await flushPromises()
-    expect(salvata.router.currentRoute.value.fullPath).toBe(destinazione)
+    expect(salvata.router.currentRoute.value.fullPath).toBe('/pazienti/1/visite/v1')
 
     const annullata = await monta(`/pazienti/1/visite/v1/modifica${query}`)
     const link = annullata.wrapper.get('[data-test="link-indietro"]')

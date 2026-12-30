@@ -13,6 +13,8 @@ const props = defineProps<{
   visite: Visita[]
   /** In Panoramica: l'ultimo esame con i valori principali e il collegamento alla sua visita. */
   indirizzoVisita?: string
+  /** Nella pagina della visita, con l'interruttore spento. */
+  senzaDifferenze?: boolean
 }>()
 
 const valori = computed(() => valoriBia(props.visita))
@@ -24,13 +26,14 @@ const inFondo = computed(() => (!props.indirizzoVisita && composizione.value.len
 
 /** Solo nella pagina della visita: l'esame prima di questo, che può non essere della visita subito prima. */
 const precedente = computed(() => {
-  if (props.indirizzoVisita) return undefined
+  if (props.indirizzoVisita || props.senzaDifferenze) return undefined
   const aperta = props.visite.findIndex((v) => v.id === props.visita.id)
   return props.visite.slice(0, Math.max(aperta, 0)).findLast((v) => v.bia)
 })
 const differenze = computed(() => (precedente.value ? differenzeBia(props.visita, precedente.value) : {}))
 const daQuando = computed(() => {
   const prima = precedente.value?.dataVisita
+  if (prima === props.visita.dataVisita) return 'dall\'esame prima'
   return prima && conArticolo('dal', formattaDataBreve(prima, prima.slice(0, 4) !== props.visita.dataVisita.slice(0, 4)))
 })
 const origine = computed(() => {
@@ -60,7 +63,7 @@ const quanti = computed(() => puntiDaMostrare(puntiRxc(props.visite), props.visi
         <p class="mb-3 text-xs text-(--fg3)">
           {{ quanti > 1 ? `Divise per l’altezza, ${quanti} esami${indirizzoVisita ? '' : ' fino a questa visita'}.` : 'Divise per l’altezza.' }}
         </p>
-        <BiaGrafico :visite="visite" :visita-id="visita.id" />
+        <BiaGrafico :visite="visite" :visita-id="visita.id" :senza-differenze="senzaDifferenze" />
       </div>
 
       <div class="min-w-0">

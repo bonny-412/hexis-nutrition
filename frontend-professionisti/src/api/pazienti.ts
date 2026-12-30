@@ -1,5 +1,5 @@
 import type { FormulaBmr } from './pianiAlimentari'
-import { apiRequest } from './client'
+import { apiDownload, apiRequest } from './client'
 
 export interface Paziente {
   id: string
@@ -234,6 +234,49 @@ export function archivia(id: string): Promise<void> {
 
 export function deArchivia(id: string): Promise<void> {
   return apiRequest<void>(`/pazienti/${id}/de-archivia`, { method: 'POST' })
+}
+
+export interface ArchiviatoDaRivedere {
+  id: string
+  nome: string
+  cognome: string
+  archiviatoIl: string
+}
+
+/** Archiviati da più di un anno, dal più vecchio, esclusi quelli tenuti nell'ultimo anno. */
+export function archiviatiDaRivedere(): Promise<ArchiviatoDaRivedere[]> {
+  return apiRequest<ArchiviatoDaRivedere[]>('/pazienti/archiviati-da-rivedere')
+}
+
+/** «Tieni»: resta archiviato e si ripropone dopo un altro anno. */
+export function conserva(id: string): Promise<void> {
+  return apiRequest<void>(`/pazienti/${id}/conserva`, { method: 'POST' })
+}
+
+export function annullaConserva(id: string): Promise<void> {
+  return apiRequest<void>(`/pazienti/${id}/conserva`, { method: 'DELETE' })
+}
+
+/** Cosa sparirebbe eliminando il paziente; `statoGoogle` è null senza un collegamento a Google Calendar. */
+export interface RiepilogoEliminazione {
+  visite: number
+  piani: number
+  appuntamenti: number
+  statoGoogle: 'ATTIVO' | 'DA_RIFARE' | 'SCOLLEGANDO' | 'SOSPESO' | null
+}
+
+export function riepilogoEliminazione(id: string): Promise<RiepilogoEliminazione> {
+  return apiRequest<RiepilogoEliminazione>(`/pazienti/${id}/eliminazione`)
+}
+
+/** Definitivo, solo per un paziente archiviato (409 altrimenti). */
+export function elimina(id: string): Promise<void> {
+  return apiRequest<void>(`/pazienti/${id}`, { method: 'DELETE' })
+}
+
+/** Lo ZIP con tutti i dati del paziente. */
+export function esporta(id: string): Promise<{ blob: Blob; nomeFile: string | null }> {
+  return apiDownload(`/pazienti/${id}/esportazione`)
 }
 
 export function cerca(criteri: CriteriRicercaPazienti = {}): Promise<PaginaPazienti> {

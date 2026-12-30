@@ -3,7 +3,7 @@ title: 0011 - Gerarchia dei riquadri (protagonista, strumenti, contesto)
 tags: [adr, ui, frontend, layout]
 stato: in-discussione
 creato: 2026-11-26
-aggiornato: 2026-12-28
+aggiornato: 2026-12-30
 fonti: [../log.md]
 ---
 
@@ -20,7 +20,7 @@ Tre livelli, applicati per ora a **Dashboard** e **scheda paziente**:
 | Livello | Aspetto | Dove |
 |---|---|---|
 | Protagonista | card con ombra `--elev` (una per pagina o per tab) | Dashboard: "Prossimi impegni". Panoramica: grafico Composizione (il peso sta nella fascia dal 2026-12-22; il grafico BMI, doppione della fascia, tolto il 2026-12-23) |
-| Strumento | card piatta (bordo, nessuna ombra) | "Da fare", "Pazienti da richiamare", Profilo, card Plicometria e Circonferenze con dati |
+| Strumento | card piatta (bordo, nessuna ombra) | "Visite da concludere", "Piani", "Archiviati da più di un anno" (dal 2026-12-30, prima una sola card "Da fare" con cinque linguette), "Pazienti da richiamare", Profilo, card Plicometria e Circonferenze con dati |
 | Contesto | nessun riquadro, appoggiato allo sfondo, separatori sottili | striscia della settimana (dal 2026-12-22), contatori della Dashboard |
 
 Regola: un blocco con **azioni per riga** (pulsanti, "Completa", "Nuovo appuntamento") è uno strumento e resta in card. Il livello contesto è solo per numeri e informazioni da leggere. "Pazienti da richiamare" era stata provata senza riquadro e scartata da Andrea: una lista di righe con pulsanti, senza contorno, sembrava sciolta nella pagina.

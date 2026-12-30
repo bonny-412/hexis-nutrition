@@ -69,7 +69,8 @@ interface ApiRequestOptions {
   chiaveIdempotenza?: string
 }
 
-export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+/** Manda la richiesta e gestisce ciò che vale per tutte: token, limite di tempo, sessione scaduta, errori. */
+async function richiedi(path: string, options: ApiRequestOptions = {}): Promise<Response> {
   const token = getToken()
   const controllo = new AbortController()
   const timer = setTimeout(() => controllo.abort(), TIMEOUT_MS)
@@ -111,6 +112,11 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     if (response.status === 403 && token && codice === CODICE_DUE_FATTORI_DA_CONFIGURARE) onDueFattoriDaConfigurare()
     throw new ApiError(response.status, testo || 'Errore imprevisto', codice)
   }
+  return response
+}
+
+export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  const response = await richiedi(path, options)
 
   // Risposte senza corpo: non solo 204, anche 202 (scollegamento di Google Calendar, avviato in sottofondo).
   const testo = response.status === 204 ? '' : await response.text()
@@ -119,4 +125,11 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   }
 
   return JSON.parse(testo) as T
+}
+
+/** Scarica un file. Il nome è quello deciso dal server, null se non lo manda. */
+export async function apiDownload(path: string): Promise<{ blob: Blob; nomeFile: string | null }> {
+  const response = await richiedi(path)
+  const nomeFile = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? null
+  return { blob: await response.blob(), nomeFile }
 }

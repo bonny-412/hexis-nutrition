@@ -1,10 +1,14 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { enableAutoUnmount, mount, flushPromises } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import DashboardView from './DashboardView.vue'
 import DaFareCard from '@/components/dashboard/DaFareCard.vue'
+import ArchiviatiCard from '@/components/dashboard/ArchiviatiCard.vue'
+import EliminaPazienteDialog from '@/components/pazienti/EliminaPazienteDialog.vue'
 import * as pazientiApi from '@/api/pazienti'
+import { ApiError } from '@/api/client'
+import { toast } from 'vue-sonner'
 import * as agendaApi from '@/api/agenda'
 import * as pianiApi from '@/api/pianiAlimentari'
 import { aggiungiGiorni, inizioSettimana, oggiIso } from '@/utils/agenda'
@@ -17,6 +21,7 @@ vi.mock('@/api/pianiAlimentari')
 
 // L'orologio di `useAdesso` è condiviso: si ferma (e riparte con i timer finti) solo se le viste vengono smontate.
 enableAutoUnmount(afterEach)
+beforeEach(() => { vi.mocked(pazientiApi.archiviatiDaRivedere).mockReset().mockResolvedValue([]) })
 
 function creaRouter() {
   return createRouter({
@@ -35,13 +40,14 @@ function creaRouter() {
 }
 
 describe('DashboardView', () => {
-  it('mostra conteggi e un solo pannello Da fare e consente di cambiare tab da tastiera', async () => {
+  it('nella card «Piani» apre la prima linguetta con qualcosa e si cambia da tastiera', async () => {
     const router = creaRouter()
     await router.push('/')
     const wrapper = mount(DaFareCard, {
       props: {
         oggi: '2026-11-25',
         fineFinestraScadenze: '2026-12-02',
+        tuttoFallito: false,
         daConcludere: { voci: [], totale: 0 },
         senzaPiano: { voci: [], totale: 0 },
         senzaPianoDa: '2026-09-26',
@@ -55,16 +61,16 @@ describe('DashboardView', () => {
       },
       global: { plugins: [router] },
     })
-    const [, , scadenze, bozze, inviti] = wrapper.findAll('[role="tab"]')
+    const [senzaPiano, scadenze, bozze] = wrapper.findAll('[role="tab"]')
     expect(bozze?.text()).toContain('2')
     expect(bozze?.attributes('aria-selected')).toBe('true')
     expect(wrapper.text()).toContain('Piano di prova')
     expect(wrapper.get('a[href="/piani-alimentari?stato=BOZZA"]').text()).toContain('Vedi tutti')
 
-    await inviti?.trigger('keydown', { key: 'Enter' })
-    expect(inviti?.attributes('aria-selected')).toBe('true')
-    expect(scadenze?.attributes('aria-selected')).toBe('false')
-    expect(wrapper.text()).toContain('Tutti i pazienti sono stati invitati.')
+    await scadenze?.trigger('keydown', { key: 'Enter' })
+    expect(scadenze?.attributes('aria-selected')).toBe('true')
+    expect(senzaPiano?.attributes('aria-selected')).toBe('false')
+    expect(wrapper.text()).toContain('Nessun piano in scadenza.')
     expect(wrapper.text()).not.toContain('Piano di prova')
     wrapper.unmount()
   })
@@ -73,13 +79,74 @@ describe('DashboardView', () => {
     const vuoto = { voci: [], totale: 0 }
     const props = {
       oggi: '2026-12-28', fineFinestraScadenze: '2027-01-04', senzaPianoDa: '2026-10-29',
-      daConcludere: vuoto, senzaPiano: vuoto, inScadenza: vuoto, bozze: vuoto, maiInvitati: vuoto,
+      daConcludere: vuoto, senzaPiano: vuoto, inScadenza: vuoto, bozze: vuoto, maiInvitati: vuoto, tuttoFallito: false,
     }
     async function montaCard(parziale: object) {
       const router = creaRouter()
       await router.push('/')
-      return mount(DaFareCard, { props: { ...props, ...parziale } as never, global: { plugins: [router] } })
+      return mount(DaFareCard, { props: { ...props, ...parziale } as never, attachTo: document.body, global: { plugins: [router] } })
     }
+
+    const titoli = (w: VueWrapper) => w.findAll('h2').map((t) => t.text())
+    const visita = (id: string) => ({ id, tipo: 'VISITA_STUDIO', data: '2026-12-27', oraInizio: '09:00', pazienteId: id, pazienteNome: 'Anna', pazienteCognome: id })
+    const visite = { voci: ['a', 'b', 'c', 'd'].map(visita), totale: 4 }
+    const bozze = { voci: [{ id: 'b1', nome: 'Bozza di prova', pazienteNomeCompleto: 'Sara Conti' }], totale: 1 }
+    const fallito = { voci: null, totale: 0 }
+
+    it('visite e piani hanno ciascuno la sua card, che c’è solo se serve', async () => {
+      const wrapper = await montaCard({ daConcludere: visite, bozze })
+      expect(titoli(wrapper)).toEqual(['Visite da concludere', 'Piani'])
+      expect(wrapper.findAll('[role="tab"]').map((t) => t.text().replace(/\d+$/, '').trim())).toEqual(['Senza piano', 'Scadenze', 'Bozze'])
+      await wrapper.setProps({ bozze: vuoto } as never)
+      expect(titoli(wrapper)).toEqual(['Visite da concludere'])
+      await wrapper.setProps({ daConcludere: vuoto, bozze } as never)
+      expect(titoli(wrapper)).toEqual(['Piani'])
+    })
+
+    it('le visite da concludere sono contate, tre in vista e poi tutte', async () => {
+      const wrapper = await montaCard({ daConcludere: visite })
+      const card = wrapper.get('[data-test="da-fare-visite"]')
+      expect(card.get('header').text()).toContain('4')
+      expect(card.text()).toContain('Ieri alle 09:00')
+      expect(card.findAll('[data-test="da-fare-avvia-visita"]')).toHaveLength(3)
+      await card.get('[data-test="da-fare-visite-tutte"]').trigger('click')
+      expect(card.findAll('[data-test="da-fare-avvia-visita"]')).toHaveLength(4)
+    })
+
+    it('senza visite né piani resta solo «Niente in sospeso»', async () => {
+      const wrapper = await montaCard({})
+      expect(titoli(wrapper)).toEqual(['Da fare'])
+      expect(wrapper.text()).toContain('Niente in sospeso')
+    })
+
+    it('un caricamento fallito non passa per «Niente in sospeso»: la sua card lo dice, con Riprova', async () => {
+      const visiteFallite = await montaCard({ daConcludere: fallito })
+      expect(titoli(visiteFallite)).toEqual(['Visite da concludere'])
+      expect(visiteFallite.text()).toContain('Non è stato possibile caricare le visite da concludere.')
+      await visiteFallite.get('[data-test="da-fare-riprova"]').trigger('click')
+      expect(visiteFallite.emitted('riprova')).toHaveLength(1)
+
+      const pianiFalliti = await montaCard({ inScadenza: fallito })
+      expect(titoli(pianiFalliti)).toEqual(['Piani'])
+      await pianiFalliti.get('[data-test="da-fare-riprova"]').trigger('click')
+      expect(pianiFalliti.emitted('riprova')).toHaveLength(1)
+    })
+
+    it('gli inviti, quando ci sono, hanno la loro card', async () => {
+      const wrapper = await montaCard({ maiInvitati: { voci: [{ id: 'p1', nome: 'Luca', cognome: 'Verdi', email: 'luca@example.com' }], totale: 1 } })
+      expect(titoli(wrapper)).toEqual(['Pazienti da invitare'])
+      vi.mocked(pazientiApi.invita).mockResolvedValueOnce(undefined as never)
+      await wrapper.get('[data-test="da-fare-invita"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.emitted('invitato')).toEqual([['p1']])
+    })
+
+    it('da telefono le visite stanno in alto e il resto sotto', async () => {
+      expect(titoli(await montaCard({ daConcludere: visite, bozze, parte: 'visite' }))).toEqual(['Visite da concludere'])
+      expect(titoli(await montaCard({ daConcludere: visite, bozze, parte: 'resto' }))).toEqual(['Piani'])
+      expect(titoli(await montaCard({ parte: 'visite' }))).toEqual([])
+      expect(titoli(await montaCard({ parte: 'resto' }))).toEqual(['Da fare'])
+    })
 
     it('propone il piano a chi è stato visitato, e «Vedi tutti» porta i filtri', async () => {
       const wrapper = await montaCard({
@@ -94,11 +161,218 @@ describe('DashboardView', () => {
     })
 
     it('se non si è caricato niente offre Riprova', async () => {
-      const fallito = { voci: null, totale: 0 }
-      const wrapper = await montaCard({ daConcludere: fallito, senzaPiano: fallito, inScadenza: fallito, bozze: fallito, maiInvitati: fallito })
+      const wrapper = await montaCard({ daConcludere: fallito, senzaPiano: fallito, inScadenza: fallito, bozze: fallito, maiInvitati: fallito, tuttoFallito: true })
+      expect(titoli(wrapper)).toEqual(['Da fare'])
 
       await wrapper.get('button').trigger('click')
       expect(wrapper.emitted('riprova')).toHaveLength(1)
+    })
+
+    describe('archiviati da più di un anno', () => {
+      const archiviato = (id: string, nome: string) => ({ id, nome, cognome: 'Verdi', archiviatoIl: '2025-11-12' })
+      async function montaArchiviati(voci: ReturnType<typeof archiviato>[] | null, altro = {}) {
+        const router = creaRouter()
+        await router.push('/')
+        return mount(ArchiviatiCard, { props: { archiviati: { voci, totale: voci?.length ?? 0 }, ...altro }, attachTo: document.body, global: { plugins: [router] } })
+      }
+
+      it('la card c’è solo se c’è qualcuno', async () => {
+        expect(titoli(await montaArchiviati([]))).toEqual([])
+        const wrapper = await montaArchiviati([archiviato('p1', 'Luca')])
+        expect(titoli(wrapper)).toEqual(['Archiviati da più di un anno'])
+        expect(wrapper.text()).toContain('Luca Verdi')
+        expect(wrapper.text()).toContain('Archiviato il 12 nov 2025')
+        expect(wrapper.get('a').attributes('href')).toBe('/pazienti/p1')
+      })
+
+      it('«Tieni» lo conserva e lo segnala alla Dashboard; se fallisce resta', async () => {
+        const wrapper = await montaArchiviati([archiviato('p1', 'Luca')])
+        vi.mocked(pazientiApi.conserva).mockRejectedValueOnce(new Error('rete')).mockResolvedValueOnce(undefined)
+        const tieni = wrapper.get('[data-test="da-fare-tieni"]')
+        await tieni.trigger('click')
+        await flushPromises()
+        expect(wrapper.emitted('archiviatoRivisto')).toBeUndefined()
+        await tieni.trigger('click')
+        await flushPromises()
+        expect(pazientiApi.conserva).toHaveBeenLastCalledWith('p1')
+        expect(wrapper.emitted('archiviatoRivisto')).toEqual([['p1']])
+      })
+
+      async function montaDashboard(nomi: string[]) {
+        vi.mocked(pazientiApi.archiviatiDaRivedere).mockResolvedValueOnce(nomi.map((n) => archiviato(n, n)))
+        const router = creaRouter()
+        await router.push('/')
+        const wrapper = mount(DashboardView, { attachTo: document.body, global: { plugins: [router, createTestingPinia()] } })
+        await flushPromises()
+        const card = wrapper.getComponent(ArchiviatiCard)
+        return { wrapper, card, nomi: () => card.props('archiviati').voci?.map((p: { id: string }) => p.id) }
+      }
+
+      it('«Elimina» apre la finestra di quel paziente, e una volta eliminato la riga sparisce', async () => {
+        const { wrapper, card, nomi } = await montaDashboard(['p1', 'p2'])
+        card.vm.$emit('elimina', archiviato('p2', 'Sara'))
+        await flushPromises()
+        // Fuori dal riquadro, che esiste in due copie: ruotando il telefono la finestra resta aperta.
+        expect(card.findComponent(EliminaPazienteDialog).exists()).toBe(false)
+        const dialogo = wrapper.getComponent(EliminaPazienteDialog)
+        expect(dialogo.props()).toMatchObject({ open: true, paziente: { id: 'p2' } })
+        dialogo.vm.$emit('eliminato')
+        await flushPromises()
+        expect(nomi()).toEqual(['p1'])
+      })
+
+      it('se nel frattempo è stato ripristinato, la riga sparisce chiudendo la finestra', async () => {
+        const { wrapper, card, nomi } = await montaDashboard(['p1', 'p2'])
+        card.vm.$emit('elimina', archiviato('p2', 'Sara'))
+        await flushPromises()
+        const dialogo = wrapper.getComponent(EliminaPazienteDialog)
+        dialogo.vm.$emit('ripristinato')
+        await flushPromises()
+        expect(nomi()).toEqual(['p1', 'p2'])
+        dialogo.vm.$emit('update:open', false)
+        await flushPromises()
+        expect(nomi()).toEqual(['p1'])
+      })
+
+      it('«Elimina» sulla riga chiede di eliminare quel paziente', async () => {
+        const wrapper = await montaArchiviati([archiviato('p1', 'Luca'), archiviato('p2', 'Sara')])
+        await wrapper.findAll('[data-test="da-fare-elimina"]')[1]!.trigger('click')
+        expect(wrapper.emitted('elimina')).toMatchObject([[{ id: 'p2' }]])
+      })
+
+      it('«Tieni» su un paziente ripristinato altrove toglie la riga senza dire che resta archiviato', async () => {
+        const riuscito = vi.spyOn(toast, 'success')
+        const wrapper = await montaArchiviati([archiviato('p1', 'Luca')])
+        vi.mocked(pazientiApi.conserva).mockRejectedValueOnce(new ApiError(409, ''))
+        await wrapper.get('[data-test="da-fare-tieni"]').trigger('click')
+        await flushPromises()
+        expect(wrapper.emitted('archiviatoRivisto')).toEqual([['p1']])
+        expect(riuscito).not.toHaveBeenCalled()
+        riuscito.mockRestore()
+      })
+
+      it('tolta una riga il fuoco passa a quella che ne prende il posto, ma non si porta via a chi è altrove', async () => {
+        const voci = ['a', 'b', 'c'].map((id) => archiviato(id, id))
+        const wrapper = await montaArchiviati(voci)
+        vi.mocked(pazientiApi.conserva).mockResolvedValue(undefined)
+        const tieni = (i: number) => wrapper.findAll<HTMLButtonElement>('[data-test="da-fare-tieni"]')[i]!
+        tieni(1).element.focus()
+        await tieni(1).trigger('click')
+        await flushPromises()
+        await wrapper.setProps({ archiviati: { voci: [voci[0], voci[2]], totale: 2 } } as never)
+        await flushPromises()
+        expect(document.activeElement?.getAttribute('aria-label')).toBe('Tieni c Verdi')
+
+        // Chi intanto si è spostato altrove resta dov'è.
+        await tieni(1).trigger('click')
+        tieni(0).element.focus()
+        await wrapper.setProps({ archiviati: { voci: [voci[0]!], totale: 1 } })
+        await flushPromises()
+        expect(document.activeElement?.getAttribute('aria-label')).toBe('Tieni a Verdi')
+      })
+
+      it('rivisto l’ultimo la card sparisce e il fuoco passa al titolo di «Pazienti da richiamare»', async () => {
+        vi.mocked(pazientiApi.conserva).mockResolvedValue(undefined)
+        const { wrapper } = await montaDashboard(['p1'])
+        const tieni = wrapper.get<HTMLButtonElement>('[data-test="da-fare-tieni"]')
+        tieni.element.focus()
+        await tieni.trigger('click')
+        await flushPromises()
+        expect(wrapper.text()).not.toContain('Archiviati da più di un anno')
+        expect(document.activeElement?.textContent).toBe('Pazienti da richiamare')
+      })
+
+      it('dopo «Tieni» si può annullare, e se non riesce si può riprovare', async () => {
+        const riuscito = vi.spyOn(toast, 'success')
+        const fallito = vi.spyOn(toast, 'error')
+        const luca = archiviato('p1', 'Luca')
+        const wrapper = await montaArchiviati([luca])
+        vi.mocked(pazientiApi.conserva).mockResolvedValueOnce(undefined)
+        vi.mocked(pazientiApi.annullaConserva).mockRejectedValueOnce(new Error('rete')).mockResolvedValueOnce(undefined)
+        await wrapper.get('[data-test="da-fare-tieni"]').trigger('click')
+        await flushPromises()
+        const azione = (spia: typeof riuscito | typeof fallito) => (spia.mock.lastCall![1] as { action: { label: string; onClick: () => void } }).action
+        expect(azione(riuscito).label).toBe('Annulla')
+        azione(riuscito).onClick()
+        await flushPromises()
+        expect(wrapper.emitted('archiviatoRiproposto')).toBeUndefined()
+        expect(azione(fallito).label).toBe('Riprova')
+        azione(fallito).onClick()
+        await flushPromises()
+        expect(pazientiApi.annullaConserva).toHaveBeenLastCalledWith('p1')
+        expect(wrapper.emitted('archiviatoRiproposto')).toEqual([[luca]])
+        riuscito.mockRestore()
+        fallito.mockRestore()
+      })
+
+      it('annullando la riga torna al suo posto', async () => {
+        const { card, nomi } = await montaDashboard(['p1', 'p2'])
+        card.vm.$emit('archiviatoRivisto', 'p1')
+        await flushPromises()
+        card.vm.$emit('archiviatoRiproposto', { ...archiviato('p1', 'p1'), archiviatoIl: '2025-01-10' })
+        await flushPromises()
+        expect(nomi()).toEqual(['p1', 'p2'])
+      })
+
+      it('se non si caricano lo dice, con Riprova', async () => {
+        const wrapper = await montaArchiviati(null)
+        expect(wrapper.text()).toContain('Non è stato possibile caricare i pazienti archiviati da più di un anno.')
+        await wrapper.get('[data-test="da-fare-riprova"]').trigger('click')
+        expect(wrapper.emitted('riprova')).toHaveLength(1)
+        // Fallito tutto, lo dice già la card «Da fare».
+        expect(titoli(await montaArchiviati(null, { senzaErrore: true }))).toEqual([])
+      })
+
+      it('con molti ne mostra tre, poi tutti', async () => {
+        const wrapper = await montaArchiviati(['a', 'b', 'c', 'd'].map((id) => archiviato(id, id)))
+        expect(wrapper.findAll('[data-test="da-fare-tieni"]')).toHaveLength(3)
+        await wrapper.get('[data-test="da-fare-archiviati-tutti"]').trigger('click')
+        expect(wrapper.findAll('[data-test="da-fare-tieni"]')).toHaveLength(4)
+      })
+
+      it('la Dashboard li carica e toglie la riga dopo la scelta', async () => {
+        vi.mocked(pazientiApi.archiviatiDaRivedere).mockResolvedValueOnce([archiviato('p1', 'Zeno')])
+        const router = creaRouter()
+        await router.push('/')
+        const wrapper = mount(DashboardView, { global: { plugins: [router, createTestingPinia()] } })
+        await flushPromises()
+        const card = wrapper.getComponent(ArchiviatiCard)
+        expect(card.props('archiviati')).toMatchObject({ totale: 1, voci: [{ nome: 'Zeno' }] })
+        card.vm.$emit('archiviatoRivisto', 'p1')
+        await flushPromises()
+        expect(card.props('archiviati')).toEqual({ totale: 0, voci: [] })
+        wrapper.unmount()
+      })
+    })
+
+    it('le card sono in ordine di urgenza a ogni larghezza', async () => {
+      const originale = window.matchMedia
+      const ieri = aggiungiGiorni(oggiIso(), -1)
+      const ordine = async (larghezza: number) => {
+        window.matchMedia = ((query: string) => {
+          const min = /min-width: ([\d.]+)/.exec(query), max = /max-width: ([\d.]+)/.exec(query)
+          return { matches: (!min || larghezza >= +min[1]!) && (!max || larghezza <= +max[1]!), media: query, addEventListener() {}, removeEventListener() {} }
+        }) as never
+        vi.mocked(pazientiApi.conteggioAttivi).mockResolvedValue(3)
+        vi.mocked(pazientiApi.cerca).mockResolvedValue({ contenuto: [], totaleElementi: 0 } as never)
+        vi.mocked(pianiApi.cerca).mockResolvedValue({ contenuto: [{ id: 'b1', nome: 'Bozza', pazienteNomeCompleto: 'Sara Conti', dataFine: null }], totaleElementi: 1 } as never)
+        vi.mocked(agendaApi.elenco).mockResolvedValue([{ ...visita('p1'), stato: 'PROGRAMMATA', data: ieri, durataMinuti: 60, dataFine: null }] as never)
+        vi.mocked(pazientiApi.archiviatiDaRivedere).mockResolvedValue([{ id: 'p9', nome: 'Zeno', cognome: 'Verdi', archiviatoIl: '2025-11-12' }])
+        const router = creaRouter()
+        await router.push('/')
+        const wrapper = mount(DashboardView, { global: { plugins: [router, createTestingPinia()] } })
+        await flushPromises()
+        const nomi = titoli(wrapper).filter((t) => /Prossimi|concludere|Piani|richiamare|Archiviati/.test(t))
+        wrapper.unmount()
+        return nomi
+      }
+      try {
+        expect(await ordine(1440)).toEqual(['Prossimi impegni', 'Pazienti da richiamare', 'Archiviati da più di un anno', 'Visite da concludere', 'Piani'])
+        expect(await ordine(1000)).toEqual(['Prossimi impegni', 'Visite da concludere', 'Piani', 'Pazienti da richiamare', 'Archiviati da più di un anno'])
+        expect(await ordine(375)).toEqual(['Visite da concludere', 'Prossimi impegni', 'Piani', 'Pazienti da richiamare', 'Archiviati da più di un anno'])
+      } finally {
+        window.matchMedia = originale
+      }
     })
 
     it('la Dashboard cerca chi è stato visitato negli ultimi 60 giorni e non ha un piano', async () => {

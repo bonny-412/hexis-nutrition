@@ -76,6 +76,14 @@ public class Paziente {
     @Column(nullable = false)
     private boolean archiviato = false;
 
+    /** Nullo finché non è archiviato (V49). */
+    @Column(name = "archiviato_il")
+    private Instant archiviatoIl;
+
+    /** Ultima volta che si è scelto di tenerlo archiviato: la Dashboard lo ripropone dopo un altro anno. */
+    @Column(name = "conservato_il")
+    private Instant conservatoIl;
+
     @Column(name = "creato_il", nullable = false)
     private Instant creatoIl = Instant.now();
 
@@ -240,7 +248,25 @@ public class Paziente {
         return archiviato;
     }
 
+    /** Archiviare di nuovo chi lo è già non sposta la data; il ripristino azzera il conto. */
     public void setArchiviato(boolean archiviato) {
+        if (archiviato == this.archiviato) return;
         this.archiviato = archiviato;
+        this.archiviatoIl = archiviato ? Instant.now() : null;
+        this.conservatoIl = null;
     }
+
+    public Instant getArchiviatoIl() {
+        return archiviatoIl;
+    }
+
+    public void conserva() {
+        this.conservatoIl = Instant.now();
+    }
+
+    public void annullaConserva() {
+        this.conservatoIl = null;
+    }
+
+    public Instant getCreatoIl() { return creatoIl; }
 }

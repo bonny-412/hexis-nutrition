@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
+import { scaricaBlob } from '@/utils/scarica'
 import { Check, Copy, Download, Loader2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -29,14 +30,7 @@ async function copia() {
 
 function scarica() {
   const blob = new Blob([`Codici di recupero Hexis\nOgni codice vale una sola volta.\n\n${testo.value}\n`], { type: 'text/plain' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'hexis-codici-recupero.txt'
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(url)
+  scaricaBlob(blob, 'hexis-codici-recupero.txt')
 }
 </script>
 

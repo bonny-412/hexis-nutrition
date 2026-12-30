@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -66,5 +67,15 @@ public class RegistroIdempotenza {
     public int cancellaPiuVecchieDi(Duration eta) {
         return jdbc.update("DELETE FROM richieste_idempotenti WHERE creata_il < ?",
                 Timestamp.from(Instant.now().minus(eta)));
+    }
+
+    /** Le risposte salvate dell'utente che contengono uno degli id (percorso o corpo): servono a eliminare un paziente. */
+    public void eliminaCheContengono(UUID utenteId, Collection<UUID> ids) {
+        for (UUID id : ids) {
+            jdbc.update("""
+                    DELETE FROM richieste_idempotenti
+                    WHERE utente_id = ? AND (position(? in percorso) > 0 OR position(? in corpo) > 0)
+                    """, utenteId, id.toString(), id.toString());
+        }
     }
 }

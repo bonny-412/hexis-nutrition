@@ -250,6 +250,7 @@ async function onSubmit() {
   inCorso.value = true
   try {
     const dati = datiVisitaForm.value!.ottieniDati()
+    let idSalvata = visitaId
     if (modalitaModifica.value && visitaId) {
       await aggiornaVisita(paziente.value.id, visitaId, dati)
       toast.success('Visita aggiornata.')
@@ -258,7 +259,7 @@ async function onSubmit() {
       const pazienteId = paziente.value.id
       const collegato = appuntamentoId.value
       let corretta = false
-      await creazione.salva(
+      const salvata = await creazione.salva(
         (chiave) => {
           appuntamentiTentati.add(collegato)
           return creaVisita(pazienteId, dati, collegato, chiave)
@@ -268,13 +269,16 @@ async function onSubmit() {
           return aggiornaVisita(pazienteId, creata.id, dati)
         },
       )
+      idSalvata = salvata.id
       // Correggere la visita non tocca l'agenda: se nel frattempo è cambiato il collegamento, va detto.
       if (corretta && [...appuntamentiTentati].some((id) => id !== collegato)) {
         toast.success("Visita registrata. L'agenda era già stata aggiornata al primo tentativo: controlla l'appuntamento.")
       } else toast.success(collegato ? 'Visita registrata e appuntamento concluso.' : 'Visita registrata.')
     }
     consentiUscita()
-    router.push(paginaVisita ?? `/pazienti/${paziente.value.id}`)
+    // Si apre la visita, per ricontrollare subito ciò che si è inserito. `replace`: «Indietro» non riapre un modulo
+    // vuoto, da cui la visita verrebbe registrata due volte.
+    router.replace(`/pazienti/${paziente.value.id}/visite/${idSalvata}`)
   } catch (errore) {
     const collegato = appuntamentoId.value
     // Un 400 può riguardare anche un valore della visita: l'appuntamento c'entra solo se è il server a nominarlo.

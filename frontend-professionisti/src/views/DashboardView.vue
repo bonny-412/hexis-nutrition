@@ -4,14 +4,17 @@ import { computed, ref, onMounted, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import AppShell from '@/components/AppShell.vue'
 import CaricamentoLista from '@/components/liste/CaricamentoLista.vue'
-import { conteggioAttivi, cerca as cercaPazienti, dettaglio as dettaglioPaziente, type Paziente } from '@/api/pazienti'
+import { archiviatiDaRivedere, type ArchiviatoDaRivedere, conteggioAttivi, cerca as cercaPazienti, dettaglio as dettaglioPaziente, type Paziente } from '@/api/pazienti'
 import { elenco as elencoAgenda, type Appuntamento } from '@/api/agenda'
 import { cerca as cercaPiani, type PianoAlimentareRigaLista } from '@/api/pianiAlimentari'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Plus, ChevronDown, UserPlus, ClipboardPlus, CalendarPlus, CalendarDays, CalendarX2, ChevronRight, Play, Utensils, Video, StickyNote, RotateCcw } from '@lucide/vue'
 import StatoVuoto from '@/components/StatoVuoto.vue'
-import DaFareCard, { type GruppoDaFare } from '@/components/dashboard/DaFareCard.vue'
+import EliminaPazienteDialog from '@/components/pazienti/EliminaPazienteDialog.vue'
+import ArchiviatiCard from '@/components/dashboard/ArchiviatiCard.vue'
+import DaFareCard from '@/components/dashboard/DaFareCard.vue'
+import type { GruppoDaFare } from '@/components/dashboard/daFare'
 import ProteggiAccessoAvviso from '@/components/dashboard/ProteggiAccessoAvviso.vue'
 import GiornataTimeline from '@/components/dashboard/GiornataTimeline.vue'
 import ProssimiInFascia from '@/components/dashboard/ProssimiInFascia.vue'
@@ -29,7 +32,7 @@ import { AREA_PAZIENTE_ATTIVA } from '@/config/funzioni'
 
 /** Numero massimo di visite nella card "Prossimi impegni". */
 const MAX_PROSSIME_VISITE = 6
-/** Righe per gruppo nella card "Da fare": oltre compare "Vedi tutti". */
+/** Righe per gruppo tra le cose da fare: oltre compare "Vedi tutti". */
 const MAX_DA_FARE = 3
 /** Quanto indietro si cercano le visite da concludere: oltre, di solito non servono più. */
 const GIORNI_DA_CONCLUDERE = 30
@@ -40,8 +43,10 @@ const GIORNI_SENZA_PIANO = 60
 const GIORNI_PROSSIMO = 30
 
 const auth = useAuthStore()
-/** Sul telefono la fascia elenca i prossimi impegni e «Da fare» sale subito sotto. */
+/** Sul telefono la fascia elenca i prossimi impegni e le visite da concludere salgono subito sotto. */
 const telefono = useMediaQuery('(max-width: 639.98px)')
+/** Come `xl` di Tailwind: sotto, una colonna sola e le cose da fare vengono prima dei pazienti da richiamare. */
+const dueColonne = useMediaQuery('(min-width: 1280px)')
 const adesso = useAdesso()
 const pazientiAttivi = ref<number | null>(null)
 /** Nessun paziente, nemmeno archiviato: un riquadro invita a creare il primo e quelli senza dati non si mostrano. */
@@ -72,8 +77,12 @@ const pianiInScadenza = ref<GruppoDaFare<PianoAlimentareRigaLista>>({ voci: [], 
 const senzaPiano = ref<GruppoDaFare<Paziente>>({ voci: [], totale: 0 })
 const senzaPianoDa = computed(() => aggiungiGiorni(oggi.value, -GIORNI_SENZA_PIANO))
 const maiInvitati = ref<GruppoDaFare<Paziente>>({ voci: [], totale: 0 })
+const archiviati = ref<GruppoDaFare<ArchiviatoDaRivedere>>({ voci: [], totale: 0 })
 const caricamentoDaFare = ref(true)
 const daFareInCaricamento = computed(() => caricamentoDaFare.value || (agenda.value === null && !erroreAgenda.value))
+/** Non si è caricato nessun gruppo: lo dice una card sola. */
+const daFareFallito = computed(() =>
+  [visiteDaConcludere, senzaPiano, pianiInScadenza, pianiInBozza, ...(AREA_PAZIENTE_ATTIVA ? [maiInvitati] : [])].every((g) => g.value.voci === null))
 const daFare = computed(() => ({
   daConcludere: visiteDaConcludere.value,
   senzaPiano: senzaPiano.value,
@@ -81,9 +90,37 @@ const daFare = computed(() => ({
   inScadenza: pianiInScadenza.value,
   bozze: pianiInBozza.value,
   maiInvitati: maiInvitati.value,
+  tuttoFallito: daFareFallito.value,
+  caricamento: daFareInCaricamento.value,
   oggi: oggi.value,
   fineFinestraScadenze: fineFinestraScadenze.value,
 }))
+
+/** Tenuto o eliminato: esce dall'elenco senza ricaricare la pagina. */
+function onArchiviatoRivisto(id: string) {
+  const voci = archiviati.value.voci?.filter((p) => p.id !== id)
+  if (voci) archiviati.value = { voci, totale: voci.length }
+}
+
+/** Annullato «Tieni»: torna al suo posto, dal più vecchio. */
+function onArchiviatoRiproposto(p: ArchiviatoDaRivedere) {
+  const altri = archiviati.value.voci?.filter(({ id }) => id !== p.id)
+  if (altri) archiviati.value = { voci: [...altri, p].sort((x, y) => x.archiviatoIl.localeCompare(y.archiviatoIl)), totale: altri.length + 1 }
+}
+
+// La finestra sta qui e non nella card, che cambia posto con la larghezza: ruotando il telefono si chiuderebbe.
+const daEliminare = ref<ArchiviatoDaRivedere | null>(null)
+const eliminaAperta = ref(false)
+const ripristinato = ref(false)
+function onElimina(p: ArchiviatoDaRivedere) {
+  daEliminare.value = p
+  ripristinato.value = false
+  eliminaAperta.value = true
+}
+// Ripristinato altrove: prima si legge la spiegazione, poi la riga sparisce.
+watch(eliminaAperta, (aperta) => {
+  if (!aperta && ripristinato.value && daEliminare.value) onArchiviatoRivisto(daEliminare.value.id)
+})
 
 /** Dopo "Invita" il paziente esce dal gruppo senza ricaricare la pagina. */
 function onInvitato(id: string) {
@@ -270,7 +307,7 @@ async function caricaAgenda() {
 /** Le liste di "Da fare" si caricano insieme; una che fallisce non blocca le altre. */
 async function caricaDaFare() {
   const richiesta = ++richiestaDaFare
-  const [scadenza, bozze, inviti, visitati] = await Promise.allSettled([
+  const [scadenza, bozze, inviti, visitati, vecchi] = await Promise.allSettled([
     cercaPiani({ stato: 'ATTIVO', dataFineDa: oggi.value, dataFineA: fineFinestraScadenze.value, ordinaPer: 'dataFine', direzione: 'asc', dimensione: MAX_DA_FARE }),
     cercaPiani({ stato: 'BOZZA', ordinaPer: 'aggiornatoIl', direzione: 'desc', dimensione: MAX_DA_FARE }),
     // Senza area paziente gli inviti non si mostrano: niente richiesta.
@@ -278,12 +315,15 @@ async function caricaDaFare() {
       ? cercaPazienti({ statoAccount: 'MAI_INVITATO', archiviato: false, ordinaPer: 'cognome', direzione: 'asc', dimensione: MAX_DA_FARE })
       : Promise.resolve<{ contenuto: Paziente[]; totaleElementi: number }>({ contenuto: [], totaleElementi: 0 }),
     cercaPazienti({ senzaPiano: true, dataUltimaVisitaDa: senzaPianoDa.value, archiviato: false, ordinaPer: 'dataUltimaVisita', direzione: 'desc', dimensione: MAX_DA_FARE }),
+    archiviatiDaRivedere(),
   ])
   if (richiesta !== richiestaDaFare) return
   pianiInScadenza.value = gruppo(scadenza)
   pianiInBozza.value = gruppo(bozze)
   maiInvitati.value = gruppo(inviti)
   senzaPiano.value = gruppo(visitati)
+  const elenco = vecchi.status === 'fulfilled' && Array.isArray(vecchi.value) ? vecchi.value : null
+  archiviati.value = { voci: elenco, totale: elenco?.length ?? 0 }
   caricamentoDaFare.value = false
 }
 
@@ -380,10 +420,7 @@ watch(oggi, caricaTutto)
     <ProteggiAccessoAvviso v-if="!telefono" class="mt-4" />
 
     <PrimoPazienteCard v-if="telefono && senzaPazienti" class="mt-4" />
-    <template v-else-if="telefono">
-      <CaricamentoLista v-if="daFareInCaricamento" class="mt-4 rounded-2xl border border-(--bd) bg-(--surf)" etichetta="Caricamento delle attività da fare" :righe="3" data-test="dashboard-da-fare-skeleton" />
-      <DaFareCard v-else class="mt-4" v-bind="daFare" @invitato="onInvitato" @riprova="riprovaDaFare" />
-    </template>
+    <DaFareCard v-else-if="telefono" class="mt-4" parte="visite" v-bind="daFare" @riprova="riprovaDaFare" />
 
     <!-- La settimana a colpo d'occhio, subito sotto il saluto: ogni giorno apre l'agenda su quella data. -->
     <SettimanaStrip class="mt-4" :oggi="oggi" :appuntamenti="agendaSettimana" :errore="erroreAgenda" />
@@ -466,7 +503,9 @@ watch(oggi, caricaTutto)
           </div>
         </section>
 
+        <DaFareCard v-if="!senzaPazienti && !dueColonne" :parte="telefono ? 'resto' : undefined" v-bind="daFare" @invitato="onInvitato" @riprova="riprovaDaFare" />
         <PazientiDaRichiamareCard v-if="!senzaPazienti" :oggi="oggi" />
+        <ArchiviatiCard v-if="!senzaPazienti && dueColonne" :archiviati="archiviati" :senza-errore="daFareInCaricamento || daFareFallito" @archiviato-rivisto="onArchiviatoRivisto" @archiviato-riproposto="onArchiviatoRiproposto" @elimina="onElimina" @riprova="riprovaDaFare" />
       </div>
 
       <div v-if="!senzaPazienti" class="space-y-4">
@@ -499,13 +538,13 @@ watch(oggi, caricaTutto)
           </div>
         </div>
 
-        <template v-if="!telefono">
-        <CaricamentoLista v-if="daFareInCaricamento" class="rounded-2xl border border-(--bd) bg-(--surf)" etichetta="Caricamento delle attività da fare" :righe="3" data-test="dashboard-da-fare-skeleton" />
-        <DaFareCard v-else v-bind="daFare" @invitato="onInvitato" @riprova="riprovaDaFare" />
-        </template>
+        <DaFareCard v-if="dueColonne" v-bind="daFare" @invitato="onInvitato" @riprova="riprovaDaFare" />
+        <ArchiviatiCard v-if="!dueColonne" :archiviati="archiviati" :senza-errore="daFareInCaricamento || daFareFallito" @archiviato-rivisto="onArchiviatoRivisto" @archiviato-riproposto="onArchiviatoRiproposto" @elimina="onElimina" @riprova="riprovaDaFare" />
       </div>
     </div>
 
     <ProteggiAccessoAvviso v-if="telefono" class="mt-4" />
+
+    <EliminaPazienteDialog v-if="daEliminare" v-model:open="eliminaAperta" :paziente="daEliminare" @eliminato="onArchiviatoRivisto(daEliminare.id)" @ripristinato="ripristinato = true" />
   </AppShell>
 </template>

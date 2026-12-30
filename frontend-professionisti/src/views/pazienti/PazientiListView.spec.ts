@@ -4,6 +4,7 @@ import { createTestingPinia } from '@pinia/testing'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { toast } from 'vue-sonner'
 import PazientiListView from './PazientiListView.vue'
+import PazienteRigaAzioni from '@/components/pazienti/PazienteRigaAzioni.vue'
 import { DatePicker } from '@/components/ui/date-picker'
 import * as pazientiApi from '@/api/pazienti'
 import type { PaginaPazienti, Paziente } from '@/api/pazienti'
@@ -513,5 +514,46 @@ describe('PazientiListView', () => {
     expect(wrapper.text()).toContain('Prova a modificare o a togliere i filtri.')
     expect(wrapper.text()).toContain('Pulisci filtri')
     expect(wrapper.text()).not.toContain('Cancella ricerca')
+  })
+
+  describe('eliminazione definitiva', () => {
+    const archiviato = { ...pazienteEsempio, archiviato: true }
+
+    it('?archiviati=1 apre la lista sugli archiviati e pulisce l\'indirizzo', async () => {
+      vi.mocked(pazientiApi.cerca).mockClear()
+      vi.mocked(pazientiApi.cerca).mockResolvedValue(paginaCon([archiviato]))
+      const wrapper = await montaView(false, '/pazienti?archiviati=1')
+      await flushPromises()
+      expect(pazientiApi.cerca).toHaveBeenCalledTimes(1)
+      expect(pazientiApi.cerca).toHaveBeenCalledWith(expect.objectContaining({ archiviato: true, pagina: 0 }))
+      expect(wrapper.vm.$route.query).toEqual({})
+      wrapper.unmount()
+    })
+
+    it('dopo l\'eliminazione ricarica la lista', async () => {
+      vi.mocked(pazientiApi.cerca).mockResolvedValue(paginaCon([archiviato]))
+      const wrapper = await montaView(false, '/pazienti?archiviati=1')
+      await flushPromises()
+      vi.mocked(pazientiApi.cerca).mockClear()
+      wrapper.findComponent(PazienteRigaAzioni).vm.$emit('eliminato', archiviato)
+      await flushPromises()
+      expect(pazientiApi.cerca).toHaveBeenCalledTimes(1)
+      wrapper.unmount()
+    })
+
+    it('se era l\'ultimo della pagina torna alla precedente', async () => {
+      vi.mocked(pazientiApi.cerca).mockResolvedValue({ ...paginaCon([archiviato]), totaleElementi: 21, totalePagine: 2 })
+      const wrapper = await montaView(false, '/pazienti?archiviati=1')
+      await flushPromises()
+      await wrapper.findAll('[data-test="paginazione"] button')[1]!.trigger('click')
+      await flushPromises()
+      expect(pazientiApi.cerca).toHaveBeenLastCalledWith(expect.objectContaining({ pagina: 1 }))
+      vi.mocked(pazientiApi.cerca).mockClear()
+      wrapper.findComponent(PazienteRigaAzioni).vm.$emit('eliminato', archiviato)
+      await flushPromises()
+      expect(pazientiApi.cerca).toHaveBeenCalledTimes(1)
+      expect(pazientiApi.cerca).toHaveBeenCalledWith(expect.objectContaining({ pagina: 0 }))
+      wrapper.unmount()
+    })
   })
 })

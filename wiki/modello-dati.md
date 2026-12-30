@@ -3,7 +3,7 @@ title: Modello dati
 tags: [dati]
 stato: in-discussione
 creato: 2026-08-08
-aggiornato: 2026-12-29
+aggiornato: 2026-12-30
 fonti: [docs/superpowers/specs/2026-11-27-blocco-su-piu-giorni-design.md, sorgenti/2026-11-19-alimenti-bda-json/, docs/superpowers/specs/2026-11-10-agenda-design.md, sorgenti/2026-08-08-scope-e-stack-iniziali.md, sorgenti/2026-08-08-brainstorming-fondamenta-e-scope-funzionale.md, sorgenti/2026-08-09-migrazione-a-repo-unico.md, sorgenti/2026-09-05-brainstorming-alimenti-design.md, docs/superpowers/plans/2026-09-05-alimenti.md, docs/superpowers/specs/2026-09-12-piano-alimentare-design.md]
 ---
 
@@ -89,6 +89,16 @@ Tutte le tabelle seguenti con `professionista_id` hanno `ON DELETE CASCADE`, tra
 - **`interventi_sicurezza`**: `id`, `professionista_id` (**senza** chiave esterna, la traccia sopravvive), `tipo` (`RECUPERO_2FA`, `ROTAZIONE_CHIAVE`), `eseguito_da`, `eseguito_il`, `verifica`, `nota`. Solo inserimenti.
 
 **Funzioni SQL** (stessa migrazione): `hexis_recupero_due_fattori(professionista, eseguito_da, verifica, nota)` (la verifica è obbligatoria), `hexis_azzera_due_fattori_tutti(eseguito_da, nota)` e, usata da entrambe, `hexis_azzera_due_fattori_professionista(...)`. Procedure d'uso nella pagina del modulo. Sfide, segreti in attivazione e dispositivi scaduti si cancellano nel job notturno `TokenAzionePulizia`.
+
+## Da quando un paziente è archiviato (V49, 2026-12-30)
+
+`pazienti.archiviato_il` si scrive archiviando (di nuovo non la sposta) e si azzera ripristinando; `conservato_il` è l'ultimo «Tieni». Servono solo alla Dashboard, che segnala chi è archiviato da più di un anno: nessuno viene eliminato da solo. Per chi era già archiviato prima di V49 la data è quella della migrazione. Fuori dall'esportazione.
+
+## Eliminazione definitiva di un paziente (2026-12-30)
+
+`EliminazionePazienteService.elimina`, una sola transazione, solo per un paziente archiviato. Ordine: lucchetto sull'agenda e sulla riga del paziente; avvisi di Google dei suoi appuntamenti; eventi segnati da cancellare su Google; appuntamenti (le notifiche in cascata); piani (pasti, esempi, righe, obiettivi per giorno e note in cascata), prima delle visite a cui possono puntare; plicometrie, BIA, visite; token; risposte idempotenti che contengono l'id del paziente o di visite, piani e appuntamenti suoi; paziente.
+
+Resta solo una riga di log con gli id del paziente e del professionista: serve a ripetere le eliminazioni se si ripristina un backup più vecchio. Una tabella nuova con dati del paziente va aggiunta sia qui sia all'esportazione: `ColonneEsportateTest` fallisce se una colonna manca dal JSON o se nasce una tabella con una chiave esterna, anche indiretta, verso `pazienti`. Gli avvisi di Google citano il paziente ma puntano solo all'appuntamento: spariscono anche quando l'appuntamento viene eliminato o passa a un altro paziente.
 
 ## Entità previste ma non ancora progettate (sotto-progetti successivi)
 

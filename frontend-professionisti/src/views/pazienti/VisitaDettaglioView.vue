@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useLocalStorage } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import AppShell from '@/components/AppShell.vue'
 import StatoVuoto from '@/components/StatoVuoto.vue'
@@ -9,6 +10,8 @@ import ErroreLista from '@/components/liste/ErroreLista.vue'
 import BiaVisita from '@/components/pazienti/BiaVisita.vue'
 import MisureVisita from '@/components/pazienti/MisureVisita.vue'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import {
   AlertDialog,
@@ -20,7 +23,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { ArrowLeft, ChevronLeft, ChevronRight, MoreHorizontal, Pencil, SearchX, Trash2, X } from '@lucide/vue'
+import { ArrowLeft, ChevronLeft, ChevronRight, MoreHorizontal, Pencil, SearchX, Trash2, Utensils, X } from '@lucide/vue'
 import { dettaglio, eliminaVisita, visite as caricaVisite, type Paziente, type Visita } from '@/api/pazienti'
 import { ApiError } from '@/api/client'
 import { massaGrassaPerc, massaGrassaPrincipale } from '@/utils/bia'
@@ -55,7 +58,9 @@ const precedente = computed(() => visite.value[posizione.value - 1])
 const successiva = computed(() => (visita.value ? visite.value[posizione.value + 1] : undefined))
 
 const schedaPaziente = `/pazienti/${pazienteId}?sezione=storico`
+const nuovoPiano = `/piani-alimentari/nuovo?pazienteId=${pazienteId}`
 const indirizzo = (v: Visita) => `/pazienti/${pazienteId}/visite/${v.id}`
+const stessoGiorno = (v: Visita) => v.dataVisita === visita.value?.dataVisita
 const breve = (v: Visita) => formattaDataBreve(v.dataVisita, v.dataVisita.slice(0, 4) !== visita.value?.dataVisita.slice(0, 4))
 
 // La freccia premuta può sparire o cambiare destinazione: si riparte dal titolo della visita aperta.
@@ -78,7 +83,7 @@ const indicatori = computed<Indicatore[]>(() => {
     if (prima && allora != null) {
       const delta = Number((ora - allora).toFixed(decimali))
       const quanto = delta === 0 ? 'invariato' : `${delta > 0 ? '+' : '−'}${formattaNumero(Math.abs(delta), decimali)}${unitaDifferenza}`
-      differenza = `${quanto} ${conArticolo('dal', breve(prima))}`
+      differenza = `${quanto} ${stessoGiorno(prima) ? 'dalla visita prima' : conArticolo('dal', breve(prima))}`
     }
     return [{ chiave, nome, valore: `${formattaNumero(ora, decimali)}${unita}`, differenza }]
   }
@@ -92,6 +97,14 @@ const indicatori = computed<Indicatore[]>(() => {
     ...voce('angolo', 'Angolo di fase', v.bia?.angoloFase ?? null, prima?.bia?.angoloFase, 1, '°'),
   ]
 })
+
+/** Scelta ricordata nel browser, per tutte le visite. */
+const conDifferenze = useLocalStorage('hexis.visita.differenze', true, {
+  serializer: { read: (v) => v !== 'false', write: String },
+})
+// Per la BIA conta l'esame prima di questo, che può non essere della visita subito prima.
+const confrontabile = computed(() => indicatori.value.some((i) => i.differenza)
+  || (!!visita.value?.bia && visite.value.slice(0, posizione.value).some((v) => v.bia)))
 
 const titoloMisure = computed(() => {
   const conCirconferenze = haCirconferenze(visita.value)
@@ -134,7 +147,7 @@ async function elimina() {
       <nav v-if="stato === 'pronto' && visita" aria-label="Altre visite" class="flex shrink-0 gap-2">
         <Button v-if="precedente" as-child variant="neutral" size="sm">
           <router-link :to="indirizzo(precedente)" data-test="visita-precedente" :aria-label="`Visita precedente, ${formattaDataItalianaConMese(precedente.dataVisita)}`">
-            <ChevronLeft aria-hidden="true" /> {{ breve(precedente) }}
+            <ChevronLeft aria-hidden="true" /> {{ stessoGiorno(precedente) ? 'Precedente' : breve(precedente) }}
           </router-link>
         </Button>
         <Button v-else variant="neutral" size="sm" disabled data-test="visita-precedente" aria-label="Nessuna visita precedente">
@@ -142,7 +155,7 @@ async function elimina() {
         </Button>
         <Button v-if="successiva" as-child variant="neutral" size="sm">
           <router-link :to="indirizzo(successiva)" data-test="visita-successiva" :aria-label="`Visita successiva, ${formattaDataItalianaConMese(successiva.dataVisita)}`">
-            {{ breve(successiva) }} <ChevronRight aria-hidden="true" />
+            {{ stessoGiorno(successiva) ? 'Successiva' : breve(successiva) }} <ChevronRight aria-hidden="true" />
           </router-link>
         </Button>
         <Button v-else variant="neutral" size="sm" disabled data-test="visita-successiva" aria-label="Nessuna visita successiva">
@@ -166,9 +179,13 @@ async function elimina() {
         <div class="flex items-start justify-between gap-4">
           <div class="min-w-0">
             <h1 ref="titolo" class="font-heading text-xl text-(--on-hero) sm:text-2xl">Visita {{ conArticolo('del', dataPerEsteso(visita.dataVisita)) }}</h1>
-            <p class="mt-1 text-sm wrap-break-word text-(--on-hero-2)">{{ paziente.nome }} {{ paziente.cognome }}. Obiettivo: {{ ETICHETTE_OBIETTIVO[visita.obiettivo] }}</p>
+            <p class="mt-1 text-sm wrap-break-word text-(--on-hero-2)">{{ paziente.nome }} {{ paziente.cognome }}. Obiettivo: {{ ETICHETTE_OBIETTIVO[visita.obiettivo] }}. Altezza: {{ visita.altezzaCm }} cm</p>
           </div>
           <div v-if="!paziente.archiviato" class="flex shrink-0 gap-2">
+            <!-- Solo sull'ultima visita: il piano parte dai suoi dati. Da telefono è nel menu. -->
+            <Button v-if="!successiva" as-child variant="hero" class="hidden sm:inline-flex">
+              <router-link :to="nuovoPiano" data-test="visita-nuovo-piano"><Utensils /> Nuovo piano</router-link>
+            </Button>
             <Button as-child variant="hero">
               <router-link :to="`${indirizzo(visita)}/modifica?da=visita`" data-test="visita-modifica" aria-label="Modifica visita">
                 <Pencil /> <span class="max-sm:hidden">Modifica visita</span>
@@ -179,6 +196,9 @@ async function elimina() {
                 <Button id="visita-altre-azioni" variant="hero" size="icon" aria-label="Altre azioni" data-test="visita-altre-azioni"><MoreHorizontal /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" class="w-48">
+                <DropdownMenuItem v-if="!successiva" as-child class="cursor-pointer sm:hidden" data-test="visita-menu-nuovo-piano">
+                  <router-link :to="nuovoPiano"><Utensils /> Nuovo piano</router-link>
+                </DropdownMenuItem>
                 <DropdownMenuItem variant="destructive" class="cursor-pointer" data-test="visita-elimina" @click="confermaAperta = true">
                   <Trash2 /> Elimina visita
                 </DropdownMenuItem>
@@ -197,11 +217,16 @@ async function elimina() {
             <dt class="text-xs font-medium text-(--on-hero-2)">{{ i.nome }}</dt>
             <dd>
               <span class="block font-heading text-2xl whitespace-nowrap">{{ i.valore }}</span>
-              <span v-if="i.differenza" class="block text-xs font-medium text-(--on-hero-2)">{{ i.differenza }}</span>
+              <span v-if="conDifferenze && i.differenza" class="block text-xs font-medium text-(--on-hero-2)">{{ i.differenza }}</span>
             </dd>
           </div>
         </dl>
       </header>
+
+      <div v-if="confrontabile" class="flex items-center justify-end gap-2 px-5">
+        <Label for="visita-differenze" class="text-sm font-medium text-(--fg2)">Differenze dalle visite precedenti</Label>
+        <Switch id="visita-differenze" v-model="conDifferenze" data-test="visita-differenze" />
+      </div>
 
       <div v-if="visita.note || visita.tdee" class="space-y-2 px-5 py-1 text-sm leading-relaxed text-(--fg)">
         <p v-if="visita.note" class="max-w-[70ch] wrap-anywhere whitespace-pre-line" data-test="visita-note">{{ visita.note }}</p>
@@ -211,7 +236,7 @@ async function elimina() {
         </p>
       </div>
 
-      <BiaVisita v-if="visita.bia" :visita="visita" :visite="visite" class="rounded-2xl border border-(--bd) bg-(--surf) p-5" />
+      <BiaVisita v-if="visita.bia" :visita="visita" :visite="visite" :senza-differenze="!conDifferenze" class="rounded-2xl border border-(--bd) bg-(--surf) p-5" />
 
       <section v-if="titoloMisure" class="rounded-2xl border border-(--bd) bg-(--surf) p-5" data-test="visita-misure" aria-labelledby="titolo-misure">
         <h2 id="titolo-misure" class="mb-4 font-heading text-lg text-(--fg)">{{ titoloMisure }}</h2>

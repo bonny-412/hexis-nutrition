@@ -205,7 +205,7 @@ describe('AgendaView — barra e riquadro', () => {
     await flushPromises()
     const popup = wrapper.getComponent(AppuntamentoDettaglioDialog)
     expect(popup.props('appuntamento')?.id).toBe('visita-1')
-    expect(popup.props('gruppo')?.map((a) => a.id)).toEqual(['visita-0', 'visita-1', 'visita-2'])
+    expect(popup.props('gruppo')?.map((a: { id: string }) => a.id)).toEqual(['visita-0', 'visita-1', 'visita-2'])
 
     popup.vm.$emit('vai', 'visita-2')
     await flushPromises()

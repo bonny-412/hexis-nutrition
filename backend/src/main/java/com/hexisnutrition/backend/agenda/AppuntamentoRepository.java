@@ -122,4 +122,8 @@ public interface AppuntamentoRepository extends JpaRepository<Appuntamento, UUID
     @Query(value = "select 1 from (select pg_advisory_xact_lock(hashtextextended(cast(:chiave as text), 0))) l",
             nativeQuery = true)
     Integer bloccaAgenda(@Param("chiave") String chiave);
+
+    /** Tutti gli appuntamenti del paziente, anche passati e annullati. */
+    @Query("select a.id from Appuntamento a where a.pazienteId = :pazienteId")
+    List<UUID> idDelPaziente(@Param("pazienteId") UUID pazienteId);
 }

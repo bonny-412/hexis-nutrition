@@ -55,7 +55,10 @@ async function monta(id: string, visite: Visita[], p = paziente()) {
 }
 const c = (nome: string) => wrapper.find(`[data-test="${nome}"]`)
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  localStorage.clear()
+})
 afterEach(() => wrapper.unmount())
 
 describe('VisitaDettaglioView', () => {
@@ -173,5 +176,75 @@ describe('VisitaDettaglioView', () => {
     await wrapper.findAll('button').find((b) => b.text().includes('Riprova'))!.trigger('click')
     await flushPromises()
     expect(wrapper.get('h1').text()).toBe('Visita del 14 dicembre 2026')
+  })
+
+  describe('interruttore delle differenze', () => {
+    const visite = [
+      visita('v1', '2026-10-11', { pesoKg: 82.5, bia: { ...BIA, massaGrassaKg: 16.8 } }),
+      visita('v2', '2026-12-14', { bia: BIA }),
+    ]
+    const interruttore = () => c('visita-differenze')
+
+    it('acceso all’inizio; spento toglie tutte le differenze ma non i valori né il grafico, e se lo ricorda', async () => {
+      await monta('v2', visite)
+      expect(interruttore().attributes('aria-checked')).toBe('true')
+      expect(c('visita-indicatori').text()).toContain('−2,50 kg dall\'11 ott')
+      expect(c('bia-differenza').exists()).toBe(true)
+      expect(c('bia-letto').text()).toContain('differenze')
+
+      await interruttore().trigger('click')
+      expect(c('visita-indicatori').text()).toContain('80,00 kg')
+      expect(c('visita-indicatori').text()).not.toContain('dall')
+      for (const nome of ['bia-differenza', 'bia-confronto']) expect(c(nome).exists()).toBe(false)
+      expect(c('bia-grafico').exists()).toBe(true)
+      expect(c('bia-letto').text()).not.toMatch(/differenze|invariata|[+−]/)
+
+      wrapper.unmount()
+      await monta('v2', visite)
+      expect(interruttore().attributes('aria-checked')).toBe('false')
+      expect(c('visita-indicatori').text()).not.toContain('dall')
+    })
+
+    it('con un valore non valido nel browser parte acceso', async () => {
+      localStorage.setItem('hexis.visita.differenze', 'abc')
+      await monta('v2', visite)
+      expect(interruttore().attributes('aria-checked')).toBe('true')
+    })
+
+    it('non c’è senza niente da confrontare', async () => {
+      await monta('v1', visite)
+      expect(interruttore().exists()).toBe(false)
+    })
+  })
+
+  it('mostra l’altezza, per accorgersi di un valore sbagliato', async () => {
+    await monta('v1', [visita('v1', '2026-12-14', { altezzaCm: 107 })])
+    expect(wrapper.get('header.\\@container').text()).toContain('Altezza: 107 cm')
+  })
+
+  it('«Nuovo piano» solo sull’ultima visita di un paziente non archiviato', async () => {
+    const visite = [visita('v1', '2026-11-10'), visita('v2', '2026-12-14')]
+    const router = await monta('v2', visite)
+    expect(c('visita-nuovo-piano').attributes('href')).toBe('/piani-alimentari/nuovo?pazienteId=p1')
+    await router.push('/pazienti/p1/visite/v1')
+    await flushPromises()
+    expect(c('visita-nuovo-piano').exists()).toBe(false)
+    wrapper.unmount()
+    await monta('v2', visite, paziente({ archiviato: true }))
+    expect(c('visita-nuovo-piano').exists()).toBe(false)
+  })
+
+  it('con due visite nello stesso giorno non ripete la data di questa', async () => {
+    await monta('v2', [visita('v1', '2026-12-14', { pesoKg: 80.5, bia: BIA }), visita('v2', '2026-12-14', { bia: { ...BIA, massaGrassaKg: 15 } })])
+    expect(c('visita-indicatori').text()).toContain('−0,50 kg dalla visita prima')
+    expect(c('bia-confronto').text()).toBe('Sotto ogni valore, la differenza dall\'esame prima')
+    expect(c('bia-letto').text()).toContain('differenze dall\'esame prima')
+    expect(c('visita-precedente').text()).toBe('Precedente')
+    expect(wrapper.text()).not.toContain('dal 14 dic')
+  })
+
+  it('l’interruttore parla di visite precedenti: la BIA può confrontarsi con una più vecchia', async () => {
+    await monta('v2', [visita('v1', '2026-11-10'), visita('v2', '2026-12-14')])
+    expect(wrapper.get('label[for="visita-differenze"]').text()).toBe('Differenze dalle visite precedenti')
   })
 })

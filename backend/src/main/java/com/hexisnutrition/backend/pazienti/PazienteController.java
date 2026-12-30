@@ -67,6 +67,11 @@ public class PazienteController {
         return new ConteggioPazientiResponse(pazienteService.contaAttivi(professionistaId));
     }
 
+    @GetMapping("/archiviati-da-rivedere")
+    public List<ArchiviatoDaRivedereResponse> archiviatiDaRivedere(@AuthenticationPrincipal UUID professionistaId) {
+        return pazienteService.archiviatiDaRivedere(professionistaId).stream().map(ArchiviatoDaRivedereResponse::da).toList();
+    }
+
     @GetMapping("/ricerca")
     public PazienteListaPaginataResponse ricerca(
             @AuthenticationPrincipal UUID professionistaId,
@@ -173,6 +178,18 @@ public class PazienteController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void archivia(@AuthenticationPrincipal UUID professionistaId, @PathVariable UUID id) {
         pazienteService.archivia(professionistaId, id);
+    }
+
+    @PostMapping("/{id}/conserva")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void conserva(@AuthenticationPrincipal UUID professionistaId, @PathVariable UUID id) {
+        pazienteService.conserva(professionistaId, id);
+    }
+
+    @DeleteMapping("/{id}/conserva")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void annullaConserva(@AuthenticationPrincipal UUID professionistaId, @PathVariable UUID id) {
+        pazienteService.annullaConserva(professionistaId, id);
     }
 
     @PostMapping("/{id}/de-archivia")

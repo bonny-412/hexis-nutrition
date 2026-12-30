@@ -4,14 +4,14 @@ import { useElementSize } from '@vueuse/core'
 import type { Visita } from '@/api/pazienti'
 import { suAnniDiversi } from '@/utils/andamento'
 import { puntiDaMostrare, puntiRxc, scalaRxc, tacche } from '@/utils/bia'
-import { formattaDataBreve, formattaDataItalianaConMese, isoATimestamp } from '@/utils/data'
+import { conArticolo, formattaDataBreve, formattaDataItalianaConMese, isoATimestamp } from '@/utils/data'
 import { formattaNumero } from '@/utils/visita'
 import { Button } from '@/components/ui/button'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 
 // Resistenza e reattanza, divise per l'altezza, un punto per esame. Niente curve di riferimento né giudizi: si vede
 // solo lo spostamento nel tempo. La linea si rinforza andando verso l'esame più recente.
-const props = defineProps<{ visite: Visita[]; visitaId?: string }>()
+const props = defineProps<{ visite: Visita[]; visitaId?: string; senzaDifferenze?: boolean }>()
 
 const ALTEZZA = 300
 const SINISTRA = 34
@@ -63,7 +63,7 @@ const indice = computed(() => {
   return trovato < 0 ? punti.value.length - 1 : trovato
 })
 const letto = computed(() => punti.value[indice.value])
-const precedente = computed(() => punti.value[indice.value - 1])
+const precedente = computed(() => (props.senzaDifferenze ? undefined : punti.value[indice.value - 1]))
 const ultimo = computed(() => indice.value === punti.value.length - 1)
 function vai(passo: number) {
   sorvolato.value = null
@@ -95,7 +95,7 @@ const leggi = (p: { data: string; rh: number; xh: number }) =>
           <Button type="button" variant="ghost" size="icon-sm" class="aria-disabled:opacity-35" aria-label="Esame successivo" :aria-disabled="ultimo" @click="vai(1)"><ChevronRight /></Button>
         </template>
         <span class="text-sm font-semibold text-(--fg)" aria-live="polite">{{ dataPerEsteso(letto.data) }}<span class="sr-only">: {{ misure.map((m) => `${m.nome} ${m.valore}`).join(', ') }}</span></span>
-        <span v-if="precedente" class="ml-auto text-right text-xs text-(--fg3)">differenze dal {{ formattaDataBreve(precedente.data, conAnno) }}</span>
+        <span v-if="precedente" class="ml-auto text-right text-xs text-(--fg3)">differenze {{ precedente.data === letto.data ? 'dall\'esame prima' : conArticolo('dal', formattaDataBreve(precedente.data, conAnno)) }}</span>
       </div>
       <dl class="mt-1.5 mb-3 grid grid-cols-2 gap-x-4">
         <div v-for="m in misure" :key="m.chiave">

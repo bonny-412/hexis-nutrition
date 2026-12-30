@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { apiRequest } from './client'
-import { lista, dettaglio, crea, invita, archivia, deArchivia, cerca, visite, creaVisita, dettaglioVisita, aggiornaVisita, eliminaVisita } from './pazienti'
+import { apiDownload, apiRequest } from './client'
+import { riepilogoEliminazione, elimina, esporta, lista, dettaglio, crea, invita, archivia, deArchivia, cerca, visite, creaVisita, dettaglioVisita, aggiornaVisita, eliminaVisita } from './pazienti'
 
-vi.mock('./client', () => ({ apiRequest: vi.fn() }))
+vi.mock('./client', () => ({ apiRequest: vi.fn(), apiDownload: vi.fn() }))
 
 const pazienteEsempio = {
   id: '1', nome: 'Luca', cognome: 'Verdi', codiceFiscale: 'RSSMRA80A01H501U', email: 'luca@example.com',
@@ -170,5 +170,14 @@ describe('api/pazienti', () => {
     await eliminaVisita('1', 'v1')
 
     expect(apiRequest).toHaveBeenCalledWith('/pazienti/1/visite/v1', { method: 'DELETE' })
+  })
+
+  it('riepilogoEliminazione, elimina ed esporta chiamano i rispettivi endpoint', async () => {
+    await riepilogoEliminazione('1')
+    expect(apiRequest).toHaveBeenCalledWith('/pazienti/1/eliminazione')
+    await elimina('1')
+    expect(apiRequest).toHaveBeenCalledWith('/pazienti/1', { method: 'DELETE' })
+    await esporta('1')
+    expect(apiDownload).toHaveBeenCalledWith('/pazienti/1/esportazione')
   })
 })
